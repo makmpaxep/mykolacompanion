@@ -2,7 +2,6 @@
 local _, ns = ...
 
 local BANK_ICON = "Interface\\Minimap\\Tracking\\Banker"
-local BAG_ICON  = "Interface\\Icons\\INV_Misc_Bag_08"
 
 local mixinHooked     = false
 local listMixinHooked = false
@@ -433,14 +432,28 @@ local function BuildSpecWinnerMap()
     return specWinners
 end
 
-local function ApplySpecVisuals(row, recipeID)
+local function GetCraftCountWidget(row)
+    local cnt = row and (row.Count or row.CraftableCount)
+    if cnt and cnt.IsShown and cnt:IsShown() then
+        local txt = cnt.GetText and cnt:GetText()
+        if type(txt) == "string" and txt ~= "" then
+            return cnt
+        end
+    end
+    return nil
+end
+
+local function ApplySpecVisuals(row, recipeID, reagentEval)
     if row.MykolaSpecMark then
         row.MykolaSpecMark:Hide()
     end
 
+    local cnt = GetCraftCountWidget(row)
+    local hasCount = (cnt ~= nil) or (reagentEval and reagentEval.craftableInBags == true)
+
     local s = ns.EnsureSettings and ns.EnsureSettings()
     if (s and s.showProfListSpecMarks == false) or not recipeID then
-        return
+        return false, hasCount
     end
 
     local winners = BuildSpecWinnerMap()
@@ -454,11 +467,21 @@ local function ApplySpecVisuals(row, recipeID)
         end
         mark.specTier = tier
         mark.specStatKey = eval.stat
+        mark:ClearAllPoints()
+        if cnt then
+            mark:SetPoint("RIGHT", cnt, "LEFT", -4, 0)
+        elseif hasCount then
+            mark:SetPoint("RIGHT", row, "RIGHT", -30, 0)
+        else
+            mark:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        end
         mark:Show()
+        return true, hasCount
     end
+    return false, hasCount
 end
 
-local function RestoreRowWidgets(row)
+local function RestoreRowWidgets(row, specShown, hasCount)
     if not row._mkbShifted then return end
     row._mkbShifted = nil
     if row.SkillUps then
@@ -467,9 +490,10 @@ local function RestoreRowWidgets(row)
     end
     local label = GetLabelWidget(row)
     if label then
+        local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
         label:ClearAllPoints()
-        label:SetPoint("LEFT", row, "LEFT", 24, 0)
-        label:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+        label:SetPoint("LEFT", row, "LEFT", 28, 0)
+        label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
     end
 end
 
@@ -480,16 +504,11 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
     end
 
     local recipeID = ExtractRecipeInfo(row, node)
-    ApplySpecVisuals(row, recipeID)
+    local eval = recipeID and EvaluateRecipeReagents(recipeID, bagCounts, bankCounts, itemNames) or nil
+    local specShown, hasCount = ApplySpecVisuals(row, recipeID, eval)
 
-    if not recipeID then
-        RestoreRowWidgets(row)
-        return
-    end
-
-    local eval = EvaluateRecipeReagents(recipeID, bagCounts, bankCounts, itemNames)
-    if not eval then
-        RestoreRowWidgets(row)
+    if not recipeID or not eval then
+        RestoreRowWidgets(row, specShown, hasCount)
         return
     end
 
@@ -497,42 +516,42 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
     badge.evalInfo = eval
     badge.isCached = isCached
 
+    badge.tex:SetTexture(BANK_ICON)
     if eval.hasBank then
-        badge.tex:SetTexture(BANK_ICON)
         if eval.craftableTotal then
             badge.tex:SetVertexColor(1.0, 0.85, 0.25, 1.0) -- Bright gold: craftable with bank!
         else
             badge.tex:SetVertexColor(0.45, 0.84, 1.0, 0.95) -- Sky blue: partial mats in bank
         end
     else
-        badge.tex:SetTexture(BAG_ICON)
         if eval.craftableInBags then
-            badge.tex:SetVertexColor(0.35, 0.96, 0.45, 1.0) -- Bright green: craftable from bags!
+            badge.tex:SetVertexColor(0.32, 0.96, 0.45, 1.0) -- Bright green: craftable from bags!
         else
-            badge.tex:SetVertexColor(0.55, 0.88, 0.78, 0.90) -- Soft mint: partial mats in bags
+            badge.tex:SetVertexColor(0.50, 0.90, 0.78, 0.92) -- Soft mint: partial mats in bags
         end
     end
 
     row._mkbShifted = true
     badge:ClearAllPoints()
-    badge:SetPoint("LEFT", row, "LEFT", 3, 0)
+    badge:SetPoint("LEFT", row, "LEFT", 2, 0)
     badge:Show()
 
     local skillWidget = GetSkillUpWidget(row)
     local labelWidget = GetLabelWidget(row)
+    local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
 
     if skillWidget then
         skillWidget:ClearAllPoints()
-        skillWidget:SetPoint("LEFT", badge, "RIGHT", 1, 0)
+        skillWidget:SetPoint("LEFT", row, "LEFT", 8, 0)
         if labelWidget then
             labelWidget:ClearAllPoints()
-            labelWidget:SetPoint("LEFT", skillWidget, "RIGHT", 3, 0)
-            labelWidget:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+            labelWidget:SetPoint("LEFT", row, "LEFT", 32, 0)
+            labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
         end
     elseif labelWidget then
         labelWidget:ClearAllPoints()
-        labelWidget:SetPoint("LEFT", badge, "RIGHT", 3, 0)
-        labelWidget:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+        labelWidget:SetPoint("LEFT", row, "LEFT", 28, 0)
+        labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
     end
 end
 
