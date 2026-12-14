@@ -828,5 +828,5 @@ ns.Locales.en = {
     TIP_HEADER_PROFS_TITLE   = "Character Professions",
     PROFS_SRC_IN_BAGS        = "In bags",
     SET_CB_PROF_SPEC_MARKS   = "Prof list spec highlight",
-    SET_TIP_PROF_SPEC_MARKS  = "Adds spec-colored squares in Blizzard's Profession recipe list (Cyan/Violet/Gold/Blue) and tints grey (trivial) recipe names for your spec without overriding skill-up colors.",
+    SET_TIP_PROF_SPEC_MARKS  = "Adds a spec-colored square on the right side of the strongest known recipe per category/stat in Blizzard's Profession list (Cyan/Violet/Gold/Blue) without changing Blizzard's text colors.",
 }

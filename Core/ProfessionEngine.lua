@@ -343,9 +343,9 @@ local CLASS_FOOD_PROFILES = {
     },
     WARLOCK = {
         defaultTree = 1,
-        [1] = { primary = { spell = true }, secondary = { stamina = true, intellect = true } },
-        [2] = { primary = { spell = true }, secondary = { stamina = true, intellect = true } },
-        [3] = { primary = { spell = true }, secondary = { stamina = true, intellect = true } },
+        [1] = { primary = { spell = true }, secondary = { intellect = true } },
+        [2] = { primary = { spell = true }, secondary = { intellect = true } },
+        [3] = { primary = { spell = true }, secondary = { intellect = true } },
     },
     WARRIOR = {
         defaultTree = 1,
@@ -379,9 +379,9 @@ local CLASS_FOOD_PROFILES = {
     },
     DRUID = {
         defaultTree = 2,
-        [1] = { primary = { spell = true },                                                secondary = { intellect = true, spirit = true } }, -- Balance
-        [2] = { primary = { agility = true, attack = true, stamina = true, armor = true }, secondary = { strength = true } },                 -- Feral
-        [3] = { primary = { healing = true, spirit = true },                               secondary = { intellect = true } },                -- Resto
+        [1] = { primary = { spell = true },                 secondary = { intellect = true, spirit = true } },                  -- Balance
+        [2] = { primary = { agility = true, attack = true }, secondary = { strength = true, stamina = true, armor = true } }, -- Feral
+        [3] = { primary = { healing = true, spirit = true }, secondary = { intellect = true } },                              -- Resto
     },
 }
 
@@ -548,65 +548,65 @@ local CLASS_RECIPE_PROFILES = {
     PRIEST = {
         defaultTree = 3,
         weapons = { staff = true, dagger = true, mace_1h = true, wand = true },
-        [1] = { primary = { healing = true, mp5 = true }, secondary = { spirit = true, intellect = true, spell = true, holy = true, stamina = true } },
-        [2] = { primary = { healing = true, mp5 = true }, secondary = { spirit = true, intellect = true, holy = true, stamina = true } },
-        [3] = { primary = { spell = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true, stamina = true } },
+        [1] = { primary = { healing = true, mp5 = true, spirit = true }, secondary = { intellect = true, spell = true, holy = true, spell_crit = true } },
+        [2] = { primary = { healing = true, mp5 = true, spirit = true }, secondary = { intellect = true, holy = true, spell_crit = true } },
+        [3] = { primary = { spell = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true } },
     },
     MAGE = {
         defaultTree = 3,
         weapons = { staff = true, dagger = true, sword_1h = true, wand = true },
-        [1] = { primary = { spell = true, arcane = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true, stamina = true } },
-        [2] = { primary = { spell = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true, stamina = true } },
-        [3] = { primary = { spell = true, frost = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true, stamina = true } },
+        [1] = { primary = { spell = true, arcane = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true } },
+        [2] = { primary = { spell = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true } },
+        [3] = { primary = { spell = true, frost = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true } },
     },
     WARLOCK = {
         defaultTree = 1,
         weapons = { staff = true, dagger = true, sword_1h = true, wand = true },
-        [1] = { primary = { spell = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, stamina = true, spirit = true, mp5 = true } },
-        [2] = { primary = { spell = true, shadow = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, stamina = true, mp5 = true } },
-        [3] = { primary = { spell = true, fire = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, stamina = true, mp5 = true } },
+        [1] = { primary = { spell = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true } },
+        [2] = { primary = { spell = true, shadow = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true } },
+        [3] = { primary = { spell = true, fire = true, shadow = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true } },
     },
     WARRIOR = {
         defaultTree = 1,
         weapons = { axe_1h = true, axe_2h = true, sword_1h = true, sword_2h = true, mace_1h = true, mace_2h = true, polearm = true, dagger = true, fist = true, staff = true, bow = true, crossbow = true, gun = true, thrown = true },
-        [1] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true }, secondary = { stamina = true } },
-        [2] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true }, secondary = { stamina = true } },
+        [1] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true }, secondary = {} },
+        [2] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true }, secondary = {} },
         [3] = { primary = { armor_bonus = true, defense = true, stamina = true, block = true }, secondary = { strength = true, agility = true, attack = true, phys_hit = true } },
     },
     PALADIN = {
         defaultTree = 3,
         weapons = { mace_1h = true, mace_2h = true, sword_1h = true, sword_2h = true, axe_1h = true, axe_2h = true, polearm = true },
-        [1] = { primary = { healing = true, mp5 = true, spell_crit = true }, secondary = { intellect = true, spirit = true, stamina = true, holy = true } },
+        [1] = { primary = { healing = true, mp5 = true, spell_crit = true }, secondary = { intellect = true, spirit = true, holy = true } },
         [2] = { primary = { armor_bonus = true, defense = true, stamina = true, block = true, spell = true, holy = true }, secondary = { strength = true, intellect = true, mp5 = true } },
-        [3] = { primary = { strength = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { agility = true, spell = true, holy = true, stamina = true, intellect = true } },
+        [3] = { primary = { strength = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { agility = true, spell = true, holy = true, intellect = true } },
     },
     HUNTER = {
         defaultTree = 1,
         weapons = { bow = true, crossbow = true, gun = true, polearm = true, staff = true, axe_1h = true, axe_2h = true, sword_1h = true, sword_2h = true, fist = true, dagger = true },
-        [1] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, stamina = true, spirit = true } },
-        [2] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, stamina = true, spirit = true } },
-        [3] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, stamina = true, spirit = true } },
+        [1] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, mp5 = true } },
+        [2] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, mp5 = true } },
+        [3] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true, ranged = true }, secondary = { intellect = true, mp5 = true } },
     },
     ROGUE = {
         defaultTree = 2,
         weapons = { dagger = true, sword_1h = true, mace_1h = true, fist = true, bow = true, crossbow = true, gun = true, thrown = true },
-        [1] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true, stamina = true } },
-        [2] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true, stamina = true } },
-        [3] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true, stamina = true } },
+        [1] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true } },
+        [2] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true } },
+        [3] = { primary = { agility = true, attack = true, phys_crit = true, phys_hit = true }, secondary = { strength = true } },
     },
     SHAMAN = {
         defaultTree = 2,
         weapons = { mace_1h = true, mace_2h = true, axe_1h = true, axe_2h = true, staff = true, dagger = true, fist = true },
-        [1] = { primary = { spell = true, nature = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true, stamina = true } },
-        [2] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true, armor_bonus = true, defense = true, spell = true }, secondary = { stamina = true, intellect = true, nature = true, mp5 = true } },
-        [3] = { primary = { healing = true, mp5 = true }, secondary = { intellect = true, spirit = true, stamina = true, spell = true } },
+        [1] = { primary = { spell = true, nature = true, fire = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, mp5 = true } },
+        [2] = { primary = { strength = true, attack = true, agility = true, phys_crit = true, phys_hit = true }, secondary = { stamina = true, armor_bonus = true, defense = true, block = true, spell = true, intellect = true, nature = true, mp5 = true } },
+        [3] = { primary = { healing = true, mp5 = true }, secondary = { intellect = true, spirit = true, spell = true } },
     },
     DRUID = {
         defaultTree = 2,
         weapons = { staff = true, dagger = true, mace_1h = true, mace_2h = true, polearm = true, fist = true },
-        [1] = { primary = { spell = true, arcane = true, nature = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true, stamina = true } },
-        [2] = { primary = { agility = true, attack = true, strength = true, armor_bonus = true, defense = true, phys_crit = true, phys_hit = true, stamina = true }, secondary = {} },
-        [3] = { primary = { healing = true, mp5 = true }, secondary = { spirit = true, intellect = true, stamina = true, spell = true } },
+        [1] = { primary = { spell = true, arcane = true, nature = true, spell_crit = true, spell_hit = true }, secondary = { intellect = true, spirit = true, mp5 = true } },
+        [2] = { primary = { agility = true, attack = true, strength = true, phys_crit = true, phys_hit = true }, secondary = { stamina = true, armor_bonus = true, defense = true } },
+        [3] = { primary = { healing = true, mp5 = true, spirit = true }, secondary = { intellect = true, spell = true } },
     },
 }
 
@@ -816,6 +816,59 @@ local function DetectKnownInLines(lefts)
     return false
 end
 
+local function ExtractStatPower(blob, isBag)
+    if type(blob) ~= "string" or blob == "" then return 0 end
+    if isBag then
+        local slots = tonumber(blob:match("(%d+)[%-%s]*яче") or blob:match("(%d+)[%-%s]*slot"))
+        if slots and slots > 0 then return slots end
+    end
+    local clean = blob
+        :gsub("%d+%s*мин%.?", " ")
+        :gsub("%d+%s*сек%.?", " ")
+        :gsub("%d+%s*час%S*", " ")
+        :gsub("%d+%s*min%S*", " ")
+        :gsub("%d+%s*sec%S*", " ")
+        :gsub("%d+%s*hour%S*", " ")
+        :gsub("раз в%s*%d+", " ")
+        :gsub("каждые%s*%d+", " ")
+        :gsub("every%s*%d+", " ")
+        :gsub("per%s*%d+", " ")
+        :gsub("уровн[яей]%s*%d+", " ")
+        :gsub("level%s*%d+", " ")
+        :gsub("%d+%s*заряд%S*", " ")
+        :gsub("заряд%S*%s*%d+", " ")
+        :gsub("%d+%s*charge%S*", " ")
+        :gsub("%(%d+%)", " ")
+    local best = 0
+    for n in clean:gmatch("на%s*(%d+)") do
+        local v = tonumber(n) or 0
+        if v <= 5000 and v > best then best = v end
+    end
+    for n in clean:gmatch("%+(%d+)") do
+        local v = tonumber(n) or 0
+        if v <= 5000 and v > best then best = v end
+    end
+    for n in clean:gmatch("by%s*(%d+)") do
+        local v = tonumber(n) or 0
+        if v <= 5000 and v > best then best = v end
+    end
+    for n in clean:gmatch("to%s*(%d+)") do
+        local v = tonumber(n) or 0
+        if v <= 5000 and v > best then best = v end
+    end
+    for n in clean:gmatch("(%d+)%s*ед%.") do
+        local v = tonumber(n) or 0
+        if v <= 5000 and v > best then best = v end
+    end
+    if best == 0 then
+        for n in clean:gmatch("(%d+)") do
+            local v = tonumber(n) or 0
+            if v <= 5000 and v > best then best = v end
+        end
+    end
+    return best
+end
+
 local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
     local isPending = false
     if #lefts <= 2 then
@@ -888,7 +941,9 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
 
     local blob = table.concat(fullLower, "\n")
 
-    if blob:find("исцел", 1, true) or blob:find("healing", 1, true) then
+    if blob:find("исцел", 1, true) or blob:find("лечащ", 1, true)
+        or blob:find("эффективность лечени", 1, true) or blob:find("и лечени", 1, true)
+        or blob:find("healing", 1, true) then
         stats.healing = true
     end
     if blob:find("темной магии", 1, true) or blob:find("тёмной магии", 1, true) or blob:find("shadow damage", 1, true)
@@ -951,7 +1006,8 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
     end
     local hasMp5Tick = blob:find("раз в 5", 1, true) or blob:find("каждые 5", 1, true)
         or blob:find("per 5", 1, true) or blob:find("every 5", 1, true)
-    if hasMp5Tick or (skillLine ~= ns.SKILL.COOKING and blob:find("восполн", 1, true) and blob:find("ман", 1, true))
+    if hasMp5Tick
+        or (skillLine ~= ns.SKILL.COOKING and (blob:find("восполн", 1, true) or blob:find("восстанав", 1, true)) and blob:find("ман", 1, true))
         or (skillLine ~= ns.SKILL.COOKING and blob:find("restores", 1, true) and blob:find("mana", 1, true)) then
         stats.mp5 = true
     end
@@ -963,7 +1019,8 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
         stats.agility = true
     end
     if blob:find("силы атаки", 1, true) or blob:find("силу атаки", 1, true) or blob:find("силе атаки", 1, true)
-        or blob:find("attack power", 1, true) then
+        or blob:find("урон от оруж", 1, true) or blob:find("урону от оруж", 1, true) or blob:find("урона от оруж", 1, true)
+        or blob:find("attack power", 1, true) or blob:find("weapon damage", 1, true) then
         stats.attack = true
         if blob:find("дальнего боя", 1, true) or blob:find("ranged attack", 1, true) then
             stats.ranged = true
@@ -1005,6 +1062,7 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
         weaponType = weaponType,
         isBag      = isBag,
         stats      = stats,
+        power      = ExtractStatPower(blob, isBag),
     }, false
 end
 
@@ -1183,13 +1241,93 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
         end
     end
 
+    local catID = (recipeInfo and recipeInfo.categoryID) or 0
     local outputItemID = schematic and schematic.outputItemID
-    if outputItemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[outputItemID] and ns.EvaluateFoodForPlayer then
-        local fTier = ns.EvaluateFoodForPlayer(outputItemID)
-        if fTier and fTier > F_TIER.NONE then
-            return { tier = fTier, stat = "food", pending = false }
+    local equipSlot = ""
+    local itemClassID = nil
+    if outputItemID then
+        local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+        if getInstant then
+            local _, _, _, eq, _, cID = getInstant(outputItemID)
+            equipSlot = eq or ""
+            itemClassID = cID
         end
-        return { tier = F_TIER.NONE, pending = false }
+    end
+    if equipSlot == "INVTYPE_ROBE" then
+        equipSlot = "INVTYPE_CHEST"
+    elseif equipSlot == "INVTYPE_NON_EQUIP" or equipSlot == "INVTYPE_NON_EQUIP_IGNORE" then
+        equipSlot = ""
+    end
+
+    local ilvl = 0
+    if outputItemID then
+        if C_Item and C_Item.GetDetailedItemLevelInfo then
+            local okL, lv = pcall(C_Item.GetDetailedItemLevelInfo, outputItemID)
+            if okL and type(lv) == "number" then ilvl = lv end
+        elseif GetDetailedItemLevelInfo then
+            local okL, lv = pcall(GetDetailedItemLevelInfo, outputItemID)
+            if okL and type(lv) == "number" then ilvl = lv end
+        end
+        if ilvl == 0 and GetItemInfo then
+            local _, _, _, lv = GetItemInfo(outputItemID)
+            ilvl = tonumber(lv) or 0
+        end
+    end
+
+    if outputItemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[outputItemID] and ns.EvaluateFoodForPlayer then
+        local fRes = ns.EvaluateFoodForPlayer(outputItemID)
+        local fTier = (type(fRes) == "table" and fRes.tier) or F_TIER.NONE
+        if fTier <= F_TIER.NONE then
+            return { tier = F_TIER.NONE, pending = false }
+        end
+        local bestEff = (type(fRes) == "table" and fRes.bestEff) or "spell"
+        local foodCacheKey = "FOOD:" .. tostring(outputItemID)
+        local fCached = craftedRecipeCache[foodCacheKey]
+        local foodPower, foodPending, foodMp5 = 0, false, false
+        if type(fCached) == "table" then
+            foodPower = fCached.power or 0
+            foodMp5 = fCached.isMp5 == true
+        else
+            local lefts = CollectTooltipLines(outputItemID, nil, nil, nil, nil)
+            if #lefts <= 2 then
+                for _, raw in ipairs(lefts) do
+                    local low = ns.Utf8Lower(raw)
+                    if low:find("получение сведен", 1, true) or low:find("retrieving item", 1, true) then
+                        foodPending = true
+                        break
+                    end
+                end
+            end
+            if #lefts == 0 then foodPending = true end
+            if foodPending then
+                if C_Item and C_Item.RequestLoadItemDataByID then
+                    pcall(C_Item.RequestLoadItemDataByID, outputItemID)
+                end
+            else
+                local body = {}
+                for idx = 2, #lefts do
+                    table.insert(body, ns.Utf8Lower(lefts[idx] or ""))
+                end
+                local blob = table.concat(body, "\n")
+                foodPower = ExtractStatPower(blob, false)
+                foodMp5 = (blob:find("ман", 1, true) or blob:find("mana", 1, true)) and true or false
+                craftedRecipeCache[foodCacheKey] = { power = foodPower, isMp5 = foodMp5 }
+            end
+        end
+        local statGroup = foodMp5 and "food_mp5" or tostring(bestEff)
+        local gk = tostring(catID) .. ":FOOD:" .. statGroup
+        local locKey = foodMp5 and "REC_EFF_MP5" or (RECIPE_STAT_LOC_KEYS[bestEff] or FOOD_EFFECT_LOC_KEYS[bestEff])
+        return {
+            tier         = fTier,
+            stat         = locKey,
+            bestStat     = statGroup,
+            groupKey     = gk,
+            score        = (foodPower or 0) * 100 + (ilvl or 0),
+            ilvl         = ilvl or 0,
+            isGear       = false,
+            outputItemID = outputItemID,
+            pending      = foodPending,
+        }
     end
 
     local cacheKey = tostring(skillLine) .. ":" .. tostring(recipeID) .. ":" .. tostring(outputItemID or 0)
@@ -1240,13 +1378,13 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
     end
 
     if not parsed then
-        return { tier = F_TIER.NONE, pending = pending }
+        return { tier = F_TIER.NONE, outputItemID = outputItemID, pending = pending }
     end
 
     local profile = GetPlayerRecipeProfile()
     if (parsed.armorType and not profile.armor[parsed.armorType])
         or (parsed.weaponType and not profile.weapons[parsed.weaponType]) then
-        return { tier = F_TIER.NONE, wrongArmor = true, pending = pending }
+        return { tier = F_TIER.NONE, wrongArmor = true, outputItemID = outputItemID, pending = pending }
     end
 
     local rawTier = F_TIER.NONE
@@ -1271,14 +1409,34 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
             bestStat = st
         end
     end
-    if rawTier == F_TIER.NONE and parsed.isBag then
+    local isBag = parsed.isBag or (equipSlot == "INVTYPE_BAG")
+    if rawTier == F_TIER.NONE and isBag then
         rawTier = F_TIER.SECONDARY
         bestStat = "bag"
     end
 
+    if rawTier <= F_TIER.NONE then
+        return { tier = F_TIER.NONE, outputItemID = outputItemID, pending = pending }
+    end
+
+    local armorClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Armor) or 4
+    local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+    local isGear = (not isBag) and (equipSlot ~= "") and (itemClassID == armorClassID or itemClassID == weaponClassID)
+    local power = parsed.power or 0
+    local groupSlot = isBag and "BAG" or (isGear and equipSlot or "NONE")
+    local groupCat = isBag and 0 or catID
+    local groupStat = isBag and "bag" or (bestStat or "none")
+    local score = isGear and ((ilvl or 0) * 100 + power) or (power * 100 + (ilvl or 0))
+
     return {
-        tier    = rawTier,
-        stat    = bestStat and RECIPE_STAT_LOC_KEYS[bestStat] or nil,
-        pending = pending,
+        tier         = rawTier,
+        stat         = RECIPE_STAT_LOC_KEYS[bestStat] or FOOD_EFFECT_LOC_KEYS[bestStat],
+        bestStat     = bestStat,
+        groupKey     = tostring(groupCat) .. ":" .. groupSlot .. ":" .. tostring(groupStat),
+        score        = score,
+        ilvl         = ilvl or 0,
+        isGear       = isGear,
+        outputItemID = outputItemID,
+        pending      = pending,
     }
 end

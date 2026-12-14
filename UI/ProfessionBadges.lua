@@ -18,13 +18,10 @@ local cachedIsStale     = true
 local schematicCache    = {}
 local pendingTimer      = nil
 local pendingSpecRetry  = false
-
-local SPEC_TEXT_COLORS = {
-    [4] = { 0.36, 0.88, 1.00 }, -- PRIMARY: Cyan
-    [3] = { 0.82, 0.54, 1.00 }, -- ALT_SPEC: Violet
-    [2] = { 1.00, 0.84, 0.30 }, -- FEAST: Gold
-    [1] = { 0.56, 0.78, 1.00 }, -- SECONDARY: Soft Blue
-}
+local specMapDirty      = true
+local specWinners       = {}
+local specWinnerProf    = nil
+local pendingSpecItems  = {}
 
 local SPEC_TIER_LOC = {
     [4] = "TIP_REC_TIER_PRIMARY",
@@ -297,23 +294,7 @@ local function ExtractRecipeInfo(row, node)
             ri = n.recipeInfo or (type(n.data) == "table" and n.data.recipeInfo)
         end
     end
-    local rid = ri and ri.recipeID or nil
-    if rid and (ri.relativeDifficulty == nil or not ri.name) and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
-        local okL, live = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
-        if okL and type(live) == "table" then
-            ri = live
-        end
-    end
-    return rid, ri
-end
-
-local function IsRecipeTrivial(recipeInfo)
-    if type(recipeInfo) ~= "table" then return false end
-    local trivVal = (Enum and Enum.TradeskillRelativeDifficulty and Enum.TradeskillRelativeDifficulty.Trivial) or 3
-    if recipeInfo.relativeDifficulty ~= nil then
-        return recipeInfo.relativeDifficulty == trivVal
-    end
-    return recipeInfo.difficulty == "trivial"
+    return ri and ri.recipeID or nil, ri
 end
 
 local function EnsureSpecMarkWidget(row)
@@ -344,8 +325,12 @@ local function EnsureSpecMarkWidget(row)
         local t = self.specTier
         local key = t and SPEC_TIER_LOC[t]
         if not key then return end
+        local txt = ns.L("PREFIX") .. ns.L(key)
+        if self.specStatKey and self.specStatKey ~= "" then
+            txt = txt .. " (" .. ns.L(self.specStatKey) .. ")"
+        end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(ns.L("PREFIX") .. ns.L(key), 1, 0.92, 0.65, true)
+        GameTooltip:AddLine(txt, 1, 0.92, 0.65, true)
         GameTooltip:Show()
     end)
     m:SetScript("OnLeave", function()
@@ -356,70 +341,120 @@ local function EnsureSpecMarkWidget(row)
     return m
 end
 
-local function ApplySpecVisuals(row, recipeID, recipeInfo)
-    if row.MykolaSpecMark then
-        row.MykolaSpecMark:Hide()
-    end
-
-    local label = GetLabelWidget(row)
-    local trivial = IsRecipeTrivial(recipeInfo)
+local function BuildSpecWinnerMap()
     local s = ns.EnsureSettings and ns.EnsureSettings()
-    local enabled = (not s) or (s.showProfListSpecMarks ~= false)
-
-    if not enabled or not recipeID or not ns.EvaluateCraftedRecipeForPlayer then
-        if row._mkTinted and label and trivial then
-            label:SetTextColor(0.5, 0.5, 0.5)
-        end
-        row._mkSpecColor = nil
-        row._mkTinted = nil
-        return
+    if s and s.showProfListSpecMarks == false then
+        specWinners = {}
+        specMapDirty = false
+        return specWinners
     end
 
-    local eval = ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, GetCachedSchematic(recipeID))
-    if eval and eval.pending and not pendingSpecRetry and C_Timer and C_Timer.After then
+    local curProf = 0
+    if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
+        local okB, bi = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+        if okB and type(bi) == "table" then
+            curProf = bi.parentProfessionID or bi.professionID or 0
+        end
+    end
+
+    if (not specMapDirty) and specWinnerProf == curProf then
+        return specWinners
+    end
+
+    specWinners = {}
+    specWinnerProf = curProf
+    pendingSpecItems = {}
+    specMapDirty = false
+
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeInfo and ns.EvaluateCraftedRecipeForPlayer) then
+        return specWinners
+    end
+
+    local okIDs, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+    if not okIDs or type(recipeIDs) ~= "table" or #recipeIDs == 0 then
+        return specWinners
+    end
+
+    local candidates = {}
+    local maxScoreByGroup = {}
+    local maxIlvlByGroup = {}
+    local anyPending = false
+
+    for _, rid in ipairs(recipeIDs) do
+        local okI, info = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
+        if okI and type(info) == "table" and info.learned then
+            local eval = ns.EvaluateCraftedRecipeForPlayer(rid, info, GetCachedSchematic(rid))
+            if eval then
+                if eval.pending and eval.outputItemID then
+                    pendingSpecItems[eval.outputItemID] = true
+                    anyPending = true
+                end
+                if eval.tier and eval.tier > 0 and eval.groupKey then
+                    candidates[rid] = eval
+                    local gk = eval.groupKey
+                    local sc = eval.score or 0
+                    if (not maxScoreByGroup[gk]) or sc > maxScoreByGroup[gk] then
+                        maxScoreByGroup[gk] = sc
+                    end
+                    local ilv = eval.ilvl or 0
+                    if (not maxIlvlByGroup[gk]) or ilv > maxIlvlByGroup[gk] then
+                        maxIlvlByGroup[gk] = ilv
+                    end
+                end
+            end
+        end
+    end
+
+    for rid, eval in pairs(candidates) do
+        local gk = eval.groupKey
+        local keep = false
+        if eval.isGear then
+            local topIlvl = maxIlvlByGroup[gk] or 0
+            local isBiS = eval.outputItemID and ns.PREBIS_ITEMS and ns.PREBIS_ITEMS[eval.outputItemID]
+            keep = isBiS or ((eval.ilvl or 0) >= (topIlvl - 3))
+        else
+            local topScore = maxScoreByGroup[gk] or 0
+            keep = (eval.score or 0) >= topScore
+        end
+        if keep then
+            specWinners[rid] = eval
+        end
+    end
+
+    if anyPending and not pendingSpecRetry and C_Timer and C_Timer.After then
         pendingSpecRetry = true
-        C_Timer.After(0.25, function()
+        C_Timer.After(0.35, function()
             pendingSpecRetry = false
+            specMapDirty = true
             ns.ScheduleProfessionBadgesRefresh(0.05)
         end)
     end
 
+    return specWinners
+end
+
+local function ApplySpecVisuals(row, recipeID)
+    if row.MykolaSpecMark then
+        row.MykolaSpecMark:Hide()
+    end
+
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if (s and s.showProfListSpecMarks == false) or not recipeID then
+        return
+    end
+
+    local winners = BuildSpecWinnerMap()
+    local eval = winners[recipeID]
     local tier = eval and eval.tier or 0
     if tier > 0 then
         local mark = EnsureSpecMarkWidget(row)
-        local c = (ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[tier]) or SPEC_TEXT_COLORS[tier]
+        local c = ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[tier]
         if c and mark.fill then
             mark.fill:SetColorTexture(c[1], c[2], c[3], 1.0)
         end
         mark.specTier = tier
+        mark.specStatKey = eval.stat
         mark:Show()
-
-        if trivial and label then
-            local tc = SPEC_TEXT_COLORS[tier]
-            if tc then
-                label:SetTextColor(tc[1], tc[2], tc[3])
-                row._mkSpecColor = tc
-                row._mkTinted = true
-                if not row._mkSpecHooked and row.HookScript then
-                    row._mkSpecHooked = true
-                    row:HookScript("OnLeave", function(self)
-                        local col = self._mkSpecColor
-                        local lbl = GetLabelWidget(self)
-                        if col and lbl then
-                            lbl:SetTextColor(col[1], col[2], col[3])
-                        end
-                    end)
-                end
-            end
-        else
-            row._mkSpecColor = nil
-        end
-    else
-        if row._mkTinted and label and trivial then
-            label:SetTextColor(0.5, 0.5, 0.5)
-        end
-        row._mkSpecColor = nil
-        row._mkTinted = nil
     end
 end
 
@@ -444,8 +479,8 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
         row.MykolaBankBadge:Hide()
     end
 
-    local recipeID, recipeInfo = ExtractRecipeInfo(row, node)
-    ApplySpecVisuals(row, recipeID, recipeInfo)
+    local recipeID = ExtractRecipeInfo(row, node)
+    ApplySpecVisuals(row, recipeID)
 
     if not recipeID then
         RestoreRowWidgets(row)
@@ -527,6 +562,7 @@ end
 
 function ns.RefreshProfessionBadges()
     cacheDirty = true
+    specMapDirty = true
     ns.InitProfessionBadges()
     HookScrollBoxIfReady()
 
@@ -545,6 +581,7 @@ function ns.RefreshProfessionBadges()
         return
     end
 
+    BuildSpecWinnerMap()
     local bagCounts, bankCounts, itemNames, isCached = GetInventoryCounts()
     scrollBox:ForEachFrame(function(row)
         UpdateRecipeRow(row, nil, bagCounts, bankCounts, itemNames, isCached)
@@ -615,11 +652,24 @@ eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
 eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 eventFrame:RegisterEvent("TRAIT_CONFIG_UPDATED")
-eventFrame:SetScript("OnEvent", function(_, event)
-    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+eventFrame:SetScript("OnEvent", function(_, event, arg1)
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        if arg1 and pendingSpecItems[arg1] then
+            pendingSpecItems[arg1] = nil
+            specMapDirty = true
+            local pf = rawget(_G, "ProfessionsFrame")
+            if pf and pf.IsShown and pf:IsShown() then
+                ns.ScheduleProfessionBadgesRefresh(0.15)
+            end
+        end
+        return
+    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         schematicCache = {}
+        specMapDirty = true
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
         if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
+        specMapDirty = true
         ns.ScheduleProfessionBadgesRefresh(0.15)
         return
     end
@@ -644,16 +694,19 @@ function ns.InitProfessionBadges()
         registryHooked = true
         pcall(EventRegistry.RegisterCallback, EventRegistry, "ProfessionsFrame.Show", function()
             schematicCache = {}
+            specMapDirty = true
             ns.InitProfessionBadges()
             ns.ScheduleProfessionBadgesRefresh(0.06)
         end, ns)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "Professions.ProfessionSelected", function()
             schematicCache = {}
+            specMapDirty = true
             ns.InitProfessionBadges()
             ns.ScheduleProfessionBadgesRefresh(0.06)
         end, ns)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "Professions.ShowSelectedCraftingPage", function()
             schematicCache = {}
+            specMapDirty = true
             ns.ScheduleProfessionBadgesRefresh(0.06)
         end, ns)
     end
