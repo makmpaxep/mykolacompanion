@@ -481,19 +481,89 @@ local function ApplySpecVisuals(row, recipeID, reagentEval)
     return false, hasCount
 end
 
+local SKILL_WIDGET_KEYS = { "SkillUps", "Difficulty", "DifficultyIcon" }
+
+local function CapturePoints(widget)
+    if not (widget and widget.GetNumPoints and widget.GetPoint) then return nil end
+    local n = widget:GetNumPoints() or 0
+    if n <= 0 then return nil end
+    local pts = {}
+    for i = 1, n do
+        local p, rel, rp, x, y = widget:GetPoint(i)
+        if p then
+            pts[#pts + 1] = { p, rel, rp, x or 0, y or 0 }
+        end
+    end
+    return (#pts > 0) and pts or nil
+end
+
+local function ApplyCapturedPoints(widget, pts, skipRight)
+    if not (widget and pts) then return end
+    widget:ClearAllPoints()
+    for _, pt in ipairs(pts) do
+        if not (skipRight and pt[1] == "RIGHT") then
+            widget:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5])
+        end
+    end
+end
+
+local function CaptureNativeAnchors(row)
+    if not row or row._mkbOrigCaptured then return end
+    row._mkbOrigCaptured = true
+    row._mkbOrigLabelPts = CapturePoints(GetLabelWidget(row))
+    local skillPts = {}
+    for _, key in ipairs(SKILL_WIDGET_KEYS) do
+        local pts = CapturePoints(row[key])
+        if pts then
+            skillPts[key] = pts
+        end
+    end
+    row._mkbOrigSkillPts = skillPts
+end
+
 local function RestoreRowWidgets(row, specShown, hasCount)
-    if not row._mkbShifted then return end
+    local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
+    if not row._mkbShifted and not row._mkbRightTrimmed then
+        if specShown and row._mkbOrigLabelPts then
+            local label = GetLabelWidget(row)
+            if label then
+                ApplyCapturedPoints(label, row._mkbOrigLabelPts, true)
+                label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+                row._mkbRightTrimmed = true
+            end
+        end
+        return
+    end
     row._mkbShifted = nil
-    if row.SkillUps then
+    if row._mkbOrigSkillPts then
+        for key, pts in pairs(row._mkbOrigSkillPts) do
+            if row[key] then
+                ApplyCapturedPoints(row[key], pts, false)
+            end
+        end
+    elseif row.SkillUps then
         row.SkillUps:ClearAllPoints()
         row.SkillUps:SetPoint("LEFT", row, "LEFT", 4, 0)
     end
     local label = GetLabelWidget(row)
     if label then
-        local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
-        label:ClearAllPoints()
-        label:SetPoint("LEFT", row, "LEFT", 24, 0)
-        label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+        if row._mkbOrigLabelPts then
+            if specShown then
+                ApplyCapturedPoints(label, row._mkbOrigLabelPts, true)
+                label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+                row._mkbRightTrimmed = true
+            else
+                ApplyCapturedPoints(label, row._mkbOrigLabelPts, false)
+                row._mkbRightTrimmed = nil
+            end
+        else
+            row._mkbRightTrimmed = nil
+            label:ClearAllPoints()
+            label:SetPoint("LEFT", row, "LEFT", 20, 0)
+            label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+        end
+    else
+        row._mkbRightTrimmed = nil
     end
 end
 
@@ -504,6 +574,9 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
     end
 
     local recipeID = ExtractRecipeInfo(row, node)
+    if recipeID then
+        CaptureNativeAnchors(row)
+    end
     local eval = recipeID and EvaluateRecipeReagents(recipeID, bagCounts, bankCounts, itemNames) or nil
     local specShown, hasCount = ApplySpecVisuals(row, recipeID, eval)
 
@@ -531,16 +604,16 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
         end
     end
 
-    row._mkbShifted = true
     badge:ClearAllPoints()
     badge:SetPoint("LEFT", row, "LEFT", 2, 0)
     badge:Show()
 
     local skillWidget = GetSkillUpWidget(row)
-    local labelWidget = GetLabelWidget(row)
-    local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
-
     if skillWidget then
+        local labelWidget = GetLabelWidget(row)
+        local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
+        row._mkbShifted = true
+        row._mkbRightTrimmed = nil
         skillWidget:ClearAllPoints()
         skillWidget:SetPoint("LEFT", row, "LEFT", 4, 0)
         if labelWidget then
@@ -548,10 +621,8 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
             labelWidget:SetPoint("LEFT", row, "LEFT", 33, 0)
             labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
         end
-    elseif labelWidget then
-        labelWidget:ClearAllPoints()
-        labelWidget:SetPoint("LEFT", row, "LEFT", 24, 0)
-        labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+    else
+        RestoreRowWidgets(row, specShown, hasCount)
     end
 end
 
