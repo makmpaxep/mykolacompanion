@@ -2,6 +2,7 @@ package-as: MykolaCompanion
 
 ignore:
   - .agents
+  - .github
   - .gitignore
   - dist
   - docs

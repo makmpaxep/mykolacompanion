@@ -91,4 +91,8 @@ Languages built into the live **Settings** tab switcher (`Українська /
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 
+## ❤️ Support & Links
+* Source Repository & AI CLI Tools: [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
+* Support Development (Donatello): [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion)
+
 **License:** All Rights Reserved (see [LICENSE](LICENSE))

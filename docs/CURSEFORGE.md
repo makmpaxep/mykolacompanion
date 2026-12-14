@@ -110,4 +110,8 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ---
 
+## 🔗 Source Code & Optional Support
+* **GitHub Repository (Source & AI CLI Tools):** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
+* **Support the Author (Donatello):** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion)
+
 **License:** All Rights Reserved (free for in-game use under Blizzard's Add-On Policy; no unauthorized re-uploads or asset reuse).
