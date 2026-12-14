@@ -1,4 +1,4 @@
-# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.0.0)
+# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.0)
 
 > Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `Interface\AddOns\MykolaCompanion\`.
 > Note: Antigravity also loads `GEMINI.md` (which adds the `Коля` companion persona — always reply in the same language the user addressed you in). Both files stay strictly synchronized and are excluded from CurseForge release ZIPs via `.pkgmeta`.
@@ -6,10 +6,10 @@
 ---
 
 ## 1. Project Identity & Goals
-* **Name:** `MykolaCompanion` (`Version: 5.0.0`, `Interface: 16001`, All Rights Reserved)
+* **Name:** `MykolaCompanion` (`Version: 5.1.0`, `Interface: 16001`, All Rights Reserved)
 * **Target Client / Mode:** **World of Warcraft: Forever** (official Blizzard Classic+ mode on **`Interface 16001`** client engine).
 * **Dual Mission:**
-  1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + local dev CLI (`tools/mykola_cli.py`).
+  1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid & Phase 1 BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + local dev CLI (`tools/mykola_cli.py`).
   2. Clean, combat-safe, **100% standalone** multi-language (`UA / RU / EN`) public addon ready for **CurseForge** (`Auctionator` is the only recommended optional companion).
 
 ---
@@ -50,13 +50,13 @@ python tools/build_quest_db.py
 # Verify CookingDB & ProfessionsDB coverage against Mealbook/Recipes_Forever.lua (132 recipes)
 python tools/sync_forever_db.py
 
-# Rebuild Data/QuestRouteDB.lua (55 zones, 33 dungeons, 67 flights, 23 transports, 1654 NPCs, 4772 ends, 5154 spots)
+# Rebuild Data/QuestRouteDB.lua (55 zones, 35 dungeons, 67 flights, 23 transports, 1654 NPCs, 4772 ends, 5154 spots)
 python tools/build_route_db.py
 
 # Rebuild Data/ForeverItemsDB.lua (601 standalone Forever secrets, camp utilities, keys, currencies & custom item-starts)
 python tools/build_forever_items_db.py
 
-# Rebuild Data/PreBisDB.lua (21 WoW Forever specs, 861 standalone Level 60 Pre-Raid BiS items from ForeverChanges)
+# Rebuild Data/PreBisDB.lua (22 WoW Forever specs, 1120 standalone Level 60 Pre-Raid + Phase 1 Raids/T1 BiS items from ForeverChanges & FDJ)
 python tools/build_bis_db.py
 
 # Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 134 reagents/vendors, 149 steps, ForeverChanges + AtlasLootClassic)
@@ -95,7 +95,7 @@ python tools/build_prof_calc_db.py
 
 ## 4. Coding & Safety Invariants (Checked by `validate`)
 
-1. **Architecture:** **34** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` and `ns.MINIMAP_ICON`). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`660x610` / `640x594` inset) uses **2 semantic rows**: Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `SETTINGS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), with `SETTINGS` (`UI\SettingsPanel.lua` hosting live Language/Font switchers, overlays/tooltip toggles, Auctionator thresholds & cheatsheet), `PROFS` 1-300 calculator + `Auctionator.API.v1.CreateShoppingList` export (`/mykolaprofs`), `ROUTE` map-pin toggle (`/mykola pin`), `BIS` pre-raid tracker (`/mykolabis`), and `FitCheckboxHitRect`.
+1. **Architecture:** **34** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` and `ns.MINIMAP_ICON`). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`660x624` / `640x594` inset) uses **2 semantic rows**: Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `SETTINGS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), with `SETTINGS` (`UI\SettingsPanel.lua` hosting live Language/Font switchers, overlays/tooltip toggles, specialty bag tint, Auctionator thresholds & cheatsheet), `PROFS` 1-300 calculator + `Auctionator.API.v1.CreateShoppingList` export (`/mykolaprofs`), `ROUTE` map-pin toggle (`/mykola pin`), `BIS` Pre-Raid & Phase 1 Raids tracker (`/mykolabis`), and `FitCheckboxHitRect`.
 2. **Forbidden `FRIZQT__.TTF` Unicode Glyphs:** NEVER put `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` (`U+25B6/BA/BC/C0, U+2605, U+2713, U+2715, U+2794`) inside `.lua` strings — WoW `16001` cyrillic font renders them as `[]` boxes! Use ASCII (`v`, `>`, `X`, `[+]`) or built-in textures (`Interface\RaidFrame\ReadyCheck-Ready`, `Interface\Buttons\UI-SortArrow`).
 3. **Reagent, Food & Quest Safety:**
    * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `250-300+` Raid Food (`raidFood = true`, 13 critical items) **NEVER** classify as `VENDOR`.
@@ -104,6 +104,6 @@ python tools/build_prof_calc_db.py
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
    * Bank transfers are strictly one-way into verified empty slots (never swap).
 4. **Locale & Build Parity:**
-   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`740`** keys).
+   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`764`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
 5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.

@@ -943,12 +943,14 @@ def cmd_validate(_args: argparse.Namespace) -> int:
         m_specs = re.search(r"ns\.PREBIS_SPECS\s*=\s*\{", bis_src)
         m_items = re.search(r"ns\.PREBIS_ITEMS\s*=\s*\{", bis_src)
         m_lists = re.search(r"ns\.PREBIS_LISTS\s*=\s*\{", bis_src)
+        m_p1    = re.search(r"ns\.PREBIS_PHASE1\s*=\s*\{", bis_src)
         m_slots = re.search(r"ns\.PREBIS_SLOT_ORDER\s*=\s*\{", bis_src)
         bis_specs = parse_lua_table(bis_src, m_specs.end() - 1) if m_specs else []
         bis_items = parse_lua_table(bis_src, m_items.end() - 1) if m_items else {}
         bis_lists = parse_lua_table(bis_src, m_lists.end() - 1) if m_lists else {}
+        bis_p1    = parse_lua_table(bis_src, m_p1.end() - 1) if m_p1 else {}
         bis_slots = parse_lua_table(bis_src, m_slots.end() - 1) if m_slots else []
-        if not isinstance(bis_specs, list) or len(bis_specs) < 21 or not isinstance(bis_items, dict) or not isinstance(bis_lists, dict):
+        if not isinstance(bis_specs, list) or len(bis_specs) < 22 or not isinstance(bis_items, dict) or not isinstance(bis_lists, dict) or not isinstance(bis_p1, dict):
             errors.append("Data/PreBisDB.lua неповна або не парситься")
         else:
             bis_spec_count = len(bis_specs)
@@ -962,12 +964,13 @@ def cmd_validate(_args: argparse.Namespace) -> int:
                 tk = sp.get("titleKey")
                 if loc_en and (not tk or tk not in loc_en):
                     errors.append(f"PreBisDB[{sk_name}]: відсутній ключ локалі '{tk}'")
-                sp_slots = bis_lists.get(sk_name) or {}
-                for slot_k, refs in sp_slots.items():
-                    for ref in (refs or []):
-                        uid = ref.get("u")
-                        if uid not in bis_items:
-                            errors.append(f"PreBisDB[{sk_name}][{slot_k}]: відсутній item uid '{uid}' у PREBIS_ITEMS")
+                for tbl_name, tbl in (("PREBIS_LISTS", bis_lists), ("PREBIS_PHASE1", bis_p1)):
+                    sp_slots = tbl.get(sk_name) or {}
+                    for slot_k, refs in sp_slots.items():
+                        for ref in (refs or []):
+                            uid = ref.get("u")
+                            if uid not in bis_items:
+                                errors.append(f"PreBisDB.{tbl_name}[{sk_name}][{slot_k}]: відсутній item uid '{uid}' у PREBIS_ITEMS")
 
     # 5c. Verify ProfLevelingDB.lua (8 professions, items, and step reagent IDs)
     pldb_path = ADDON_DIR / "Data" / "ProfLevelingDB.lua"

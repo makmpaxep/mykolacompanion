@@ -3,7 +3,7 @@ local _, ns = ...
 
 local CLASS_TREE_TO_BIS = {
     PRIEST  = { [1] = "PRIEST_HOLY",    [2] = "PRIEST_HOLY",     [3] = "PRIEST_SHADOW" },
-    WARRIOR = { [1] = "WARRIOR_DPS",    [2] = "WARRIOR_DPS",     [3] = "WARRIOR_TANK" },
+    WARRIOR = { [1] = "WARRIOR_ARMS",   [2] = "WARRIOR_FURY",    [3] = "WARRIOR_TANK" },
     PALADIN = { [1] = "PALADIN_HOLY",   [2] = "PALADIN_TANK",    [3] = "PALADIN_RET" },
     HUNTER  = { [1] = "HUNTER_PVE",     [2] = "HUNTER_PVE",      [3] = "HUNTER_PVE" },
     ROGUE   = { [1] = "ROGUE_ASSASSIN", [2] = "ROGUE_COMBAT",    [3] = "ROGUE_COMBAT" },
@@ -51,29 +51,35 @@ local function EnsureReverseIndex()
     if reverseItemIndex then return reverseItemIndex end
     reverseItemIndex = {}
     local catalog = ns.PREBIS_ITEMS or {}
-    for specKey, slots in pairs(ns.PREBIS_LISTS or {}) do
-        for slotKey, list in pairs(slots) do
-            for _, ref in ipairs(list) do
-                local item = catalog[ref.u]
-                if item and item.id then
-                    local bucket = reverseItemIndex[item.id]
-                    if not bucket then
-                        bucket = {}
-                        reverseItemIndex[item.id] = bucket
+    local function IndexPhase(sourceLists, phaseTag)
+        for specKey, slots in pairs(sourceLists or {}) do
+            for slotKey, list in pairs(slots) do
+                for _, ref in ipairs(list) do
+                    local item = catalog[ref.u]
+                    if item and item.id then
+                        local bucket = reverseItemIndex[item.id]
+                        if not bucket then
+                            bucket = {}
+                            reverseItemIndex[item.id] = bucket
+                        end
+                        table.insert(bucket, {
+                            specKey = specKey,
+                            slotKey = slotKey,
+                            uid     = ref.u,
+                            rank    = ref.r or 99,
+                            panel   = ref.p and true or false,
+                            phase   = phaseTag,
+                            isP1    = (item.p1 and true or false),
+                            side    = item.side or "",
+                            unconf  = item.unconf and true or false,
+                        })
                     end
-                    table.insert(bucket, {
-                        specKey = specKey,
-                        slotKey = slotKey,
-                        uid     = ref.u,
-                        rank    = ref.r or 99,
-                        panel   = ref.p and true or false,
-                        side    = item.side or "",
-                        unconf  = item.unconf and true or false,
-                    })
                 end
             end
         end
     end
+    IndexPhase(ns.PREBIS_PHASE1, "P1")
+    IndexPhase(ns.PREBIS_LISTS, "P0")
     return reverseItemIndex
 end
 
@@ -140,6 +146,16 @@ local function DetectPlayerDefaultBisSpec(classFile)
     return list[1] and list[1].key or "PRIEST_SHADOW"
 end
 
+function ns.GetSavedBisPhase()
+    local s = ns.EnsureSettings()
+    return (s.bisPhase == "P1") and "P1" or "P0"
+end
+
+function ns.SetSavedBisPhase(phase)
+    local s = ns.EnsureSettings()
+    s.bisPhase = (phase == "P1") and "P1" or "P0"
+end
+
 function ns.GetSavedBisClassAndSpec()
     local s = ns.EnsureSettings()
     local cls = s.bisClass
@@ -148,6 +164,10 @@ function ns.GetSavedBisClassAndSpec()
     end
     local byCls = type(s.bisSpecByClass) == "table" and s.bisSpecByClass or nil
     local specKey = byCls and byCls[cls] or nil
+    if specKey == "WARRIOR_DPS" then
+        specKey = "WARRIOR_ARMS"
+        byCls[cls] = specKey
+    end
     local valid = specKey and ns.GetBisSpecInfo(specKey)
     if not (valid and valid.classFile == cls) then
         specKey = DetectPlayerDefaultBisSpec(cls)
@@ -265,6 +285,16 @@ local function FormatLocalizedSource(entry, lang)
             :gsub("Чертёж:", "Креслення:")
             :gsub("Чертёж в мире", "Креслення у світі")
             :gsub("Терраса Создателя", "Тераса Творця")
+            :gsub("Логово Ониксии", "Лігво Оніксії")
+            :gsub("Вершина Хиджала", "Вершина Гіджалу")
+            :gsub("Могильные глубины", "Могильні глибини")
+            :gsub("Рейды Фазы 1", "Рейди Фази 1")
+            :gsub("Токен Перчаток Т1", "Токен Рукавиць Т1")
+            :gsub("Токен Поножей Т1", "Токен Поножів Т1")
+            :gsub("Ониксия", "Оніксія")
+            :gsub("Дикий Король", "Дикий Король")
+            :gsub("Следопыт Тиховетр", "Слідопит Тиховітер")
+            :gsub("Трэш", "Треш")
             :gsub("Храм Атал'Хаккар", "Храм Атал'Хаккар")
             :gsub("Случайный суффикс", "Випадк. суфікс")
             :gsub("Игра выбирает его", "Обирається грою")
@@ -287,10 +317,12 @@ function ns.GetBisItemDisplay(uid, entry)
         return { name = tostring(uid), hex = "ffffff", icon = ns.ICON_FALLBACK, src = "" }
     end
     local lang = ns.GetLang and ns.GetLang() or "uk"
+    local clientLoc = GetLocale and GetLocale() or "enUS"
     local hasSuffix = type(uid) == "string" and uid:find(":", 1, true) ~= nil
     local meta = ns.GetItemMeta and ns.GetItemMeta(entry.id) or {}
     local fallbackName = (lang == "en") and (entry.en or entry.ru) or (entry.ru or entry.en)
-    local dispName = hasSuffix and fallbackName or (meta.name or fallbackName)
+    local preferDb = hasSuffix or (lang == "en" and clientLoc ~= "enUS" and clientLoc ~= "enGB" and entry.en and entry.en ~= "")
+    local dispName = preferDb and fallbackName or (meta.name or fallbackName)
     if (not dispName or dispName == "") and C_Item and C_Item.RequestLoadItemDataByID then
         pcall(C_Item.RequestLoadItemDataByID, entry.id)
     end
@@ -312,8 +344,9 @@ function ns.GetBisItemDisplay(uid, entry)
     }
 end
 
-function ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction)
-    local lists = ns.PREBIS_LISTS and ns.PREBIS_LISTS[specKey]
+function ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction, phase)
+    local srcTable = (phase == "P1" and ns.PREBIS_PHASE1) or ns.PREBIS_LISTS
+    local lists = srcTable and srcTable[specKey]
     local rawList = lists and lists[slotKey] or {}
     local catalog = ns.PREBIS_ITEMS or {}
     local pSide = respectFaction and GetPlayerFactionShort() or nil
@@ -340,6 +373,7 @@ function ns.BuildBisRows(opts)
     opts = opts or {}
     local s = ns.EnsureSettings()
     local cls, specKey, specInfo = ns.GetSavedBisClassAndSpec()
+    local phase = opts.phase or ns.GetSavedBisPhase()
     local hideUnconf = (s.bisHideUnconfirmed ~= false)
     local respectFaction = (s.bisFilterFaction ~= false)
     local slotFilter = opts.slotFilter or "ALL"
@@ -355,7 +389,7 @@ function ns.BuildBisRows(opts)
     local catalog = ns.PREBIS_ITEMS or {}
     for _, slotKey in ipairs(ns.PREBIS_SLOT_ORDER or {}) do
         if slotFilter == "ALL" or slotFilter == slotKey then
-            local filtered = ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction)
+            local filtered = ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction, phase)
             if #filtered > 0 then
                 totalSlots = totalSlots + 1
                 local topOwnedState = nil
@@ -415,6 +449,8 @@ function ns.BuildBisRows(opts)
                             owned     = owned[rec.entry.id],
                             entry     = rec.entry,
                             specKey   = specKey,
+                            phase     = phase,
+                            isRaid    = rec.entry.p1 and true or false,
                         })
                     end
                 end
@@ -435,6 +471,8 @@ function ns.BuildBisRows(opts)
                         topHex        = topDisp.hex,
                         topIcon       = topDisp.icon,
                         topID         = topEntry.id,
+                        phase         = phase,
+                        isRaid        = topEntry.p1 and true or false,
                     })
                     if not isCollapsed then
                         for _, ch in ipairs(matchedChildren) do
@@ -450,6 +488,7 @@ function ns.BuildBisRows(opts)
         classFile     = cls,
         specKey       = specKey,
         specInfo      = specInfo,
+        phase         = phase,
         totalSlots    = totalSlots,
         bisOwnedSlots = bisOwnedSlots,
         altOwnedSlots = altOwnedSlots,
@@ -475,7 +514,10 @@ function ns.GetItemBisMatches(itemID, classFile)
             local confOk = (not hideUnconf) or (not m.unconf)
             if sideOk and confOk then
                 local prev = bestBySpec[m.specKey]
-                if not prev or m.rank < prev.rank then
+                local better = (not prev)
+                    or (m.rank < prev.rank)
+                    or (m.rank == prev.rank and m.phase == "P1" and prev.phase ~= "P1")
+                if better then
                     bestBySpec[m.specKey] = m
                 end
             end

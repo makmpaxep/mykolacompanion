@@ -88,11 +88,13 @@ ns.ROUTE_DUNGEONS = {
     [2959] = { map = 1416, x = 8.5, y = 59.2, en = "City of Dalaran", ru = "Даларан", uk = "Даларан" },
     [2970] = { map = 1434, x = 21.5, y = 27.8, en = "The Drowned City", ru = "Затопленный город", uk = "Затоплене місто" },
     [2974] = { map = 1447, x = 38.6, y = 33.2, en = "Blackmaw Hold", ru = "Цитадель Черночрева", uk = "Цитадель Чорночерева" },
+    [2981] = { map = 2482, x = 89.8, y = 32.7, en = "Hyjal Summit", ru = "Hyjal Summit", uk = "Hyjal Summit" },
     [2994] = { map = 1445, x = 75.3, y = 14.1, en = "Alcaz Prison", ru = "Тюрьма Алькац", uk = "В'язниця Алькац" },
     [2998] = { map = 1437, x = 47.8, y = 56.2, en = "Excavation Site: Wetlands", ru = "Раскопки в Болотине", uk = "Розкопки в Болотині" },
     [2999] = { map = 1420, x = 63.2, y = 67.5, en = "Ruins of Lordaeron", ru = "Руины Лордерона", uk = "Руїни Лордерона" },
     [3001] = { map = 1449, x = 48.2, y = 6.0, en = "The Shaper's Terrace", ru = "Терраса Творца", uk = "Тераса Творця" },
     [3039] = { map = 2548, x = 37.5, y = 37.3, en = "Krol'dok Stronghold", ru = "Крепость Крол'док", uk = "Фортеця Крол'док" },
+    [3052] = { map = 2482, x = 68.9, y = 62.5, en = "The Barrow Deeps", ru = "The Barrow Deeps", uk = "The Barrow Deeps" },
     [3065] = { map = 1455, x = 27.6, y = 47.8, en = "Hall of Thanes", ru = "Чертог Танов", uk = "Чертог Танів" },
 }
 

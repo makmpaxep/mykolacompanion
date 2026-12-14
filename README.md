@@ -1,15 +1,15 @@
-# Mykola Companion (`v5.0.0`)
+# Mykola Companion (`v5.1.0`)
 
-> **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor & bag recipe markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, logistics route planner, action bar rank guard, 30 Forever talent builds, 21-spec pre-raid BiS tracker, UI settings & zero-dependency AI telemetry bridge.
+> **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor & bag recipe markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, logistics route planner, action bar rank guard, 30 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, UI settings & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `740` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `764` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
 ## ✨ Key Features
 
 ### 1. 🎒 Smart Reagent Sorter, Quest Tails (`TAILS`) & Auctionator Engine
-* Splits bags (including WoW Forever's **5th Reagent Bag**) and bank into a clean **2-row, 8-tab window**: Row 1 (**Bags v** dropdown consolidating Vendor/Auction/Keep, **Tails**, **Profs**, **Settings**) and Row 2 (**Route**, **Bars**, **Builds**, **Pre-BiS**).
+* Splits bags (including WoW Forever's **5th Reagent Bag**) and bank into a clean **2-row, 8-tab window**: Row 1 (**Bags v** dropdown consolidating Vendor/Auction/Keep, **Tails**, **Profs**, **Settings**) and Row 2 (**Route**, **Bars**, **Builds**, **BiS**), topped with a compact localized professions bar (full skills on hover) and right-aligned character gold.
 * Respects **WoW Forever custom professions & cooking up to 300+**, **`38` Stormwind Library books**, quest-protected items (`classID == 12` & active quest triggers), Enchanting reagents, Tailoring cloth, pearls/silks, herbs, ores, bars, stones, gems, elementals, and 13+ Forever Raid Food staples.
 * **Quest Leftovers & Forgotten Quest Items (`TAILS` / `QuestEngine`):** detects completed-quest leftovers (**Red** bottom-left square — safe to drop) and forgotten unaccepted/abandoned non-repeatable quest items (**Yellow** bottom-left square) across `3,093` item links / `2,857` quests (`QuestItemsDB.lua`). Never touches active log quests, repeatable quests, keys (`classID == 13`), craft reagents, food, or gear — and **never** auto-vendors `TAILS`.
 * Integrates with **Auctionator** (`Auctionator.API.v1`) and `C_AuctionHouse` deposit estimation to compare real net profit (after the **5% AH cut** and deposit risk) instead of blindly sending penny stacks to the Auction House.
@@ -47,8 +47,8 @@ Languages built into the live **Settings** tab switcher (`Українська /
 * Covers all **8 crafting professions** (`134` reagents, `149` Forever leveling steps in `ProfLevelingDB.lua`) starting from your current skill (`cur -> 300`) or full `1 -> 300`, deducting reagents already in your bags and cached bank, factoring `"made along the way"` intermediates, and adding an optional `+20%` RNG buffer.
 * Live **Auctionator** pricing vs NPC vendor supplies, **Shopping / Steps** views, Markdown export, and **1-click Send to Auctionator** (`CreateShoppingList`) directly into Auctionator's Shopping tab.
 
-### 7. 🏆 Pre-Raid BiS Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` covering **21 WoW Forever PvE specs** across all 9 classes (`861` items across `16` equipment slots) with `#1 BiS` + alternatives, bosses/dungeons/quests/Reals tags, live `[EQUIPPED]` / `[BAG]` / `[BANK]` ownership badges, tooltip hints, and **`Ctrl-Click`** Dressing Room previews.
+### 7. 🏆 Pre-Raid & Phase 1 Raids BiS Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
+* Standalone `PreBisDB.lua` covering **22 WoW Forever PvE specs** (splitting Arms and Fury Warriors) across all 9 classes (`1,120` items across `16` equipment slots) with a **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + T1` for *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & Tier 1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Reals tags, live `[EQUIPPED]` / `[BAG]` / `[BANK]` ownership badges, phase-tagged tooltip hints, and **`Ctrl-Click`** Dressing Room previews.
 
 ### 8. ⚙️ Settings, Typography & Cheatsheet (`SETTINGS`)
 * Live **Language (`UA / RU / EN`)** & **Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)** switchers, cursor-tooltip placement, minimap visibility, overlay/recipe/alert toggles, configurable **Auctionator net-profit thresholds**, and an inline hotkeys/commands cheatsheet.
@@ -87,12 +87,19 @@ Languages built into the live **Settings** tab switcher (`Українська /
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.0.0`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.1.0`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 
-## ❤️ Support & Links
-* Source Repository & AI CLI Tools: [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
-* Support Development (Donatello): [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion)
+## ❤️ Support Development (Optional)
+
+**Mykola Companion is 100% free and will always remain free** with no paywalls or locked features.
+
+I live and develop this addon in **Ukraine**, where ongoing wartime power outages and blackouts happen frequently. If the addon helps you save time, sort bags, track BiS, or level professions and you would like to support its maintenance, I am currently saving up for a **portable power station** so I can keep working, playing, and releasing updates regularly even during blackouts.
+
+Any contribution — or even just kind feedback — is genuinely appreciated!
+
+* **Support via Donatello:** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion) *(Cards / Monobank / Crypto)*
+* **Source Repository & AI CLI Tools:** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
 
 **License:** All Rights Reserved (see [LICENSE](LICENSE))

@@ -18,9 +18,12 @@ local bisStats        = {}
 local profPlan        = nil
 local ROW_H           = 42
 
-local function FitCheckboxHitRect(cb)
+local function FitCheckboxHitRect(cb, maxW)
     if not (cb and cb.text and cb.text.GetStringWidth) then return end
     local w = math.ceil(cb.text:GetStringWidth() or 0)
+    if maxW and maxW > 0 then
+        w = math.min(w, maxW)
+    end
     if w > 0 then
         cb:SetHitRectInsets(0, -(w + 4), 0, 0)
     end
@@ -766,9 +769,11 @@ local function GetOrCreateRow(parent, idx)
             return
         end
         if d.rowType == "BIS_SLOT" then
+            local bisPhase = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
             GameTooltip:SetText(d.slotLabel or "?", 1, 0.85, 0.25)
             if d.topName then
-                GameTooltip:AddLine(string.format("%s: |cff%s%s|r", ns.L("BIS_TOP_LABEL"), d.topHex or "ffffff", d.topName), 1, 1, 1, true)
+                local topKey = (bisPhase == "P1") and "BIS_TOP_LABEL_P1" or "BIS_TOP_LABEL"
+                GameTooltip:AddLine(string.format("%s: |cff%s%s|r", ns.L(topKey), d.topHex or "ffffff", d.topName), 1, 1, 1, true)
             end
             GameTooltip:AddLine(ns.L("BIS_SLOT_TOGGLE_TIP", d.totalAlts or 0), 0.72, 0.88, 1.0, true)
             GameTooltip:Show()
@@ -784,7 +789,9 @@ local function GetOrCreateRow(parent, idx)
                 GameTooltip:SetText(d.name or "?", 1, 0.85, 0.25)
             end
             GameTooltip:AddLine(" ")
-            local rankLbl = d.isBis and ns.L("BIS_RANK_TOP") or ns.L("BIS_RANK_ALT", math.max(1, (d.rank or 2) - 1))
+            local bisPhase = d.phase or (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
+            local topRankKey = (bisPhase == "P1") and "BIS_RANK_TOP_P1" or "BIS_RANK_TOP"
+            local rankLbl = d.isBis and ns.L(topRankKey) or ns.L("BIS_RANK_ALT", math.max(1, (d.rank or 2) - 1))
             GameTooltip:AddLine(ns.L("PREFIX") .. string.format("%s (%s)", rankLbl, d.slotLabel or "?"), 1, 0.88, 0.35, true)
             if d.src and d.src ~= "" then
                 GameTooltip:AddLine(ns.L("BIS_SOURCE_FMT", d.src), 0.76, 0.90, 1.0, true)
@@ -938,8 +945,9 @@ end
 local function ApplyWindowFonts(f)
     if not (f and ns.ApplyFont) then return end
     ns.ApplyFont(f.TitleText or f.title, "HEADER")
-    ns.ApplyFont(f.profText, "SMALL")
+    ns.ApplyFont(f.profText, "BODY")
     ns.ApplyFont(f.stateText, "SMALL")
+    ns.ApplyFont(f.goldText, "SMALL")
     ns.ApplyFont(f.summaryText, "SMALL")
     ns.ApplyFont(f.emptyText, "BODY")
     for _, tb in pairs(f.tabs or {}) do ns.ApplyFont(tb, "TAB") end
@@ -957,7 +965,7 @@ local function ApplyWindowFonts(f)
     end
     for _, btn in ipairs({
         f.btnClearOvr, f.btnClearBarIgn, f.btnBuildClass, f.btnBuildPreset,
-        f.btnBuildImport, f.btnBuildDelete, f.btnBisClass, f.btnBisSpec, f.btnBisSlot,
+        f.btnBuildImport, f.btnBuildDelete, f.btnBisPhase, f.btnBisClass, f.btnBisSpec, f.btnBisSlot,
         f.btnProfPick, f.btnProfRange, f.btnProfView, f.btnProfsCopy, f.btnProfsAuc,
         f.btnRouteFlights, f.btnRouteSortMode, f.btnRouteCat, f.btnPullVendor, f.btnSellVendor,
         f.btnPullAH, f.btnDepositAH, f.btnDepositKeep, f.btnPullKeep, f.btnPullTails,
@@ -1072,6 +1080,11 @@ local function ApplyLocaleAndHeader()
 
     if f.bisBar then
         local settings = ns.EnsureSettings()
+        local bPhase = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
+        if f.btnBisPhase then
+            local phLbl = (bPhase == "P1") and ("|cffc586ff" .. ns.L("BIS_PHASE_P1_SHORT") .. "|r") or ns.L("BIS_PHASE_P0_SHORT")
+            f.btnBisPhase:SetText(phLbl .. " v")
+        end
         if ns.GetSavedBisClassAndSpec and ns.GetBisSpecTitle then
             local bCls, bSpecKey = ns.GetSavedBisClassAndSpec()
             f.btnBisClass:SetText((ns.GetClassDisplayName and ns.GetClassDisplayName(bCls or "PRIEST") or "PRIEST") .. " v")
@@ -1084,10 +1097,10 @@ local function ApplyLocaleAndHeader()
         f.btnBisSlot:SetText(slotText .. " v")
         f.cbBisVerified.text:SetText(ns.L("CB_BIS_VERIFIED"))
         f.cbBisVerified:SetChecked(settings.bisHideUnconfirmed ~= false)
-        FitCheckboxHitRect(f.cbBisVerified)
+        FitCheckboxHitRect(f.cbBisVerified, 72)
         f.cbBisTips.text:SetText(ns.L("CB_BIS_TIPS"))
         f.cbBisTips:SetChecked(settings.showBisTooltips ~= false)
-        FitCheckboxHitRect(f.cbBisTips)
+        FitCheckboxHitRect(f.cbBisTips, 80)
     end
 
     if f.profsBar then
@@ -1130,13 +1143,16 @@ function ns.RefreshUI()
     end
     ApplyLocaleAndHeader()
 
-    mainFrame.profText:SetText("|cfff0c05a" .. ns.L("PROFS_LABEL") .. "|r" .. ns.GetPrimaryProfSummary(false))
+    mainFrame.profText:SetText("|cfff0c05a" .. ns.L("PROFS_LABEL") .. "|r" .. ns.GetPrimaryProfSummary(false, true))
 
     local bankStr = (BankFrame and BankFrame:IsShown()) and ns.L("BANK_OPEN") or ns.L("BANK_CLOSED")
     local vendStr = (MerchantFrame and MerchantFrame:IsShown()) and ns.L("VENDOR_OPEN") or ns.L("VENDOR_CLOSED")
     local aucStr  = ns.IsAuctionatorReady() and ns.L("AUC_OK") or ns.L("AUC_NONE")
     local extras  = ns.GetCharacterExtras()
-    mainFrame.stateText:SetText("|cffcfc3ad" .. ns.L("STATE_LINE", bankStr, vendStr, aucStr, ns.FormatMoney(extras.gold or 0)) .. "|r")
+    mainFrame.stateText:SetText("|cffcfc3ad" .. ns.L("STATE_LINE", bankStr, vendStr, aucStr) .. "|r")
+    if mainFrame.goldText then
+        mainFrame.goldText:SetText(ns.FormatMoney(extras.gold or 0))
+    end
 
     mainFrame.cbPoor:SetChecked(settings.includePoorGrey)
     mainFrame.cbSpices:SetChecked(settings.includeVendorSpices)
@@ -1169,14 +1185,16 @@ function ns.RefreshUI()
     end
 
     local bisRows
+    local curBisPhase = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
     if ns.BuildBisRows then
         if isBis then
             bisRows, bisStats = ns.BuildBisRows({
+                phase          = curBisPhase,
                 slotFilter     = bisSlotFilter,
                 collapsedSlots = bisCollapsed,
             })
         else
-            local _, st = ns.BuildBisRows({ slotFilter = "ALL" })
+            local _, st = ns.BuildBisRows({ phase = curBisPhase, slotFilter = "ALL" })
             bisStats = st or {}
         end
     else
@@ -1222,6 +1240,7 @@ function ns.RefreshUI()
             mainFrame.btnBuildImport:SetText(ns.L("TALENT_BTN_IMPORT"))
             mainFrame.cbTalentOverlays.text:SetText(ns.L("CB_TALENT_OVERLAYS"))
             mainFrame.cbTalentOverlays:SetChecked(settings.showTalentOverlays ~= false)
+            FitCheckboxHitRect(mainFrame.cbTalentOverlays, 96)
         end
         rawList = {}
         if buildEval and buildEval.build then
@@ -1383,9 +1402,7 @@ function ns.RefreshUI()
                 local srcFull = st.src or ""
                 local srcTag = srcFull
                 if st.isRod or srcFull == "Нужен в сумках" or srcFull == "Потрібен у сумках" or srcFull == "Keep in bags" then
-                    local lang = ns.GetLang and ns.GetLang() or "uk"
-                    local bagLbl = (lang == "en" and "In bags") or (lang == "uk" and "У сумках") or "В сумках"
-                    srcTag = "|cffffcc44" .. bagLbl .. "|r"
+                    srcTag = "|cffffcc44" .. ns.L("PROFS_SRC_IN_BAGS") .. "|r"
                 elseif srcFull == "Тренер" or srcFull == "Trainer" then
                     srcTag = "|cff9e9588" .. srcFull .. "|r"
                 else
@@ -1400,16 +1417,16 @@ function ns.RefreshUI()
                     table.insert(parts, string.format("%s x%d", sm.name or "?", sm.tot or 0))
                 end
                 local matLine = table.concat(parts, "  •  ")
-                if srcFull ~= "" and srcFull ~= "Тренер" and srcFull ~= "Trainer" then
-                    matLine = (matLine ~= "") and (matLine .. "  •  |cffb8a990" .. srcFull .. "|r") or ("|cffb8a990" .. srcFull .. "|r")
-                end
                 row.reason:SetTextColor(0.75, 0.88, 0.98)
                 row.reason:SetText(matLine)
                 row:Show()
             elseif item.rowType == "BIS_SLOT" then
+                local bisPhase = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
                 if row.bg then
                     if item.topOwnedState then
                         row.bg:SetColorTexture(0.11, 0.23, 0.14, 0.78)
+                    elseif bisPhase == "P1" then
+                        row.bg:SetColorTexture(0.18, 0.11, 0.25, 0.80)
                     else
                         row.bg:SetColorTexture(0.22, 0.18, 0.11, 0.78)
                     end
@@ -1420,14 +1437,17 @@ function ns.RefreshUI()
                 if row.questCornerBg then row.questCornerBg:Hide() end
                 if row.questCorner then row.questCorner:Hide() end
                 row:SetAlpha(1.0)
-                row.badge:SetText((item.isCollapsed and "|cff88ccff[+]|r " or "|cffffd700[-]|r ") .. string.format("|cffb8a990(%d)|r", item.totalAlts or 0))
+                local hdrCol = (bisPhase == "P1") and "|cffd6a6ff" or "|cffffd700"
+                row.badge:SetText((item.isCollapsed and "|cff88ccff[+]|r " or (hdrCol .. "[-]|r ")) .. string.format("|cffb8a990(%d)|r", item.totalAlts or 0))
                 row.icon:SetTexture(item.topIcon or ns.ICON_FALLBACK)
                 if item.topOwnedState then
                     row.iconBorder:SetColorTexture(0.25, 0.90, 0.42, 0.95)
+                elseif bisPhase == "P1" then
+                    row.iconBorder:SetColorTexture(0.68, 0.42, 0.96, 0.92)
                 else
                     row.iconBorder:SetColorTexture(0.72, 0.56, 0.24, 0.90)
                 end
-                row.title:SetText(string.format("|cffffd700%s|r  |cffcfc3ad-|r |cff%s%s|r", item.slotLabel or "?", item.topHex or "ffffff", item.topName or "?"))
+                row.title:SetText(string.format("%s%s|r  |cffcfc3ad-|r |cff%s%s|r", hdrCol, item.slotLabel or "?", item.topHex or "ffffff", item.topName or "?"))
                 if item.topOwnedState then
                     local okKey = (item.topOwnedState == "EQUIPPED" and "BIS_OWN_EQUIPPED") or (item.topOwnedState == "BAG" and "BIS_OWN_BAG") or "BIS_OWN_BANK"
                     row.price:SetText("|cff44ee66" .. ns.L(okKey) .. "|r")
@@ -1892,9 +1912,9 @@ end
 local function CreateShellFrame()
     local okT, f = pcall(CreateFrame, "Frame", "MykolaMainFrame", UIParent, "ButtonFrameTemplate")
     if okT and f then
-        f:SetSize(660, 610)
+        f:SetSize(660, 624)
         f:SetPoint("CENTER", 0, 20)
-        if f.SetTitle then f:SetTitle("MykolaCompanion") end
+        if f.SetTitle then f:SetTitle("Mykola Companion") end
         if f.SetPortraitToAsset then f:SetPortraitToAsset(ns.MINIMAP_ICON) end
         local port = (f.GetPortrait and f:GetPortrait()) or (f.PortraitContainer and f.PortraitContainer.portrait) or f.portrait
         if port then
@@ -1908,7 +1928,7 @@ local function CreateShellFrame()
             f.Inset = inset
         end
         inset:ClearAllPoints()
-        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -66)
+        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -74)
         inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 34)
         ns.ApplyForeverWash(f)
 
@@ -1917,6 +1937,7 @@ local function CreateShellFrame()
             close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
             close:SetPoint("TOPRIGHT", -3, -3)
         end
+        close:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
         close:SetScript("OnClick", function()
             HideOverrideMenu()
             f:Hide()
@@ -1924,6 +1945,7 @@ local function CreateShellFrame()
 
         if f.TitleContainer then
             f.TitleContainer:EnableMouse(true)
+            f.TitleContainer:SetHitRectInsets(0, 28, 0, 0)
             f.TitleContainer:RegisterForDrag("LeftButton")
             f.TitleContainer:SetScript("OnDragStart", function() HideOverrideMenu() f:StartMoving() end)
             f.TitleContainer:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
@@ -1932,7 +1954,7 @@ local function CreateShellFrame()
     end
 
     f = CreateFrame("Frame", "MykolaMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(660, 610)
+    f:SetSize(660, 624)
     f:SetPoint("CENTER", 0, 20)
     f:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -1952,10 +1974,11 @@ local function CreateShellFrame()
 
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -3, -3)
+    close:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
     close:SetScript("OnClick", function() HideOverrideMenu() f:Hide() end)
 
     local inset = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -66)
+    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -74)
     inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 34)
     inset:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -2154,16 +2177,39 @@ function ns.CreateMainFrame()
     end
 
     -- Header Info Lines
-    local profText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    profText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -30)
-    profText:SetPoint("RIGHT", f, "TOPRIGHT", -12, 0)
+    local profText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    profText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -29)
+    profText:SetPoint("RIGHT", f, "TOPRIGHT", -16, 0)
     profText:SetJustifyH("LEFT")
     profText:SetWordWrap(false)
     f.profText = profText
 
+    local profHit = CreateFrame("Frame", nil, f)
+    profHit:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -27)
+    profHit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -27)
+    profHit:SetHeight(18)
+    profHit:EnableMouse(true)
+    profHit:SetScript("OnEnter", function(self)
+        local lines = ns.GetProfTooltipLines and ns.GetProfTooltipLines()
+        if not (lines and #lines > 0) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(ns.L("TIP_HEADER_PROFS_TITLE"), 1, 0.85, 0.25)
+        for _, p in ipairs(lines) do
+            GameTooltip:AddDoubleLine(p.name or "?", string.format("%d / %d", p.rank or 0, p.max or 0), 0.92, 0.88, 0.78, 0.55, 0.95, 0.65)
+        end
+        GameTooltip:Show()
+    end)
+    profHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local goldText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    goldText:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -51)
+    goldText:SetJustifyH("RIGHT")
+    goldText:SetWordWrap(false)
+    f.goldText = goldText
+
     local stateText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    stateText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -47)
-    stateText:SetPoint("RIGHT", f, "TOPRIGHT", -12, 0)
+    stateText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -51)
+    stateText:SetPoint("RIGHT", goldText, "LEFT", -10, 0)
     stateText:SetJustifyH("LEFT")
     stateText:SetWordWrap(false)
     f.stateText = stateText
@@ -2474,9 +2520,35 @@ function ns.CreateMainFrame()
     bisBar:Hide()
     f.bisBar = bisBar
 
+    local bBisPhase = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
+    bBisPhase:SetSize(94, 22)
+    bBisPhase:SetPoint("LEFT", 0, 0)
+    bBisPhase:SetScript("OnClick", function(self)
+        local cur = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
+        local items = {
+            {
+                label = ((cur == "P0") and "|cff44ee66[+]|r " or "|cff777777[ ]|r ") .. ns.L("BIS_PHASE_P0"),
+                onSelect = function()
+                    if ns.SetSavedBisPhase then ns.SetSavedBisPhase("P0") end
+                    ns.RefreshUI()
+                end,
+            },
+            {
+                label = ((cur == "P1") and "|cff44ee66[+]|r " or "|cff777777[ ]|r ") .. "|cffc586ff" .. ns.L("BIS_PHASE_P1") .. "|r",
+                onSelect = function()
+                    if ns.SetSavedBisPhase then ns.SetSavedBisPhase("P1") end
+                    ns.RefreshUI()
+                end,
+            },
+        }
+        ShowDropdownItems(self, items)
+    end)
+    SetBtnTooltip(bBisPhase, nil, "BIS_TIP_PHASE")
+    f.btnBisPhase = bBisPhase
+
     local bBisClass = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisClass:SetSize(110, 22)
-    bBisClass:SetPoint("LEFT", 0, 0)
+    bBisClass:SetSize(94, 22)
+    bBisClass:SetPoint("LEFT", bBisPhase, "RIGHT", 4, 0)
     bBisClass:SetScript("OnClick", function(self)
         if not ns.GetSavedBisClassAndSpec then return end
         local cur = ns.GetSavedBisClassAndSpec() or "PRIEST"
@@ -2496,7 +2568,7 @@ function ns.CreateMainFrame()
     f.btnBisClass = bBisClass
 
     local bBisSpec = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisSpec:SetSize(168, 22)
+    bBisSpec:SetSize(136, 22)
     bBisSpec:SetPoint("LEFT", bBisClass, "RIGHT", 4, 0)
     bBisSpec:SetScript("OnClick", function(self)
         if not ns.GetSavedBisClassAndSpec then return end
@@ -2517,7 +2589,7 @@ function ns.CreateMainFrame()
     f.btnBisSpec = bBisSpec
 
     local bBisSlot = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisSlot:SetSize(120, 22)
+    bBisSlot:SetSize(94, 22)
     bBisSlot:SetPoint("LEFT", bBisSpec, "RIGHT", 4, 0)
     bBisSlot:SetScript("OnClick", function(self)
         if not ns.PREBIS_SLOT_ORDER then return end

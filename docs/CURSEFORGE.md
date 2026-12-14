@@ -1,8 +1,8 @@
-# Mykola Companion (`v5.0.0`) — Forever Classic+ QoL Suite
+# Mykola Companion (`v5.1.0`) — Forever Classic+ QoL Suite
 
-> **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Vendor & Bag Recipe Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Logistics Route Planner, Action Bar Rank Guard, 30 Forever Talent Builds, 21-Spec Pre-Raid BiS Tracker, In-Game Settings & Zero-Dependency AI Telemetry Bridge.
+> **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Vendor & Bag Recipe Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Logistics Route Planner, Action Bar Rank Guard, 30 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, In-Game Settings & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`740` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant switching without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`764` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -12,7 +12,7 @@
 
 | Addon | Requirement | Role in `MykolaCompanion` |
 |---|---|---|
-| *(None)* | **100% Standalone** | Full reagent sorting, Forever secret/camp/starter tooltips, quest tails, profession step plans, pre-raid BiS tracker, route planner, action bar rank guard, 30 talent builds, settings & AI export work with zero external addons (and zero Python required!). |
+| *(None)* | **100% Standalone** | Full reagent sorting, Forever secret/camp/starter tooltips, quest tails, profession step plans, Pre-Raid & Phase 1 BiS tracker, route planner, action bar rank guard, 30 talent builds, settings & AI export work with zero external addons (and zero Python required!). |
 | **`Auctionator`** | **Optional (Recommended)** | Enables live Auction House net-profit calculations (`-5%` AH cut + deposit risk), **Disenchant vs Auction vs Vendor** gear verdicts, live prices in the 1–300 Profession Calculator, and **1-click Shopping List creation** (`CreateShoppingList`). |
 | **`Mealbook` / `OpenMap` / `OpenXP`** | **Optional (Silent Fallback)** | Automatically bootstraps already-discovered flight paths (`OpenMapCharDB` / `OpenXPCharDB`) and fallback cooking rank (`MealbookChar`) if installed. |
 
@@ -23,7 +23,7 @@ Compatible with **Blizzard default bags/bars**, **Bagnon**, **Bartender4**, **El
 ## ✨ Complete Feature Breakdown
 
 ### 1. 🎒 Smart Reagent Sorter (`Bags v` Dropdown) & `16001` Unified Bank
-* Automatically sorts bags (including WoW Forever's **5th Reagent Bag**) and your Bank (`BankFrame` / `BankPanel` / `AccountBankPanel`) inside a clean **2-row, 8-tab window**: Row 1 (`Bags v` consolidating **Vendor / Auction / Keep**, **Tails**, **Profs**, **Settings**) and Row 2 (**Route**, **Bars**, **Builds**, **Pre-BiS**):
+* Automatically sorts bags (including WoW Forever's **5th Reagent Bag**) and your Bank (`BankFrame` / `BankPanel` / `AccountBankPanel`) inside a clean **2-row, 8-tab window**: Row 1 (`Bags v` consolidating **Vendor / Auction / Keep**, **Tails**, **Profs**, **Settings**) and Row 2 (**Route**, **Bars**, **Builds**, **BiS**), with a clean compact profession summary header (full skills on hover) and right-aligned gold:
   * **Vendor (`VENDOR`):** genuinely obsolete mats without AH demand, starter dust `247786` at Enchanting `100+`, and optional poor gray junk. Selling is hard-capped at **`12` slots per click** (`Buyback` safe).
   * **Auction (`AUCTION`):** profitable mats evaluated via **Auctionator** (`-5%` AH cut, `C_AuctionHouse` deposit risk, min stack profit & `>= 1.25x` vendor threshold) so you never waste deposits posting penny stacks.
   * **Keep (`KEEP`):** reagents for **any** of your professions (including upcoming tiers `< 300`), **`38` Stormwind Mage Tower Library books**, protected Enchanting/Tailoring/Pearl/Silk mats, and **13+ Forever Raid Food staples (`250–300+`)**.
@@ -71,8 +71,8 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 * Calculates dynamic needs from your current profession skill (`cur -> 300`) or `1 -> 300`, accounts for intermediate crafted materials (`made along the way`), subtracts bags/Reagent Bag/bank stock, toggles `+20%` RNG buffer, and separates NPC vendor costs from live **Auctionator** totals.
 * **Send to Auctionator (1 Click):** exports all missing AH reagents directly into a dedicated **Auctionator Shopping List** (`Mykola: Prof (from->to)`) with exact quantities, or copies a clean formatted plan via `ExportModal`.
 
-### 8. 🏆 Pre-Raid BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` for **21 WoW Forever specs across all 9 classes** (`861` items across `16` gear slots) with `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges, and item tooltip tags.
+### 8. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
+* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,120` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges, and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
 ### 9. ⚙️ In-Game Settings, Typography & Quick Cheatsheet (`SETTINGS`)
@@ -90,7 +90,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 |---|---|
 | `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`) |
 | `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & AH Cost Calculator (`PROFS`) |
-| `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid BiS Gear Tracker (`BIS`) |
+| `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid & Phase 1 BiS Gear Tracker (`BIS`) |
 | `/mykolasettings`, `/mykolacfg`, `/настройки`, `/налаштування` | Open Settings, Language & Font Switcher (`SETTINGS`) |
 | `/mykolaroute`, `/маршрут` | Open Logistics Quest Route Planner (`ROUTE`) |
 | `/mykolabars`, `/панели`, `/панелі` | Open Action Bar Rank Guard (`BARS`) |
@@ -110,8 +110,15 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ---
 
-## 🔗 Source Code & Optional Support
-* **GitHub Repository (Source & AI CLI Tools):** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
-* **Support the Author (Donatello):** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion)
+## ❤️ Support Development (Optional) & Links
+
+**Mykola Companion is 100% free and will always remain free** — no paywalls, no ads, and zero locked features.
+
+I live and build this addon in **Ukraine**, where wartime power outages and blackouts happen frequently. If Mykola Companion saves you time in WoW Forever and you would like to support its ongoing development, I am currently raising funds for a **portable power station** so I can keep working, playing, and shipping updates regularly even when the grid goes down.
+
+Any contribution — or even just kind words and feedback — is sincerely appreciated!
+
+* **Support via Donatello:** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion) *(Cards / Monobank / Crypto)*
+* **GitHub Repository (Source Code & AI CLI Tools):** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
 
 **License:** All Rights Reserved (free for in-game use under Blizzard's Add-On Policy; no unauthorized re-uploads or asset reuse).

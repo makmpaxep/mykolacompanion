@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION    = "5.0.0"
+ns.VERSION    = "5.1.0"
 
 ns.SKILL = {
     COOKING        = 185,
@@ -182,6 +182,7 @@ ns.DEFAULT_SETTINGS = {
     profCalcView        = "SHOP", -- "SHOP" | "STEPS"
     bisClass            = nil,
     bisSpecByClass      = nil,
+    bisPhase            = "P0", -- "P0" (Pre-Raid) | "P1" (Phase 1: Raids T1)
     bisHideUnconfirmed  = true,
     bisFilterFaction    = true,
     bisShowAllAlts      = false,

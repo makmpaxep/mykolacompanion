@@ -129,7 +129,46 @@ function ns.GetProfRank(skillLine)
     return 0, 0, nil
 end
 
-function ns.GetPrimaryProfSummary(plainText)
+function ns.GetLocalizedProfName(skillLine, fallbackName, compact)
+    local lineID = tonumber(skillLine)
+    local lang = ns.GetLang and ns.GetLang() or "uk"
+    local loc = ns.Locales and (ns.Locales[lang] or ns.Locales.en)
+    local enLoc = ns.Locales and ns.Locales.en
+    if lineID then
+        if compact then
+            local sk = "PROF_SHORT_" .. tostring(lineID)
+            local s = (loc and loc[sk]) or (enLoc and enLoc[sk])
+            if s and s ~= "" then return s end
+        end
+        local fk = "PROF_NAME_" .. tostring(lineID)
+        local f = (loc and loc[fk]) or (enLoc and enLoc[fk])
+        if f and f ~= "" then return f end
+    end
+    return fallbackName or (lineID and ("Prof #" .. tostring(lineID))) or "?"
+end
+
+function ns.GetProfTooltipLines()
+    local profByLine = ns.ReadProfessions()
+    if next(profByLine) == nil and MykolaCharacterData and type(MykolaCharacterData.profByLine) == "table" then
+        profByLine = MykolaCharacterData.profByLine
+    end
+    local lines, seen = {}, {}
+    local function Add(lineID, p)
+        if not p or seen[lineID] then return end
+        seen[lineID] = true
+        table.insert(lines, {
+            lineID = lineID,
+            name   = ns.GetLocalizedProfName(lineID, p.name, false),
+            rank   = p.rank or 0,
+            max    = p.max or 0,
+        })
+    end
+    for _, lineID in ipairs(DISPLAY_ORDER) do Add(lineID, profByLine[lineID]) end
+    for lineID, p in pairs(profByLine) do Add(lineID, p) end
+    return lines
+end
+
+function ns.GetPrimaryProfSummary(plainText, compactMode)
     local profByLine = ns.ReadProfessions()
     if next(profByLine) == nil and MykolaCharacterData and type(MykolaCharacterData.profByLine) == "table" then
         profByLine = MykolaCharacterData.profByLine
@@ -137,13 +176,17 @@ function ns.GetPrimaryProfSummary(plainText)
 
     local parts = {}
     local seen = {}
+    local useCompact = (compactMode == true) and (not plainText)
     local function AddLine(lineID, p)
         if not p or seen[lineID] then return end
         seen[lineID] = true
+        local disp = ns.GetLocalizedProfName(lineID, p.name, useCompact)
         if plainText then
-            table.insert(parts, string.format("%s %d/%d", p.name, p.rank or 0, p.max or 0))
+            table.insert(parts, string.format("%s %d/%d", disp, p.rank or 0, p.max or 0))
+        elseif useCompact then
+            table.insert(parts, string.format("%s |cffffffff%d|r", disp, p.rank or 0))
         else
-            table.insert(parts, string.format("%s |cffffffff%d/%d|r", p.name, p.rank or 0, p.max or 0))
+            table.insert(parts, string.format("%s |cffffffff%d/%d|r", disp, p.rank or 0, p.max or 0))
         end
     end
 

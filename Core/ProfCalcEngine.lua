@@ -147,7 +147,12 @@ local function GetMatDisplay(itemID)
     local lang = ns.GetLang and ns.GetLang() or "uk"
     local meta = ns.GetItemMeta and ns.GetItemMeta(itemID) or {}
     local fallback = (lang == "en") and (cat.en or cat.ru) or (cat.ru or cat.en)
-    local name = meta.name or fallback or ("#" .. tostring(itemID))
+    local name
+    if lang == "en" and cat.en and cat.en ~= "" then
+        name = cat.en
+    else
+        name = meta.name or fallback or ("#" .. tostring(itemID))
+    end
     if (not meta.name) and C_Item and C_Item.RequestLoadItemDataByID then
         pcall(C_Item.RequestLoadItemDataByID, itemID)
     end

@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: |cff00ccffMykola Companion|r
-## Notes: Forever Classic+ QoL Suite: Reagent Sorter, Forever Encyclopedia, Quest Tails, Route Planner, Bar Rank Guard, Talent Builds, Pre-Raid BiS, Profs Calc & AI Bridge
+## Notes: Forever Classic+ QoL Suite: Reagent Sorter, Forever Encyclopedia, Quest Tails, Route Planner, Bar Rank Guard, Talent Builds, Pre-Raid & P1 BiS, Profs Calc & AI Bridge
 ## Author: Mykola
-## Version: 5.0.0
+## Version: 5.1.0
 ## IconTexture: Interface\AddOns\MykolaCompanion\Media\Textures\MykolaIcon
 ## OptionalDeps: Auctionator, Mealbook, OpenXP
 ## SavedVariables: MykolaDebugData

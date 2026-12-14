@@ -13,6 +13,7 @@ import html as html_mod
 import re
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,7 +24,8 @@ SPECS = [
     # (specKey, classFile, role, iconSpellID, pathSuffix, titleKey)
     ("PRIEST_SHADOW",   "PRIEST",  "DPS",  15473,   "priest",               "BIS_SPEC_PRIEST_SHADOW"),
     ("PRIEST_HOLY",     "PRIEST",  "HEAL", 401859,  "priest/holy",          "BIS_SPEC_PRIEST_HOLY"),
-    ("WARRIOR_DPS",     "WARRIOR", "DPS",  23881,   "warrior",              "BIS_SPEC_WARRIOR_DPS"),
+    ("WARRIOR_ARMS",    "WARRIOR", "DPS",  12294,   "warrior",              "BIS_SPEC_WARRIOR_ARMS"),
+    ("WARRIOR_FURY",    "WARRIOR", "DPS",  23881,   "warrior/fury",         "BIS_SPEC_WARRIOR_FURY"),
     ("WARRIOR_TANK",    "WARRIOR", "TANK", 23922,   "warrior/tank",         "BIS_SPEC_WARRIOR_TANK"),
     ("PALADIN_RET",     "PALADIN", "DPS",  20375,   "paladin",              "BIS_SPEC_PALADIN_RET"),
     ("PALADIN_HOLY",    "PALADIN", "HEAL", 1311606, "paladin/holy",         "BIS_SPEC_PALADIN_HOLY"),
@@ -74,8 +76,8 @@ BUILD_TO_BIS = {
     "PRIEST_SHADOW_RAID":  "PRIEST_SHADOW",
     "PRIEST_DISC_RAID":    "PRIEST_HOLY",
     "PRIEST_HOLY_RAID":    "PRIEST_HOLY",
-    "WARRIOR_ARMS_LVL":    "WARRIOR_DPS",
-    "WARRIOR_FURY_RAID":   "WARRIOR_DPS",
+    "WARRIOR_ARMS_LVL":    "WARRIOR_ARMS",
+    "WARRIOR_FURY_RAID":   "WARRIOR_FURY",
     "WARRIOR_PROT_TANK":   "WARRIOR_TANK",
     "PALADIN_RET_LVL":     "PALADIN_RET",
     "PALADIN_PROT_TANK":   "PALADIN_TANK",
@@ -343,10 +345,367 @@ def lua_str(s: str) -> str:
     return f'"{s}"'
 
 
+# ---------------------------------------------------------------------------
+# Phase 1: Raids (Onyxia's Lair, The Barrow Deeps, Hyjal Summit + Tier 1 Sets)
+# ---------------------------------------------------------------------------
+
+T1_SLOT_ORDER = ("HEAD", "SHOULDER", "CHEST", "HANDS", "LEGS", "FEET")
+T1_SOURCES = {
+    "HEAD":     ("Onyxia (Onyxia's Lair) -> T1 Quest",       "Ониксия (Логово Ониксии) -> Квест Т1"),
+    "SHOULDER": ("Kathris (Hyjal Summit) -> T1 Quest",       "Катрис (Вершина Хиджала) -> Квест Т1"),
+    "CHEST":    ("The Wild King (Hyjal Summit) -> T1 Quest", "Дикий Король (Вершина Хиджала) -> Квест Т1"),
+    "HANDS":    ("Phase 1 Raids (T1 Gloves Token)",          "Рейды Фазы 1 (Токен Перчаток Т1)"),
+    "LEGS":     ("Phase 1 Raids (T1 Leggings Token)",        "Рейды Фазы 1 (Токен Поножей Т1)"),
+    "FEET":     ("Tracker Stillwind (Hyjal) -> T1 Quest",    "Следопыт Тиховетр (Хиджал) -> Квест Т1"),
+}
+
+RAID_PAGES = [
+    ("onyxias-lair",  "Onyxia's Lair", "Логово Ониксии"),
+    ("barrow-deeps",  "Barrow Deeps",  "Могильные глубины"),
+    ("hyjal-summit",  "Hyjal Summit",  "Вершина Хиджала"),
+]
+
+# Spec combat profile for Phase 1 Raid drop matching
+# archetype: "CASTER" | "HEAL" | "MELEE_STR" | "MELEE_AGI" | "HUNTER" | "TANK_PLATE" | "TANK_BEAR" | "SHAMAN_ENH"
+SPEC_ARCHETYPE = {
+    "PRIEST_SHADOW":  ("CASTER",     "Cloth",   {"Staff", "Mace1H", "Dagger", "OffHand", "Wand"}),
+    "PRIEST_HOLY":    ("HEAL",       "Cloth",   {"Staff", "Mace1H", "Dagger", "OffHand", "Wand"}),
+    "WARRIOR_ARMS":   ("MELEE_STR",  "Plate",   {"Axe2H", "Sword2H", "Mace2H", "Polearm", "Bow", "Gun", "Crossbow", "Thrown"}),
+    "WARRIOR_FURY":   ("MELEE_STR",  "Plate",   {"Sword1H", "Axe1H", "Mace1H", "Dagger", "Fist", "Bow", "Gun", "Crossbow", "Thrown"}),
+    "WARRIOR_TANK":   ("TANK_PLATE", "Plate",   {"Sword1H", "Axe1H", "Mace1H", "Dagger", "Shield", "Bow", "Gun", "Crossbow"}),
+    "PALADIN_RET":    ("MELEE_STR",  "Plate",   {"Sword2H", "Axe2H", "Mace2H", "Polearm", "Libram"}),
+    "PALADIN_HOLY":   ("HEAL",       "Plate",   {"Mace1H", "Sword1H", "Shield", "OffHand", "Libram"}),
+    "PALADIN_TANK":   ("TANK_PLATE", "Plate",   {"Sword1H", "Mace1H", "Axe1H", "Shield", "Libram"}),
+    "HUNTER_PVE":     ("HUNTER",     "Mail",    {"Bow", "Crossbow", "Gun", "Polearm", "Staff", "Sword2H", "Axe2H", "Sword1H", "Axe1H", "Dagger", "Fist"}),
+    "ROGUE_COMBAT":   ("MELEE_AGI",  "Leather", {"Sword1H", "Mace1H", "Fist", "Dagger", "Bow", "Gun", "Crossbow", "Thrown"}),
+    "ROGUE_ASSASSIN": ("MELEE_AGI",  "Leather", {"Dagger", "Bow", "Gun", "Crossbow", "Thrown"}),
+    "SHAMAN_ELE":     ("CASTER",     "Mail",    {"Staff", "Mace1H", "Dagger", "Fist", "Shield", "OffHand", "Totem"}),
+    "SHAMAN_ENH":     ("SHAMAN_ENH", "Mail",    {"Axe2H", "Mace2H", "Staff", "Axe1H", "Mace1H", "Fist", "Dagger", "Shield", "Totem"}),
+    "SHAMAN_RESTO":   ("HEAL",       "Mail",    {"Staff", "Mace1H", "Dagger", "Shield", "OffHand", "Totem"}),
+    "MAGE_FROST":     ("CASTER",     "Cloth",   {"Staff", "Sword1H", "Dagger", "OffHand", "Wand"}),
+    "MAGE_ARCANE":    ("CASTER",     "Cloth",   {"Staff", "Sword1H", "Dagger", "OffHand", "Wand"}),
+    "MAGE_FIRE":      ("CASTER",     "Cloth",   {"Staff", "Sword1H", "Dagger", "OffHand", "Wand"}),
+    "WARLOCK_PVE":    ("CASTER",     "Cloth",   {"Staff", "Sword1H", "Dagger", "OffHand", "Wand"}),
+    "DRUID_FERAL":    ("MELEE_AGI",  "Leather", {"Staff", "Mace2H", "Polearm", "Idol"}),
+    "DRUID_BALANCE":  ("CASTER",     "Leather", {"Staff", "Mace1H", "Dagger", "OffHand", "Idol"}),
+    "DRUID_RESTO":    ("HEAL",       "Leather", {"Staff", "Mace1H", "Dagger", "OffHand", "Idol"}),
+    "DRUID_TANK":     ("TANK_BEAR",  "Leather", {"Staff", "Mace2H", "Polearm", "Idol"}),
+}
+
+SPEC_TIER1_ROLE = {
+    "PRIEST_SHADOW": "CASTER",  "PRIEST_HOLY": "HEALER",
+    "WARRIOR_ARMS": "MELEE",    "WARRIOR_FURY": "MELEE", "WARRIOR_TANK": "TANK",
+    "PALADIN_RET": "MELEE",     "PALADIN_HOLY": "HEALER", "PALADIN_TANK": "TANK",
+    "HUNTER_PVE": "",           "ROGUE_COMBAT": "",       "ROGUE_ASSASSIN": "",
+    "SHAMAN_ELE": "CASTER",     "SHAMAN_ENH": "MELEE",    "SHAMAN_RESTO": "HEALER",
+    "MAGE_FROST": "",           "MAGE_ARCANE": "",        "MAGE_FIRE": "",
+    "WARLOCK_PVE": "",
+    "DRUID_FERAL": "MELEE",     "DRUID_BALANCE": "CASTER", "DRUID_RESTO": "HEALER", "DRUID_TANK": "TANK",
+}
+
+ARMOR_RANK = {"Cloth": 1, "Leather": 2, "Mail": 3, "Plate": 4}
+
+# Map item ID -> override faction side when known from WoW Classic/Forever
+KNOWN_RAID_SIDE = {18423: "A", 18422: "H"}
+
+
+def load_tier1_sets_from_fdj() -> dict[tuple[str, str], list[int]]:
+    """Parse SETS3 from ForeverDungeonJournal/Systems/TierSets.lua -> {(classFile, role): [6 itemIDs]}."""
+    ts_path = ADDONS_DIR / "ForeverDungeonJournal" / "Systems" / "TierSets.lua"
+    out: dict[tuple[str, str], list[int]] = {}
+    if not ts_path.exists():
+        return out
+    txt = ts_path.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"local SETS3\s*=\s*\{(.*?)\n\}", txt, re.S)
+    if not m:
+        return out
+    for cm in re.finditer(r"^\s*([A-Z]+)\s*=\s*\{(.*?)\n\s*\},", m.group(1), re.M | re.S):
+        cls = cm.group(1)
+        for line in cm.group(2).splitlines():
+            if "name =" not in line:
+                continue
+            rm = re.search(r'role\s*=\s*"([^"]+)"', line)
+            role = rm.group(1) if rm else ""
+            ids = [int(x) for x in re.findall(r"\b(\d{5,7})\b", line)]
+            if len(ids) >= 6:
+                out[(cls, role)] = ids[:6]
+    return out
+
+
+def parse_raid_page(slug: str, raid_en: str, raid_ru: str) -> list[dict]:
+    """Fetch EN+RU raid loot tables from foreverchanges.pro/raids/<slug>."""
+    en_html = fetch_page(f"https://foreverchanges.pro/raids/{slug}")
+    ru_html = fetch_page(f"https://foreverchanges.pro/ru/raids/{slug}")
+
+    ru_by_id: dict[int, tuple[str, str]] = {}
+    ru_secs = re.findall(r'<h2[^>]*>([^<]+)</h2>(?:\s*</header>)?\s*<ul class="lb-rows">(.*?)</ul>', ru_html, re.S)
+    for boss_ru_raw, body in ru_secs:
+        boss_ru = sanitize_text(boss_ru_raw)
+        for iid_s, name_ru in re.findall(r'href="/ru/item/(\d+)/[^"]*".*?class="lb-name q\d">([^<]+)</span>', body, re.S):
+            ru_by_id.setdefault(int(iid_s), (sanitize_text(name_ru), boss_ru))
+
+    rows: list[dict] = []
+    seen_ids: set[int] = set()
+    en_secs = re.findall(r'<h2[^>]*>([^<]+)</h2>(?:\s*</header>)?\s*<ul class="lb-rows">(.*?)</ul>', en_html, re.S)
+    for boss_en_raw, body in en_secs:
+        boss_en = sanitize_text(boss_en_raw)
+        if boss_en.lower().startswith("trash"):
+            boss_en = "Trash"
+        for m in re.finditer(r'<li class="lb-row"><a href="(/item/(\d+)/[^"]*)".*?class="lb-name q(\d)">([^<]+)</span>.*?class="lb-type">([^<]+)', body, re.S):
+            iid = int(m.group(2))
+            q = int(m.group(3))
+            name_en = sanitize_text(m.group(4))
+            typ = sanitize_text(m.group(5))
+            if iid in seen_ids or q < 3:
+                continue
+            if any(skip in typ for skip in ("Other", "Quest", "Bag", "Recipe", "Spell", "Miscellaneous")):
+                continue
+            if "Corrupted " in name_en and " of the " in name_en:
+                continue
+            seen_ids.add(iid)
+            name_ru, boss_ru = ru_by_id.get(iid, (name_en, boss_en))
+            if boss_ru.lower() == "trash mobs" or boss_en == "Trash":
+                boss_ru = "Трэш" if boss_en == "Trash" else boss_ru
+            rows.append({
+                "id": iid,
+                "q": q,
+                "en": name_en,
+                "ru": name_ru,
+                "typ": typ,
+                "raid_en": raid_en,
+                "raid_ru": raid_ru,
+                "boss_en": boss_en,
+                "boss_ru": boss_ru,
+            })
+    return rows
+
+
+def fetch_item_meta(iid: int, need_ru_name: bool = False) -> dict:
+    """Fetch full WoW Forever tooltip lines (+ optional RU title) from foreverchanges.pro/item/<id>."""
+    out: dict = {"id": iid, "desc": "", "ru": ""}
+    try:
+        en_html = fetch_page(f"https://foreverchanges.pro/item/{iid}")
+        bodies = re.findall(r'<div class="it-body"[^>]*>(.*?)</div></div>', en_html, re.S)
+        if bodies:
+            out["desc"] = strip_html(bodies[-1])
+        else:
+            dm = re.search(r'<meta name="description" content="([^"]+)"', en_html)
+            if dm:
+                out["desc"] = html_mod.unescape(dm.group(1))
+        tm = re.search(r"<title>(.*?)</title>", en_html)
+        if tm:
+            out["en"] = sanitize_text(tm.group(1).split(":", 1)[0])
+    except Exception:
+        pass
+    if need_ru_name:
+        try:
+            ru_html = fetch_page(f"https://foreverchanges.pro/ru/item/{iid}")
+            tm = re.search(r"<title>(.*?)</title>", ru_html)
+            if tm:
+                out["ru"] = sanitize_text(tm.group(1).split(":", 1)[0])
+        except Exception:
+            pass
+    return out
+
+
+def parse_item_stats(typ: str, desc: str) -> dict:
+    """Extract slot, weapon/armor subclass, class restriction, and numeric combat stats."""
+    slot_key = None
+    sub = ""
+    t_low = typ.lower()
+    if "head" in t_low: slot_key = "HEAD"
+    elif "neck" in t_low: slot_key = "NECK"
+    elif "shoulder" in t_low: slot_key = "SHOULDER"
+    elif "back" in t_low: slot_key = "BACK"
+    elif "chest" in t_low: slot_key = "CHEST"
+    elif "wrist" in t_low: slot_key = "WRIST"
+    elif "hands" in t_low: slot_key = "HANDS"
+    elif "waist" in t_low: slot_key = "WAIST"
+    elif "legs" in t_low: slot_key = "LEGS"
+    elif "feet" in t_low: slot_key = "FEET"
+    elif "finger" in t_low: slot_key = "FINGER"
+    elif "trinket" in t_low: slot_key = "TRINKET"
+    elif "two-hand" in t_low: slot_key = "TWOHAND"
+    elif "main hand" in t_low or "one-hand" in t_low: slot_key = "MAINHAND"
+    elif "held in off-hand" in t_low or "off hand" in t_low: slot_key = "OFFHAND"
+    elif "ranged" in t_low or "thrown" in t_low or "relic" in t_low: slot_key = "RANGED"
+
+    # Subclass normalization
+    if "cloth" in t_low: sub = "Cloth"
+    elif "leather" in t_low: sub = "Leather"
+    elif "mail" in t_low: sub = "Mail"
+    elif "plate" in t_low: sub = "Plate"
+    elif "shield" in t_low: sub = "Shield"
+    elif "held in off-hand" in t_low: sub = "OffHand"
+    elif "staff" in t_low: sub = "Staff"
+    elif "polearm" in t_low: sub = "Polearm"
+    elif "dagger" in t_low: sub = "Dagger"
+    elif "fist" in t_low: sub = "Fist"
+    elif "wand" in t_low: sub = "Wand"
+    elif "bow" in t_low and "crossbow" not in t_low: sub = "Bow"
+    elif "crossbow" in t_low: sub = "Crossbow"
+    elif "gun" in t_low: sub = "Gun"
+    elif "thrown" in t_low: sub = "Thrown"
+    elif "idol" in t_low: sub = "Idol"
+    elif "libram" in t_low: sub = "Libram"
+    elif "totem" in t_low: sub = "Totem"
+    elif "sword" in t_low: sub = "Sword2H" if slot_key == "TWOHAND" else "Sword1H"
+    elif "axe" in t_low: sub = "Axe2H" if slot_key == "TWOHAND" else "Axe1H"
+    elif "mace" in t_low: sub = "Mace2H" if slot_key == "TWOHAND" else "Mace1H"
+
+    def num(pattern: str) -> float:
+        m = re.search(pattern, desc, re.I)
+        return float(m.group(1)) if m else 0.0
+
+    classes_m = re.search(r"Classes:\s*([A-Za-z,\s]+?)(?:\.|Requires)", desc)
+    classes = set(c.strip().upper() for c in classes_m.group(1).split(",")) if classes_m else set()
+
+    heal = num(r"healing done by up to (\d+)")
+    if not heal:
+        heal = num(r"healing spells by up to (\d+)")
+    spell_dmg = num(r"damage and healing done by magical spells and effects by up to (\d+)")
+    if not spell_dmg:
+        spell_dmg = num(r"damage done by (?:Shadow|Fire|Frost|Arcane|Nature|Holy|magical) spells.*?by up to (\d+)")
+    if not spell_dmg and heal:
+        spell_dmg = num(r"and damage done by up to (\d+)")
+
+    spell_crit = 1.0 if re.search(r"critical strike with spells|spell critical", desc, re.I) else 0.0
+    crit = num(r"critical strike by (\d+(?:\.\d+)?)%")
+    hit = num(r"chance to hit (?:with spells )?by (\d+(?:\.\d+)?)%")
+    spell_hit = num(r"hit with spells by (\d+(?:\.\d+)?)%")
+    mp5 = num(r"Restores (\d+) mana per 5 sec")
+    ap = num(r"(?:attack power|ranged attack power) by (\d+)")
+    feral_ap = num(r"attack power by (\d+) in Cat, Bear")
+    dps = num(r"\((\d+(?:\.\d+)?) damage per second\)")
+    is_slow_1h = "speed " in desc.lower() and num(r"Speed (\d+\.\d+)") >= 2.4
+
+    return {
+        "slot": slot_key,
+        "sub": sub,
+        "classes": classes,
+        "sta": num(r"\+(\d+) Stamina"),
+        "int": num(r"\+(\d+) Intellect"),
+        "spi": num(r"\+(\d+) Spirit"),
+        "str": num(r"\+(\d+) Strength"),
+        "agi": num(r"\+(\d+) Agility"),
+        "armor": num(r"(\d+) Armor"),
+        "def": num(r"Increased Defense \+(\d+)"),
+        "dodge": num(r"chance to dodge an attack by (\d+)%"),
+        "parry": num(r"chance to parry an attack by (\d+)%"),
+        "block": num(r"block value.*?by (\d+)|chance to block.*?by (\d+)%"),
+        "heal": heal,
+        "sp": spell_dmg,
+        "scrit": spell_crit or (crit if (spell_dmg > 0 or heal > 0) and ap == 0 and feral_ap == 0 else 0.0),
+        "crit": crit,
+        "shit": spell_hit or (hit if (spell_dmg > 0 or heal > 0) and ap == 0 else 0.0),
+        "hit": hit,
+        "mp5": mp5,
+        "ap": ap,
+        "feral_ap": feral_ap,
+        "dps": dps,
+        "slow1h": is_slow_1h,
+        "one_hand": "one-hand" in t_low,
+    }
+
+
+def score_raid_item_for_spec(item: dict, stats: dict, spec_key: str, cls: str) -> float:
+    """Return suitability score > 0 if Phase 1 raid drop genuinely fits spec_key, else 0."""
+    if stats["classes"] and cls not in stats["classes"]:
+        return 0.0
+    arch, pref_armor, allowed_weapons = SPEC_ARCHETYPE[spec_key]
+    slot = stats["slot"]
+    sub = stats["sub"]
+    if not slot:
+        return 0.0
+
+    # Weapon / shield / relic allow-list
+    is_weapon_or_off = slot in ("TWOHAND", "MAINHAND", "OFFHAND", "RANGED")
+    if is_weapon_or_off and sub and sub not in allowed_weapons:
+        return 0.0
+    if slot == "TWOHAND" and spec_key in ("WARRIOR_FURY", "WARRIOR_TANK", "PALADIN_HOLY", "PALADIN_TANK", "ROGUE_COMBAT", "ROGUE_ASSASSIN", "MAGE_FROST", "MAGE_ARCANE", "MAGE_FIRE", "WARLOCK_PVE", "PRIEST_SHADOW", "PRIEST_HOLY", "SHAMAN_ELE", "SHAMAN_RESTO"):
+        if spec_key not in ("MAGE_FROST", "MAGE_ARCANE", "MAGE_FIRE", "WARLOCK_PVE", "PRIEST_SHADOW", "PRIEST_HOLY", "SHAMAN_ELE", "SHAMAN_RESTO"):
+            return 0.0
+
+    # Armor restriction by archetype
+    if slot in ("HEAD", "SHOULDER", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET") and sub in ARMOR_RANK:
+        if arch in ("MELEE_STR", "MELEE_AGI", "HUNTER", "TANK_PLATE", "TANK_BEAR", "SHAMAN_ENH"):
+            if sub != pref_armor:
+                return 0.0
+        else:
+            # Casters/Healers may wear <= own armor tier (e.g., Cloth on Paladin/Shaman/Druid healer) with preference bonus
+            if ARMOR_RANK[sub] > ARMOR_RANK[pref_armor]:
+                return 0.0
+
+    is_tank_item = (stats["def"] > 0 or stats["dodge"] > 0 or stats["parry"] > 0 or stats["block"] > 0)
+    is_pure_heal = (stats["heal"] > 12 and stats["sp"] < stats["heal"] * 0.5)
+
+    score = 0.0
+    if arch == "TANK_PLATE":
+        if not is_tank_item and stats["sta"] < 15 and stats["armor"] < 150:
+            return 0.0
+        score = stats["def"] * 5 + stats["dodge"] * 12 + stats["parry"] * 12 + stats["block"] * 4 + stats["sta"] * 2.2 + stats["str"] * 1.4 + stats["agi"] * 1.2 + stats["hit"] * 10 + stats["armor"] * 0.05
+        if slot == "MAINHAND":
+            score += stats["dps"] * 1.5
+    elif arch == "TANK_BEAR":
+        if stats["feral_ap"] == 0 and not is_tank_item and stats["sta"] < 14 and stats["agi"] < 14:
+            return 0.0
+        score = stats["feral_ap"] * 0.6 + stats["sta"] * 2.4 + stats["agi"] * 2.2 + stats["dodge"] * 12 + stats["def"] * 4 + stats["armor"] * 0.08 + stats["hit"] * 10 + stats["str"] * 1.0
+    elif arch == "MELEE_STR":
+        if is_tank_item or is_pure_heal or (stats["int"] > 0 and stats["str"] == 0 and stats["ap"] == 0 and stats["crit"] == 0):
+            return 0.0
+        score = stats["str"] * 2.4 + stats["ap"] * 1.0 + stats["crit"] * 22 + stats["hit"] * 24 + stats["agi"] * 1.6 + stats["sta"] * 0.4
+        if slot in ("MAINHAND", "TWOHAND"):
+            score += stats["dps"] * 2.0
+    elif arch == "MELEE_AGI":
+        if is_tank_item or is_pure_heal or (stats["int"] > 0 and stats["agi"] == 0 and stats["ap"] == 0 and stats["feral_ap"] == 0):
+            return 0.0
+        score = stats["agi"] * 2.4 + stats["str"] * 1.3 + stats["ap"] * 1.0 + stats["feral_ap"] * 0.9 + stats["crit"] * 22 + stats["hit"] * 22 + stats["sta"] * 0.3
+        if slot == "MAINHAND":
+            score += stats["dps"] * 2.0
+        if spec_key == "ROGUE_COMBAT" and sub == "Dagger":
+            score *= 0.75
+    elif arch == "HUNTER":
+        if is_tank_item or is_pure_heal or (stats["sp"] > 0 and stats["agi"] == 0 and stats["ap"] == 0):
+            return 0.0
+        score = stats["agi"] * 2.5 + stats["ap"] * 1.1 + stats["crit"] * 22 + stats["hit"] * 22 + stats["int"] * 0.5 + stats["sta"] * 0.3
+        if slot == "RANGED":
+            score += stats["dps"] * 3.0
+    elif arch == "SHAMAN_ENH":
+        if is_tank_item or is_pure_heal:
+            return 0.0
+        score = stats["str"] * 2.0 + stats["agi"] * 2.0 + stats["ap"] * 1.0 + stats["crit"] * 20 + stats["hit"] * 20 + stats["int"] * 0.7 + stats["sp"] * 0.4
+        if slot in ("MAINHAND", "TWOHAND"):
+            score += stats["dps"] * 2.0
+    elif arch == "HEAL":
+        if is_tank_item or stats["ap"] > 0 or stats["str"] > 0 or stats["agi"] > 0:
+            return 0.0
+        if stats["heal"] == 0 and stats["sp"] == 0 and stats["mp5"] == 0 and stats["spi"] == 0:
+            return 0.0
+        score = stats["heal"] * 1.3 + stats["sp"] * 0.8 + stats["mp5"] * 3.0 + stats["spi"] * 1.3 + stats["int"] * 1.1 + stats["scrit"] * 12 + stats["sta"] * 0.2
+        if sub == pref_armor:
+            score += 8
+    elif arch == "CASTER":
+        if is_tank_item or is_pure_heal or stats["ap"] > 0 or stats["str"] > 0 or stats["agi"] > 0:
+            return 0.0
+        if stats["sp"] == 0 and stats["shit"] == 0 and stats["scrit"] == 0:
+            return 0.0
+        score = stats["sp"] * 1.4 + stats["scrit"] * 16 + stats["shit"] * 18 + stats["int"] * 1.0 + stats["spi"] * 0.4 + stats["mp5"] * 0.8 + stats["sta"] * 0.2
+        if sub == pref_armor:
+            score += 8
+
+    # Guard against negative/noise picks
+    if score < 18:
+        return 0.0
+    if slot in ("HEAD", "SHOULDER", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "FINGER", "TRINKET", "NECK", "BACK") and sub == "" and score < 25:
+        return 0.0
+    return score
+
+
 def main() -> None:
     drops_idx = load_local_dropdon_index()
     reals_idx = load_local_reals_index()
-    print(f"Loaded local Dropdon items: {len(drops_idx)}, UndermineReals items: {len(reals_idx)}")
+    t1_sets = load_tier1_sets_from_fdj()
+    print(f"Loaded local Dropdon items: {len(drops_idx)}, UndermineReals items: {len(reals_idx)}, T1 sets: {len(t1_sets)}")
 
     items_catalog: dict[str, dict] = {}
     spec_slots: dict[str, dict[str, list[dict]]] = {}
@@ -376,7 +735,6 @@ def main() -> None:
                 _, src_ru, _ = parse_source_block(rr.get("from_html", er["from_html"]), "ru", local_drop, real_cost)
                 is_unconf = bool(er["unconf"])
 
-                # Prefer already cataloged entry, merge faction-neutral visibility if needed
                 if uid not in items_catalog:
                     items_catalog[uid] = {
                         "id": iid,
@@ -387,12 +745,12 @@ def main() -> None:
                         "unconf": is_unconf,
                         "rare": er["rare"],
                         "easy": er["easy"],
+                        "p1": False,
                         "srcType": src_type_en,
                         "srcEn": src_en,
                         "srcRu": src_ru,
                     }
                 else:
-                    # If an item has rare/easy flags on one spec keep them helpful
                     if er["easy"]:
                         items_catalog[uid]["easy"] = True
 
@@ -403,9 +761,139 @@ def main() -> None:
                 })
             spec_slots[spec_key][s_key] = slot_entries
 
+    # Fetch Phase 1 raid drops + Tier 1 piece names/stats in parallel
+    print("Fetching Phase 1 raid loot (Onyxia / Barrow Deeps / Hyjal Summit + Tier 1)...", flush=True)
+    raid_drops: list[dict] = []
+    for slug, r_en, r_ru in RAID_PAGES:
+        raid_drops.extend(parse_raid_page(slug, r_en, r_ru))
+
+    t1_all_ids = sorted({iid for ids in t1_sets.values() for iid in ids})
+    raid_all_ids = [d["id"] for d in raid_drops]
+
+    meta_by_id: dict[int, dict] = {}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        futs = {}
+        for iid in t1_all_ids:
+            futs[pool.submit(fetch_item_meta, iid, True)] = iid
+        for iid in raid_all_ids:
+            if iid not in t1_all_ids:
+                futs[pool.submit(fetch_item_meta, iid, False)] = iid
+        for fut in futs:
+            res = fut.result()
+            meta_by_id[res["id"]] = res
+
+    # Register Tier 1 pieces into items_catalog
+    for (cls, role_tag), ids in t1_sets.items():
+        for slot_idx, iid in enumerate(ids):
+            slot_k = T1_SLOT_ORDER[slot_idx]
+            uid = str(iid)
+            m = meta_by_id.get(iid, {})
+            src_en, src_ru = T1_SOURCES[slot_k]
+            if uid not in items_catalog:
+                items_catalog[uid] = {
+                    "id": iid,
+                    "q": 4,
+                    "en": m.get("en") or f"Tier 1 {slot_k.title()}",
+                    "ru": m.get("ru") or m.get("en") or f"Тир 1 {slot_k}",
+                    "side": "",
+                    "unconf": False,
+                    "rare": False,
+                    "easy": False,
+                    "p1": True,
+                    "srcType": "quest",
+                    "srcEn": src_en,
+                    "srcRu": src_ru,
+                }
+            else:
+                items_catalog[uid]["p1"] = True
+
+    # Score all raid drops & register matching drops into items_catalog
+    parsed_drops = []
+    for d in raid_drops:
+        m = meta_by_id.get(d["id"], {})
+        st = parse_item_stats(d["typ"], m.get("desc", ""))
+        d["stats"] = st
+        parsed_drops.append(d)
+
+    p1_slots: dict[str, dict[str, list[dict]]] = {}
+    for spec_key, cls, role, *_ in SPECS:
+        p1_slots[spec_key] = {}
+        t1_role = SPEC_TIER1_ROLE.get(spec_key, "")
+        t1_ids = t1_sets.get((cls, t1_role)) or t1_sets.get((cls, "")) or []
+        t1_by_slot = {T1_SLOT_ORDER[i]: str(t1_ids[i]) for i in range(min(6, len(t1_ids)))}
+
+        for slug in SLOT_ORDER:
+            s_key = SLOT_KEY_MAP[slug]
+            chosen_uids: list[str] = []
+            entries_p1: list[dict] = []
+
+            # 1. Tier 1 piece at #1 for its 6 slots
+            t1_uid = t1_by_slot.get(s_key)
+            if t1_uid and t1_uid in items_catalog:
+                chosen_uids.append(t1_uid)
+                entries_p1.append({"uid": t1_uid, "rank": 1, "panel": True})
+
+            # 2. Score matching Phase 1 raid drops for this spec & slot
+            scored = []
+            for d in parsed_drops:
+                d_slot = d["stats"]["slot"]
+                # Allow 1H weapon in OFFHAND for dual-wield specs (Fury, Combat, Assassin, Enhance)
+                slot_ok = (d_slot == s_key) or (
+                    s_key == "OFFHAND"
+                    and d_slot == "MAINHAND"
+                    and d["stats"]["one_hand"]
+                    and spec_key in ("WARRIOR_FURY", "ROGUE_COMBAT", "ROGUE_ASSASSIN", "SHAMAN_ENH")
+                )
+                if not slot_ok:
+                    continue
+                sc = score_raid_item_for_spec(d, d["stats"], spec_key, cls)
+                if sc > 0:
+                    scored.append((sc, d))
+
+            scored.sort(key=lambda x: (-x[0], -x[1]["q"], x[1]["id"]))
+            max_raid = 3 if t1_uid else 4
+            for _, d in scored[:max_raid]:
+                uid = str(d["id"])
+                if uid in chosen_uids:
+                    continue
+                chosen_uids.append(uid)
+                if uid not in items_catalog:
+                    items_catalog[uid] = {
+                        "id": d["id"],
+                        "q": d["q"],
+                        "en": d["en"],
+                        "ru": d["ru"],
+                        "side": KNOWN_RAID_SIDE.get(d["id"], ""),
+                        "unconf": False,
+                        "rare": False,
+                        "easy": False,
+                        "p1": True,
+                        "srcType": "drop",
+                        "srcEn": f'{d["boss_en"]}, {d["raid_en"]}',
+                        "srcRu": f'{d["boss_ru"]}, {d["raid_ru"]}',
+                    }
+                else:
+                    items_catalog[uid]["p1"] = True
+                rank_n = len(entries_p1) + 1
+                is_panel = (rank_n == 1) or (rank_n == 2 and s_key in ("FINGER", "TRINKET"))
+                entries_p1.append({"uid": uid, "rank": rank_n, "panel": is_panel})
+
+            # 3. Fill remaining slots (up to 6) with top Pre-Raid P0 items
+            for p0_e in spec_slots[spec_key].get(s_key, []):
+                if len(entries_p1) >= 6:
+                    break
+                if p0_e["uid"] in chosen_uids:
+                    continue
+                chosen_uids.append(p0_e["uid"])
+                rank_n = len(entries_p1) + 1
+                is_panel = (rank_n == 1) or (rank_n == 2 and s_key in ("FINGER", "TRINKET"))
+                entries_p1.append({"uid": p0_e["uid"], "rank": rank_n, "panel": is_panel})
+
+            p1_slots[spec_key][s_key] = entries_p1
+
     # Validate zero forbidden glyphs before emitting
     lines = [
-        "-- AUTO-GENERATED by tools/build_bis_db.py from ForeverChanges (WoW Forever Level 60 BiS)",
+        "-- AUTO-GENERATED by tools/build_bis_db.py from ForeverChanges (WoW Forever Level 60 Pre-Raid + Phase 1 Raids)",
         "-- Cross-checked with local Dropdon / ForeverDungeonJournal data. Do not edit manually.",
         "local _, ns = ...",
         "",
@@ -439,6 +927,8 @@ def main() -> None:
             flags.append("rare=true")
         if it["easy"]:
             flags.append("easy=true")
+        if it.get("p1"):
+            flags.append("p1=true")
         flag_str = (", " + ", ".join(flags)) if flags else ""
         lines.append(
             f'    [{lua_str(uid)}] = {{ id={it["id"]}, q={it["q"]}, en={lua_str(it["en"])}, ru={lua_str(it["ru"])}, '
@@ -460,13 +950,27 @@ def main() -> None:
         lines.append("    },")
     lines.append("}")
     lines.append("")
+    lines.append("ns.PREBIS_PHASE1 = {")
+    for spec_key, *_ in SPECS:
+        lines.append(f"    {spec_key} = {{")
+        for slug in SLOT_ORDER:
+            s_key = SLOT_KEY_MAP[slug]
+            entries = p1_slots[spec_key].get(s_key, [])
+            packed = ", ".join(
+                f'{{ u={lua_str(e["uid"])}, r={e["rank"]}{", p=true" if e["panel"] else ""} }}'
+                for e in entries
+            )
+            lines.append(f"        {s_key} = {{ {packed} }},")
+        lines.append("    },")
+    lines.append("}")
+    lines.append("")
 
     out_text = "\n".join(lines)
     for g in FORBIDDEN_GLYPHS:
         assert g not in out_text, f"Forbidden glyph {g!r} found!"
 
     OUT_LUA.write_text(out_text, encoding="utf-8")
-    print(f"Wrote {OUT_LUA} ({len(items_catalog)} unique items, {len(SPECS)} specs, {OUT_LUA.stat().st_size:,} bytes)")
+    print(f"Wrote {OUT_LUA} ({len(items_catalog)} unique items, {len(SPECS)} specs P0+P1, {OUT_LUA.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":

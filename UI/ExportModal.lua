@@ -67,10 +67,12 @@ local function CreateExportShell()
             close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
             close:SetPoint("TOPRIGHT", -3, -3)
         end
+        close:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
         close:SetScript("OnClick", function() f:Hide() end)
 
         if f.TitleContainer then
             f.TitleContainer:EnableMouse(true)
+            f.TitleContainer:SetHitRectInsets(0, 28, 0, 0)
             f.TitleContainer:RegisterForDrag("LeftButton")
             f.TitleContainer:SetScript("OnDragStart", function() f:StartMoving() end)
             f.TitleContainer:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
@@ -99,6 +101,7 @@ local function CreateExportShell()
 
     local xBtn = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     xBtn:SetPoint("TOPRIGHT", -3, -3)
+    xBtn:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
     xBtn:SetScript("OnClick", function() f:Hide() end)
 
     local inset = CreateFrame("Frame", nil, f, "BackdropTemplate")

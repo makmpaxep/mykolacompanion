@@ -208,6 +208,7 @@ local function CreateOrUpdateSidePanel(tf, eval)
         local closeSp = CreateFrame("Button", nil, sp, "UIPanelCloseButton")
         closeSp:SetSize(24, 24)
         closeSp:SetPoint("TOPRIGHT", -3, -3)
+        closeSp:SetFrameLevel((sp:GetFrameLevel() or 1) + 15)
         closeSp:SetScript("OnClick", function()
             ns.EnsureSettings().showTalentDrawer = false
             ns.RefreshTalentOverlays()
@@ -595,6 +596,7 @@ function ns.ShowTalentImportModal(defaultClass, onImportedCallback, prefillText)
 
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", -3, -3)
+        close:SetFrameLevel((f:GetFrameLevel() or 1) + 15)
         close:SetScript("OnClick", function() f:Hide() end)
 
         local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

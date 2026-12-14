@@ -24,7 +24,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **34** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN`, **30** білдів талантів на 51 очко, `PreBisDB` `861` / `ProfLevelingDB` `134` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `601`, інваріанти безпеки):
+* **Валідатор аддона** (`.toc` з **34** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`764`**, **30** білдів талантів на 51 очко, `PreBisDB` `22`/`1,120` / `ProfLevelingDB` `134` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `601`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
@@ -41,7 +41,7 @@ description: >-
   ```powershell
   python tools/build_quest_db.py
   ```
-* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `33` данжів, `67` перельотів, `23` транспортів, `1,654` НПС, `4,772` точок здачі, `5,154` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
+* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,654` НПС, `4,772` точок здачі, `5,154` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
   ```powershell
   python tools/build_route_db.py
   ```
@@ -49,7 +49,7 @@ description: >-
   ```powershell
   python tools/build_forever_items_db.py
   ```
-* **Перегенерація `Data/PreBisDB.lua` (`21` спек, `861` предмет) і `Data/ProfLevelingDB.lua` (`8` проф, `134` рес., `149` кроків):**
+* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,120` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `134` рес., `149` кроків):**
   ```powershell
   python tools/build_bis_db.py
   python tools/build_prof_calc_db.py

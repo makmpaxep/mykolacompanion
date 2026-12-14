@@ -978,8 +978,17 @@ local function AppendBisTooltip(tooltip, itemID)
         table.insert(parts, string.format("%s (%s)", spTitle, rankStr))
     end
     local slotLbl = ns.GetBisSlotLabel and ns.GetBisSlotLabel(matches[1].slotKey) or matches[1].slotKey
+    local hasP1 = false
+    for i = 1, math.min(3, #matches) do
+        if matches[i].isP1 and matches[i].phase == "P1" then
+            hasP1 = true
+            break
+        end
+    end
+    local tagLbl = hasP1 and (ns.L("TIP_BIS_P1_TAG") or "P1 BiS") or (ns.L("TIP_BIS_P0_TAG") or "Pre-BiS")
+    local tagColor = hasP1 and "|cffc586ff" or "|cffffd700"
     local colR, colG, colB = hasTop and 0.32 or 0.55, hasTop and 0.95 or 0.82, hasTop and 0.55 or 1.00
-    tooltip:AddLine(string.format("%s|cffffd700[%s: %s]|r %s", ns.L("PREFIX"), ns.L("TAB_BIS"), slotLbl, table.concat(parts, ", ")), colR, colG, colB, true)
+    tooltip:AddLine(string.format("%s%s[%s: %s]|r %s", ns.L("PREFIX"), tagColor, tagLbl, slotLbl, table.concat(parts, ", ")), colR, colG, colB, true)
 end
 
 local GEAR_SKIP_EQUIPLOC = {
