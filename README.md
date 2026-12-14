@@ -118,6 +118,9 @@ The CurseForge ZIP gives you the clean, standalone in-game addon (including **Co
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 
+## 💬 Feedback, Bug Reports & Ideas
+WoW Forever is an actively evolving Classic+ realm, and this addon is maintained right alongside it. If you spot any inaccuracy (a quest coordinate, BiS item, talent build, translation, or class-specific edge case) or have an idea for a new feature — please leave a comment on CurseForge or open an issue on [GitHub Issues](https://github.com/makmpaxep/mykolacompanion/issues). I read every message, and we'll refine it together!
+
 ## ❤️ Support Development (Optional)
 
 **Mykola Companion is 100% free and will always remain free** with no paywalls or locked features.

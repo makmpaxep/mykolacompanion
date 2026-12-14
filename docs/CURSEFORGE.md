@@ -136,6 +136,11 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ---
 
+## 💬 Feedback, Bug Reports & Ideas
+WoW Forever is an actively evolving Classic+ realm, and this addon is maintained right alongside it. If you spot any inaccuracy (a quest coordinate, BiS item, talent build, translation, or class-specific edge case) or have an idea for a new feature — please leave a comment on CurseForge or open an issue on GitHub. I read every message, and we'll refine it together!
+
+---
+
 ## ❤️ Support Development (Optional) & Links
 
 **Mykola Companion is 100% free and will always remain free** — no paywalls, no ads, and zero locked features.
