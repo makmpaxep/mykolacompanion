@@ -210,7 +210,7 @@ local function EnsureBadgeWidget(row)
     end
 
     local b = CreateFrame("Button", nil, row)
-    b:SetSize(13, 13)
+    b:SetSize(12, 12)
     b:SetPoint("LEFT", row, "LEFT", 2, 0)
     b:SetFrameLevel((row:GetFrameLevel() or 1) + 5)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -492,7 +492,7 @@ local function RestoreRowWidgets(row, specShown, hasCount)
     if label then
         local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
         label:ClearAllPoints()
-        label:SetPoint("LEFT", row, "LEFT", 28, 0)
+        label:SetPoint("LEFT", row, "LEFT", 24, 0)
         label:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
     end
 end
@@ -542,15 +542,15 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
 
     if skillWidget then
         skillWidget:ClearAllPoints()
-        skillWidget:SetPoint("LEFT", row, "LEFT", 8, 0)
+        skillWidget:SetPoint("LEFT", row, "LEFT", 4, 0)
         if labelWidget then
             labelWidget:ClearAllPoints()
-            labelWidget:SetPoint("LEFT", row, "LEFT", 32, 0)
+            labelWidget:SetPoint("LEFT", row, "LEFT", 33, 0)
             labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
         end
     elseif labelWidget then
         labelWidget:ClearAllPoints()
-        labelWidget:SetPoint("LEFT", row, "LEFT", 28, 0)
+        labelWidget:SetPoint("LEFT", row, "LEFT", 24, 0)
         labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
     end
 end

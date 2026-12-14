@@ -1424,7 +1424,7 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
     local isGear = (not isBag) and (equipSlot ~= "") and (itemClassID == armorClassID or itemClassID == weaponClassID)
     local power = parsed.power or 0
     local groupSlot = isBag and "BAG" or (isGear and equipSlot or "NONE")
-    local groupCat = isBag and 0 or catID
+    local groupCat = catID
     local groupStat = isBag and "bag" or (bestStat or "none")
     local score = isGear and ((ilvl or 0) * 100 + power) or (power * 100 + (ilvl or 0))
 
