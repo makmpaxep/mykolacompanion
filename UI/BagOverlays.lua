@@ -265,9 +265,9 @@ local function GetOrCreateBagTint(btn)
     local tex = btn._mykolaBagTint
     if tex then return tex end
 
-    tex = btn:CreateTexture(nil, "ARTWORK", nil, 3)
-    tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
-    tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    tex = btn:CreateTexture(nil, "BACKGROUND", nil, 7)
+    tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
     tex:Hide()
     btn._mykolaBagTint = tex
     return tex

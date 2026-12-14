@@ -69,19 +69,19 @@ ns.QUEST_TAIL_COLORS = {
 ns.REAGENT_BAG = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
 
 -- Subtle inner-slot background tints for specialty containers (ReagentBag & profession/ammo bags)
-ns.BAG_REAGENT_TINT = { 0.10, 0.84, 0.92, 0.24 } -- Soft Cyan/Teal (ReagentBag / Reagentbank)
-ns.BAG_CUSTOM_TINT  = { 0.24, 0.78, 0.68, 0.22 } -- Soft Mint (other custom specialty bags 1..4)
+ns.BAG_REAGENT_TINT = { 0.10, 0.84, 0.92, 0.30 } -- Soft Cyan/Teal (ReagentBag / Reagentbank)
+ns.BAG_CUSTOM_TINT  = { 0.24, 0.78, 0.68, 0.28 } -- Soft Mint (other custom specialty bags 1..4)
 ns.BAG_FAMILY_TINTS = {
-    { mask = 0x0040, color = { 0.68, 0.36, 0.98, 0.25 } }, -- Enchanting Bag (Violet)
-    { mask = 0x0020, color = { 0.20, 0.82, 0.36, 0.23 } }, -- Herb Bag (Emerald Green)
-    { mask = 0x0400, color = { 0.44, 0.60, 0.80, 0.24 } }, -- Mining Bag (Steel Blue)
-    { mask = 0x0008, color = { 0.76, 0.46, 0.20, 0.24 } }, -- Leatherworking Bag (Warm Brown)
-    { mask = 0x0080, color = { 0.90, 0.54, 0.18, 0.24 } }, -- Engineering Bag (Copper Amber)
-    { mask = 0x0200, color = { 0.24, 0.58, 0.98, 0.24 } }, -- Gem Bag (Sapphire Blue)
-    { mask = 0x0010, color = { 0.84, 0.74, 0.30, 0.23 } }, -- Inscription Bag (Parchment Gold)
-    { mask = 0x0004, color = { 0.62, 0.26, 0.86, 0.24 } }, -- Soul Bag (Warlock Magenta)
-    { mask = 0x0001, color = { 0.86, 0.72, 0.26, 0.22 } }, -- Quiver / Arrows (Warm Gold)
-    { mask = 0x0002, color = { 0.86, 0.72, 0.26, 0.22 } }, -- Ammo Pouch / Bullets (Warm Gold)
+    { mask = 0x0040, color = { 0.68, 0.36, 0.98, 0.32 } }, -- Enchanting Bag (Violet)
+    { mask = 0x0020, color = { 0.20, 0.82, 0.36, 0.30 } }, -- Herb Bag (Emerald Green)
+    { mask = 0x0400, color = { 0.44, 0.60, 0.80, 0.30 } }, -- Mining Bag (Steel Blue)
+    { mask = 0x0008, color = { 0.76, 0.46, 0.20, 0.30 } }, -- Leatherworking Bag (Warm Brown)
+    { mask = 0x0080, color = { 0.90, 0.54, 0.18, 0.30 } }, -- Engineering Bag (Copper Amber)
+    { mask = 0x0200, color = { 0.24, 0.58, 0.98, 0.30 } }, -- Gem Bag (Sapphire Blue)
+    { mask = 0x0010, color = { 0.84, 0.74, 0.30, 0.28 } }, -- Inscription Bag (Parchment Gold)
+    { mask = 0x0004, color = { 0.62, 0.26, 0.86, 0.30 } }, -- Soul Bag (Warlock Magenta)
+    { mask = 0x0001, color = { 0.86, 0.72, 0.26, 0.28 } }, -- Quiver / Arrows (Warm Gold)
+    { mask = 0x0002, color = { 0.86, 0.72, 0.26, 0.28 } }, -- Ammo Pouch / Bullets (Warm Gold)
 }
 
 -- Returns (orderedBagIDs, bagIDSet) for player inventory bags including WoW Forever Reagent Bag (5).
