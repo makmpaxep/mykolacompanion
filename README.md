@@ -84,6 +84,33 @@ Languages built into the live **Settings** tab switcher (`Українська /
 
 ---
 
+## 💻 Local AI CLI & IDE Setup (GitHub Edition: Antigravity / VS Code / Cursor)
+
+**Why does the GitHub repository include extra tools?**
+The CurseForge ZIP gives you the clean, standalone in-game addon (including **Copy Prompt for AI** for browser chats). The **GitHub edition** adds offline Python CLI utilities (`tools/mykola_cli.py`), database rebuilders (`tools/build_*_db.py`), and universal AI instructions (`AGENTS.md` + `.agents/skills/`) so an AI coding assistant can inspect your `SavedVariables` directly—no copy-pasting needed.
+
+### What You Need
+* **Python 3.10+** — [python.org/downloads](https://www.python.org/downloads/) *(standard library only — zero external `pip` packages required)*.
+* **An AI IDE / Coding Agent** (any one):
+  * [Google Antigravity](https://antigravity.google/) *(reads `AGENTS.md` and `.agents/skills/` natively)*
+  * [Visual Studio Code](https://code.visualstudio.com/) *(with GitHub Copilot, Codex, or Claude Code)*
+  * [Cursor](https://cursor.com/)
+
+### Quick 4-Step Setup
+1. Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) directly into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
+2. Open the `MykolaCompanion` folder in **Antigravity**, **VS Code**, or **Cursor**.
+3. In WoW Forever, click **Save + Reload** (or run `/mykolasync`) so your live state is flushed to `SavedVariables`.
+4. Ask your AI anything, or run the CLI helpers directly:
+   ```powershell
+   python tools/mykola_cli.py status
+   python tools/mykola_cli.py audit
+   python tools/mykola_cli.py lookup "<item, quest, or ID>"
+   python tools/mykola_cli.py sync --apply --web
+   python tools/mykola_cli.py validate
+   ```
+
+---
+
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)

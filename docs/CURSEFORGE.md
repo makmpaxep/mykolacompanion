@@ -80,7 +80,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ### 10. 🤖 Zero-Dependency AI Telemetry Bridge (`ExportModal`)
 * **Built-in In-Game Export (for any AI chat — no Python needed!):** click **Copy Prompt for AI** (or `Shift + Right-Click` the minimap button) to generate a **Compact** or **Detailed** Markdown briefing ready to paste into **ChatGPT, Claude, or Gemini**. It embeds WoW Forever `16001` context (40-quest cap, Forever transports/dungeons, Camping, Writs), exact turn-in `NPC (Zone [X, Y])` & flight paths, `v2` talents (grouped by tree), Action Bar Rank Guard status, missing `#1 Pre-BiS` targets, sub-300 profession leveling plans, `Quest Tails`, aggregated reagents, and annotated non-reagent bag/bank items (`ForeverItemsDB`, Library Books, Keys, quest links, and live tooltip hints).
-* *(Optional Developer CLI in source repo: `tools/mykola_cli.py` for offline SavedVariables inspection and DB validation — excluded from standard CurseForge release ZIPs via `.pkgmeta`.)*
+* *(Optional Developer CLI in the GitHub repository: see **GitHub Power-User & AI CLI Edition** at the bottom of this page — automatically stripped from CurseForge release ZIPs via `.pkgmeta` so your `AddOns/` folder stays clean.)*
 
 ---
 
@@ -107,6 +107,32 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 1. Download and extract **`MykolaCompanion`** into `World of Warcraft\_forever_\Interface\AddOns\`.
 2. *(Optional)* Install **`Auctionator`** for live AH pricing and gear Disenchant verdicts.
 3. Launch or restart the game client and open **`/mykola`** (or click the minimap icon).
+
+---
+
+## 💻 Optional: GitHub Power-User & AI CLI Edition
+
+### CurseForge ZIP vs. GitHub Repository
+* **CurseForge Download:** Installs only the clean, lightweight in-game addon (`39` runtime files, **100% standalone**, zero extra software needed). You can already use the built-in **Copy Prompt for AI** button inside the addon to paste your character snapshot into ChatGPT, Claude, or Gemini.
+* **GitHub Repository Edition:** Includes everything in the CurseForge release **plus** local offline Python CLI tools (`tools/mykola_cli.py`), database rebuild scripts (`tools/build_*_db.py`), and universal AI coding-agent rules (`AGENTS.md` and `.agents/skills/`). This turns an AI code editor into a personal WoW Forever co-pilot that reads your `SavedVariables` directly—no copy-pasting needed.
+
+### Required Software for the CLI / IDE Mode
+1. **Python 3.10+** — [python.org/downloads](https://www.python.org/downloads/) *(uses Python's standard library only — no `pip install` needed)*.
+2. **An AI IDE / Coding Assistant** (pick any one):
+   * [Google Antigravity](https://antigravity.google/) *(native support for `.agents/skills/` & `AGENTS.md`)*
+   * [Visual Studio Code](https://code.visualstudio.com/) *(with GitHub Copilot, Codex, or Claude Code extensions)*
+   * [Cursor](https://cursor.com/)
+
+### Quick 4-Step Setup
+1. Clone or download the full repository from [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
+2. Open the `MykolaCompanion` folder in **Antigravity**, **VS Code**, or **Cursor** (your AI assistant reads `AGENTS.md` automatically).
+3. In WoW Forever, click **Save + Reload** (or type `/mykolasync`) so your latest character snapshot is saved to `SavedVariables`.
+4. Ask your AI anything (quests, bag/bank audit, profession leveling, builds, BiS) or run commands directly in the terminal:
+   ```powershell
+   python tools/mykola_cli.py status
+   python tools/mykola_cli.py audit
+   python tools/mykola_cli.py lookup "<item, quest, or ID>"
+   ```
 
 ---
 
