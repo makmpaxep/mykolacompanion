@@ -5,6 +5,7 @@ local refreshTimer
 local overlayTimer
 local barRefreshTimer
 local talentRefreshTimer
+local lockoutScanTimer
 local pendingAfterCombat = false
 local pendingCombatReason = nil
 local lastNotifiedForgot = 0
@@ -59,6 +60,27 @@ function ns.ScheduleBarRefresh(delay, reason, notifyIfNew)
         end)
     else
         RunBarRefresh(reason, notifyIfNew)
+    end
+end
+
+function ns.ScheduleLockoutScan(delay, reason)
+    if lockoutScanTimer and lockoutScanTimer.Cancel then
+        lockoutScanTimer:Cancel()
+        lockoutScanTimer = nil
+    end
+    local wait = delay or 0.50
+    if C_Timer and C_Timer.NewTimer then
+        lockoutScanTimer = C_Timer.NewTimer(wait, function()
+            lockoutScanTimer = nil
+            if ns.ScanCharacterLockouts then
+                ns.ScanCharacterLockouts(reason or "TIMER")
+            end
+            if ns.IsMainWindowShown and ns.IsMainWindowShown() then
+                ns.RefreshUI()
+            end
+        end)
+    elseif ns.ScanCharacterLockouts then
+        ns.ScanCharacterLockouts(reason or "TIMER")
     end
 end
 
@@ -192,6 +214,9 @@ local EVENTS = {
     "QUEST_TURNED_IN",
     "TAXIMAP_OPENED",
     "FLIGHTPATH_DISCOVERED",
+    "UPDATE_INSTANCE_INFO",
+    "RAID_INSTANCE_WELCOME",
+    "UNIT_SPELLCAST_SUCCEEDED",
 }
 for _, ev in ipairs(EVENTS) do
     pcall(eventFrame.RegisterEvent, eventFrame, ev)
@@ -230,6 +255,8 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         if ns.InitBarOverlays then ns.InitBarOverlays() end
         if ns.InitTalentOverlays then ns.InitTalentOverlays() end
         if ns.ImportExternalKnownFlights then ns.ImportExternalKnownFlights() end
+        if RequestRaidInfo then pcall(RequestRaidInfo) end
+        if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
         ns.SaveSnapshot(event)
         lastNotifiedForgot = ns.GetOutdatedBarCounts and ns.GetOutdatedBarCounts() or 0
         ns.ScheduleOverlayRefresh(0.5)
@@ -239,6 +266,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "PLAYER_LOGOUT" then
+        if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
         ns.SaveSnapshot(event)
         return
     end
@@ -289,8 +317,23 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
 
     if event == "PLAYER_ENTERING_WORLD" then
         if ns.UpdateMinimapButtonPosition then ns.UpdateMinimapButtonPosition() end
+        if RequestRaidInfo then pcall(RequestRaidInfo) end
+        if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
         ns.ScheduleRefresh(0.60, event)
         ns.ScheduleBarRefresh(0.75, event, false)
+        return
+    end
+
+    if event == "UPDATE_INSTANCE_INFO" or event == "RAID_INSTANCE_WELCOME" then
+        if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
+        if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
+        return
+    end
+
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        if arg1 == "player" then
+            ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+        end
         return
     end
 
@@ -330,9 +373,16 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         if ns.InvalidateQuestCache then
             ns.InvalidateQuestCache()
         end
+        if ns.ScanCharacterLockouts then
+            ns.ScanCharacterLockouts(event, (event == "QUEST_TURNED_IN") and tonumber(arg1) or nil)
+        end
         ns.ScheduleOverlayRefresh(0.15)
         ns.ScheduleRefresh(0.30, event)
         return
+    end
+
+    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+        ns.ScheduleLockoutScan(0.25, event)
     end
 
     if event == "TAXIMAP_OPENED" then
@@ -369,6 +419,11 @@ SlashCmdList["MYKOLA"] = function(msg)
     elseif cmd == "route" or cmd == "маршрут" or cmd == "квести" or cmd == "квесты" then
         if ns.ShowMainFrameTab then
             ns.ShowMainFrameTab("ROUTE")
+            return
+        end
+    elseif cmd == "cd" or cmd == "lockouts" or cmd == "кд" or cmd == "локи" then
+        if ns.ShowMainFrameTab then
+            ns.ShowMainFrameTab("LOCKOUTS")
             return
         end
     elseif cmd == "bankdebug" then
@@ -540,6 +595,17 @@ SLASH_MYKOLASETTINGS4 = "/налаштування"
 SlashCmdList["MYKOLASETTINGS"] = function()
     if ns.ShowMainFrameTab then
         ns.ShowMainFrameTab("SETTINGS")
+    else
+        ns.ToggleMainFrame()
+    end
+end
+
+SLASH_MYKOLACD1 = "/mykolacd"
+SLASH_MYKOLACD2 = "/кд"
+SLASH_MYKOLACD3 = "/локи"
+SlashCmdList["MYKOLACD"] = function()
+    if ns.ShowMainFrameTab then
+        ns.ShowMainFrameTab("LOCKOUTS")
     else
         ns.ToggleMainFrame()
     end

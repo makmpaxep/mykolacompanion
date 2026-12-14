@@ -565,6 +565,12 @@ function ns.BuildAIPromptText(detailedMode)
         d.zone or "?", d.subZone or "?", d.coordX or 0, d.coordY or 0, d.hearthstone or "?",
         ns.FormatMoneyPlain(d.gold or 0)))
     Add("- **Professions:** " .. StripWoWMarkup(ns.GetPrimaryProfSummary(true)))
+    if ns.GetLockoutPromptSummary then
+        local lockSummary = ns.GetLockoutPromptSummary()
+        if lockSummary and lockSummary ~= "" then
+            Add("- **Lockouts & Cooldowns:** " .. lockSummary)
+        end
+    end
 
     -- Talents (grouped by tree in Detailed)
     if type(d.talents) == "table" and type(d.talents.tabs) == "table" and #d.talents.tabs > 0 then

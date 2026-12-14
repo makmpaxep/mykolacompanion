@@ -4,14 +4,16 @@ local _, ns = ...
 local mainFrame
 local overrideMenu
 local buildsMenu
-local activeTab       = "VENDOR"
-local searchQuery     = ""
-local rowPool         = {}
-local excludedRows    = {} -- Session per-row unchecked map: [rowKey] = true
-local includedBarRows = {} -- Session opt-in map for intentional downranks / ignored bar slots
-local currentBuckets  = { VENDOR = {}, AUCTION = {}, KEEP = {} }
-local currentTotals   = { VENDOR = 0, AUCTION = 0, KEEP = 0 }
-local routeStats      = {}
+local activeTab          = "VENDOR"
+local prevNonSettingsTab = "VENDOR"
+local searchQuery        = ""
+local rowPool            = {}
+local excludedRows       = {} -- Session per-row unchecked map: [rowKey] = true
+local includedBarRows    = {} -- Session opt-in map for intentional downranks / ignored bar slots
+local currentBuckets     = { VENDOR = {}, AUCTION = {}, KEEP = {} }
+local currentTotals      = { VENDOR = 0, AUCTION = 0, KEEP = 0 }
+local routeStats         = {}
+local lockoutsStats      = {}
 local bisSlotFilter   = "ALL"
 local bisCollapsed    = {}
 local bisStats        = {}
@@ -305,6 +307,7 @@ local function UpdateTabVisuals()
         BUILDS   = ns.L("TAB_BUILDS"),
         BIS      = ns.L("TAB_BIS"),
         PROFS    = ns.L("TAB_PROFS"),
+        LOCKOUTS = ns.L("TAB_LOCKOUTS"),
         SETTINGS = ns.L("TAB_SETTINGS"),
     }
     local barForgot = ns.GetOutdatedBarCounts and ns.GetOutdatedBarCounts() or 0
@@ -334,6 +337,15 @@ local function UpdateTabVisuals()
                 costTag = string.format(" (%d)", profPlan.playerRank)
             end
             btn:SetText(string.format("%s%s%s|r", prefix, titles[key], costTag))
+            btn.activeBar:SetShown(key == activeTab)
+        elseif key == "LOCKOUTS" then
+            local st = lockoutsStats or {}
+            local tot = (st.curActiveRaids or 0) + (st.curReadyProfs or 0)
+            local prefix = (key == activeTab) and "|cffffd700"
+                or ((st.curReadyProfs or 0) > 0 and "|cff44ee66")
+                or ((st.curActiveRaids or 0) > 0 and "|cffffaa55")
+                or "|cffcfc3ad"
+            btn:SetText(string.format("%s%s (%d)|r", prefix, titles[key], tot))
             btn.activeBar:SetShown(key == activeTab)
         elseif key == "SETTINGS" then
             local prefix = (key == activeTab) and "|cffffd700" or "|cffcfc3ad"
@@ -373,6 +385,10 @@ local function UpdateTabVisuals()
             tfs:Show()
         end
     end
+    if mainFrame.btnSettings then
+        local pre = (activeTab == "SETTINGS") and "|cffffd700" or "|cffcfc3ad"
+        mainFrame.btnSettings:SetText(pre .. (titles.SETTINGS or "Settings") .. "|r")
+    end
 end
 
 local function SetBtnTooltip(btn, labelText, tipKey)
@@ -401,9 +417,10 @@ local function UpdateActionButtons()
     local isRoute    = (activeTab == "ROUTE")
     local isBis      = (activeTab == "BIS")
     local isProfs    = (activeTab == "PROFS")
+    local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
     local isStdItems = (activeTab == "VENDOR" or activeTab == "AUCTION" or activeTab == "KEEP")
-    local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isSettings)
+    local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)
     local bankOpen = (BankFrame and BankFrame:IsShown()) and true or false
     local vendOpen = (MerchantFrame and MerchantFrame:IsShown()) and not bankOpen
     local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
@@ -443,8 +460,8 @@ local function UpdateActionButtons()
     if f.btnProfsCopy then f.btnProfsCopy:SetText(ns.L("BTN_PROFS_COPY")) end
     if f.btnProfsAuc then f.btnProfsAuc:SetText(ns.L("BTN_PROFS_AUC")) end
 
-    if f.cbSelectAll then f.cbSelectAll:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isSettings)) end
-    if f.searchBox then f.searchBox:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isSettings)) end
+    if f.cbSelectAll then f.cbSelectAll:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) end
+    if f.searchBox then f.searchBox:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) end
     f.cbPoor:SetShown(isStdItems)
     f.cbSpices:SetShown(isStdItems)
     f.cbOverlays:SetShown(isStdItems)
@@ -455,7 +472,9 @@ local function UpdateActionButtons()
     if f.routeBar then f.routeBar:SetShown(isRoute) end
     if f.bisBar then f.bisBar:SetShown(isBis) end
     if f.profsBar then f.profsBar:SetShown(isProfs) end
-    if f.listBox then f.listBox:SetShown(not isSettings) end
+    if f.lockoutsBar then f.lockoutsBar:SetShown(isLockouts) end
+    if f.listBox then f.listBox:SetShown((not isSettings) and (not isLockouts)) end
+    if f.lockoutsPane then f.lockoutsPane:SetShown(isLockouts) end
     if f.settingsPane then f.settingsPane:SetShown(isSettings) end
 
     f.btnPullVendor:SetShown(activeTab == "VENDOR")
@@ -476,6 +495,8 @@ local function UpdateActionButtons()
     if f.btnBisAlts then f.btnBisAlts:SetShown(isBis) end
     if f.btnProfsCopy then f.btnProfsCopy:SetShown(isProfs) end
     if f.btnProfsAuc then f.btnProfsAuc:SetShown(isProfs) end
+    if f.btnLockRefresh then f.btnLockRefresh:SetShown(isLockouts) end
+    if f.btnLockRemoveAlt then f.btnLockRemoveAlt:SetShown(isLockouts) end
     if f.btnSetReset then f.btnSetReset:SetShown(isSettings) end
     if f.btnSetClearOvr then f.btnSetClearOvr:SetShown(isSettings) end
 
@@ -971,7 +992,7 @@ local function ApplyWindowFonts(f)
         f.btnPullAH, f.btnDepositAH, f.btnDepositKeep, f.btnPullKeep, f.btnPullTails,
         f.btnDepositTails, f.btnBarUpgrade, f.btnBarRescan, f.btnOpenTalents,
         f.btnExportBuild, f.btnRoutePinNearest, f.btnRouteRefresh, f.btnBisMine,
-        f.btnBisAlts, f.btnAI, f.btnReload,
+        f.btnBisAlts, f.btnSettings, f.btnAI, f.btnReload,
     }) do
         if btn then ns.ApplyFont(btn, "TAB") end
     end
@@ -982,6 +1003,7 @@ local function ApplyWindowFonts(f)
         ns.ApplyFont(r.reason, "SMALL")
     end
     if ns.ApplySettingsFonts then ns.ApplySettingsFonts(f) end
+    if ns.ApplyLockoutsFonts then ns.ApplyLockoutsFonts(f) end
 end
 
 local function ApplyLocaleAndHeader()
@@ -1023,6 +1045,7 @@ local function ApplyLocaleAndHeader()
     local isRoute    = (activeTab == "ROUTE")
     local isBis      = (activeTab == "BIS")
     local isProfs    = (activeTab == "PROFS")
+    local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
     local ovrCount = 0
     if MykolaCharacterData and type(MykolaCharacterData.overrides) == "table" then
@@ -1166,6 +1189,7 @@ function ns.RefreshUI()
     local isRoute    = (activeTab == "ROUTE")
     local isBis      = (activeTab == "BIS")
     local isProfs    = (activeTab == "PROFS")
+    local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
     local routeRows
     if ns.BuildQuestRoutePlan then
@@ -1212,12 +1236,21 @@ function ns.RefreshUI()
         profPlan = nil
     end
 
+    if ns.GetLockoutBadgeStats then
+        if isLockouts and ns.ScanCharacterLockouts then
+            ns.ScanCharacterLockouts("TAB_REFRESH")
+        end
+        lockoutsStats = ns.GetLockoutBadgeStats() or {}
+    else
+        lockoutsStats = {}
+    end
+
     UpdateTabVisuals()
     ApplyWindowFonts(mainFrame)
 
     local rawList
     local buildEval
-    if isSettings then
+    if isSettings or isLockouts then
         rawList = {}
     elseif isProfs then
         rawList = profRows or {}
@@ -1288,7 +1321,7 @@ function ns.RefreshUI()
     end
 
     local list = rawList
-    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isSettings)) and string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or ""
+    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) and string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or ""
     if q ~= "" then
         list = {}
         for _, item in ipairs(rawList) do
@@ -1309,6 +1342,11 @@ function ns.RefreshUI()
 
     if isSettings then
         mainFrame.emptyText:Hide()
+    elseif isLockouts then
+        mainFrame.emptyText:Hide()
+        if ns.RefreshLockoutsPane then
+            ns.RefreshLockoutsPane(mainFrame)
+        end
     elseif #list == 0 then
         local emptyKey = isBars and "EMPTY_BARS_OK"
             or (isProfs and ((not ns.BuildProfCalcRows) and "EMPTY_BIS_RELAUNCH" or "EMPTY_PROFS_DONE"))
@@ -1842,6 +1880,10 @@ function ns.RefreshUI()
             curLang, curFont, curCursor,
             ns.FormatMoneyPlain(settings.ahMinProfitCopper or 500),
             string.format("%.2fx", tonumber(settings.ahMinVendorRatio) or 1.25)) .. "|r")
+    elseif isLockouts then
+        local st = lockoutsStats or {}
+        mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_LOCKOUTS",
+            st.charCount or 0, st.activeRaids or 0, st.readyProfs or 0, st.weeklyDone or 0) .. "|r")
     elseif isProfs then
         if not (profPlan and ns.EvaluateProfLevelingPlan) then
             mainFrame.summaryText:SetText("|cffffaa33" .. ns.L("EMPTY_BIS_RELAUNCH") .. "|r")
@@ -2057,6 +2099,10 @@ local function ShowDropdownItems(anchorBtn, items)
     buildsMenu:Show()
 end
 
+function ns.ShowDropdownMenu(anchorBtn, items)
+    ShowDropdownItems(anchorBtn, items)
+end
+
 local function CreateProfsControls(f, inset, SetBtnTooltip)
     local profsBar = CreateFrame("Frame", nil, inset)
     profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
@@ -2221,10 +2267,10 @@ function ns.CreateMainFrame()
     stateText:SetWordWrap(false)
     f.stateText = stateText
 
-    -- 2-Row Semantic Category Tabs inside Inset (Row 1: Items Dropdown, Tails, Profs, Settings; Row 2: Route, Bars, Builds, Pre-BiS)
+    -- 2-Row Semantic Category Tabs inside Inset (Row 1: Items Dropdown, Tails, Profs, Lockouts; Row 2: Route, Bars, Builds, Pre-BiS)
     f.tabs = {}
     local tabRows = {
-        { "ITEMS", "TAILS", "PROFS", "SETTINGS" },
+        { "ITEMS", "TAILS", "PROFS", "LOCKOUTS" },
         { "ROUTE", "BARS",  "BUILDS", "BIS" },
     }
     for rIdx, rowKeys in ipairs(tabRows) do
@@ -2258,21 +2304,23 @@ function ns.CreateMainFrame()
                     ShowDropdownItems(self, {
                         {
                             label = ((activeTab == "VENDOR") and "|cff44ee66[+]|r " or "|cff777777[ ]|r ") .. string.format("%s (%d)%s", ns.L("TAB_VENDOR"), vN, vMoney),
-                            onSelect = function() activeTab = "VENDOR"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
+                            onSelect = function() activeTab = "VENDOR"; prevNonSettingsTab = "VENDOR"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
                         },
                         {
                             label = ((activeTab == "AUCTION") and "|cff44ee66[+]|r " or "|cff777777[ ]|r ") .. string.format("%s (%d)%s", ns.L("TAB_AUCTION"), aN, aMoney),
-                            onSelect = function() activeTab = "AUCTION"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
+                            onSelect = function() activeTab = "AUCTION"; prevNonSettingsTab = "AUCTION"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
                         },
                         {
                             label = ((activeTab == "KEEP") and "|cff44ee66[+]|r " or "|cff777777[ ]|r ") .. string.format("%s (%d)", ns.L("TAB_KEEP"), kN),
-                            onSelect = function() activeTab = "KEEP"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
+                            onSelect = function() activeTab = "KEEP"; prevNonSettingsTab = "KEEP"; ns.SaveSnapshot("TAB_SWITCH"); ns.RefreshUI() end,
                         },
                     })
                     return
                 end
                 HideOverrideMenu()
                 activeTab = k
+                prevNonSettingsTab = k
+                if k == "LOCKOUTS" and RequestRaidInfo then pcall(RequestRaidInfo) end
                 ns.SaveSnapshot("TAB_SWITCH")
                 ns.RefreshUI()
             end)
@@ -3035,7 +3083,29 @@ function ns.CreateMainFrame()
         ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     end
 
+    -- 11. LOCKOUTS tab (Account-Wide Raid Lockouts, Profession CDs & Weekly Quests)
+    if ns.CreateLockoutsPane then
+        ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
+    end
+
     -- Bottom Footer Strip
+    local bSettings = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    bSettings:SetSize(96, 22)
+    bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 6)
+    bSettings:SetScript("OnClick", function()
+        HideOverrideMenu()
+        if activeTab == "SETTINGS" then
+            activeTab = prevNonSettingsTab or "VENDOR"
+        else
+            prevNonSettingsTab = activeTab
+            activeTab = "SETTINGS"
+        end
+        ns.SaveSnapshot("TAB_SWITCH")
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(bSettings, nil, "TIP_SETTINGS_BTN")
+    f.btnSettings = bSettings
+
     local bReload = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     bReload:SetSize(132, 22)
     bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
@@ -3056,7 +3126,7 @@ function ns.CreateMainFrame()
     f.btnAI = bAI
 
     local summaryText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    summaryText:SetPoint("LEFT", f, "BOTTOMLEFT", 12, 17)
+    summaryText:SetPoint("LEFT", bSettings, "RIGHT", 8, 0)
     summaryText:SetPoint("RIGHT", bAI, "LEFT", -8, 0)
     summaryText:SetJustifyH("LEFT")
     summaryText:SetWordWrap(false)
@@ -3086,6 +3156,12 @@ end
 function ns.ShowMainFrameTab(tabKey)
     local f = ns.CreateMainFrame()
     activeTab = tabKey or activeTab
+    if activeTab ~= "SETTINGS" then
+        prevNonSettingsTab = activeTab
+    end
+    if activeTab == "LOCKOUTS" and RequestRaidInfo then
+        pcall(RequestRaidInfo)
+    end
     if not f:IsShown() then
         ns.SaveSnapshot("TAB_OPEN")
         f:Show()

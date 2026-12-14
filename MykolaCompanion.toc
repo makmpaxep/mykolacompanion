@@ -5,7 +5,7 @@
 ## Version: 5.1.0
 ## IconTexture: Interface\AddOns\MykolaCompanion\Media\Textures\MykolaIcon
 ## OptionalDeps: Auctionator, Mealbook, OpenXP
-## SavedVariables: MykolaDebugData
+## SavedVariables: MykolaDebugData, MykolaAccountData
 ## SavedVariablesPerCharacter: MykolaCharacterData
 ## X-License: All Rights Reserved
 ## X-Category: Inventory
@@ -29,6 +29,7 @@ Core\ProfCalcEngine.lua
 Core\QuestEngine.lua
 Core\RouteEngine.lua
 Core\BisEngine.lua
+Core\LockoutEngine.lua
 Core\Scanner.lua
 Core\Snapshot.lua
 Core\Classifier.lua
@@ -37,6 +38,7 @@ Core\SpellRanks.lua
 Core\TalentAdvisor.lua
 UI\ExportModal.lua
 UI\SettingsPanel.lua
+UI\LockoutsPanel.lua
 UI\MainWindow.lua
 UI\MinimapButton.lua
 UI\BagOverlays.lua
