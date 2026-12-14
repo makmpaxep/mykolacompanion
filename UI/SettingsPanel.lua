@@ -187,6 +187,12 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
                 ns.EnsureSettings().routeSetWaypoint = on
                 if (not on) and ns.ClearRouteWaypoint then ns.ClearRouteWaypoint() end
             end, SetBtnTooltip, "TIP_ROUTE_PIN"),
+        MakeToggle(pane, 322, -233, "SET_CB_PROF_SPEC_MARKS",
+            function() return ns.EnsureSettings().showProfListSpecMarks ~= false end,
+            function(on)
+                ns.EnsureSettings().showProfListSpecMarks = on
+                if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
+            end, SetBtnTooltip, "SET_TIP_PROF_SPEC_MARKS"),
     }
 
     local lblCursor = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -294,6 +300,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         if ns.SetMinimapButtonShown then ns.SetMinimapButtonShown(true) end
         if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
         if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
+        if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
         if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
         if ns.RefreshTalentOverlays then ns.RefreshTalentOverlays() end
         print(ns.L("PREFIX") .. ns.L("MSG_SETTINGS_RESET"))

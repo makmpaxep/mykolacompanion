@@ -1937,7 +1937,14 @@ local function CreateShellFrame()
             close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
             close:SetPoint("TOPRIGHT", -3, -3)
         end
-        close:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+        local topLvl = math.max(
+            (f:GetFrameLevel() or 1),
+            (f.NineSlice and f.NineSlice.GetFrameLevel and f.NineSlice:GetFrameLevel()) or 0,
+            (f.TitleContainer and f.TitleContainer.GetFrameLevel and f.TitleContainer:GetFrameLevel()) or 0,
+            (close.GetFrameLevel and close:GetFrameLevel()) or 0
+        )
+        close:SetFrameLevel(topLvl + 10)
+        close:Show()
         close:SetScript("OnClick", function()
             HideOverrideMenu()
             f:Hide()

@@ -637,6 +637,8 @@ local RECIPE_STAT_LOC_KEYS = {
     feast       = "FOOD_EFF_FEAST",
     bag         = "REC_EFF_BAG",
     first_aid   = "REC_EFF_UTILITY",
+    all_stats   = "REC_EFF_UTILITY",
+    speed       = "REC_EFF_UTILITY",
 }
 
 local ARMOR_KEY_TO_LOC = {
@@ -669,11 +671,13 @@ local WEAPON_TOKEN_MAP = {
 
 local cachedRecipeProfile = nil
 local recipeStaticCache = {}
+local craftedRecipeCache = {}
 local recipeScanTip = nil
 
 function ns.InvalidateRecipeCache()
     cachedRecipeProfile = nil
     recipeStaticCache = {}
+    craftedRecipeCache = {}
 end
 
 local function GetPlayerRecipeProfile()
@@ -913,7 +917,8 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
     if blob:find("силу заклинаний", 1, true) or blob:find("силы заклинаний", 1, true) or blob:find("силе заклинаний", 1, true)
         or blob:find("урон от заклинаний", 1, true) or blob:find("урону от заклинаний", 1, true)
         or blob:find("урона от магических", 1, true) or blob:find("урону от магических", 1, true)
-        or blob:find("spell damage", 1, true) or blob:find("spell power", 1, true) or blob:find("magical damage", 1, true) then
+        or blob:find("магических заклинан", 1, true) or blob:find("spell damage", 1, true)
+        or blob:find("spell power", 1, true) or blob:find("magical damage", 1, true) then
         stats.spell = true
     end
     if blob:find("критического удара заклинан", 1, true) or blob:find("критический удар заклинан", 1, true)
@@ -927,8 +932,17 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
     elseif blob:find("меткост", 1, true) or blob:find("chance to hit", 1, true) or blob:find("hit rating", 1, true) then
         stats.phys_hit = true
     end
-    if blob:find("к интеллекту", 1, true) or blob:find("интеллект", 1, true) or blob:find("intellect", 1, true) then
+    if blob:find("к интеллекту", 1, true) or blob:find("интеллект", 1, true) or blob:find("intellect", 1, true)
+        or blob:match("%+%d+%s*к мане") or blob:match("%+%d+%s*маны") or blob:match("%+%d+%s*mana") then
         stats.intellect = true
+    end
+    if blob:find("все характеристики", 1, true) or blob:find("всех характеристик", 1, true)
+        or blob:find("к характеристикам", 1, true) or blob:find("all stats", 1, true) then
+        stats.all_stats = true
+    end
+    if (blob:find("скорост", 1, true) and (blob:find("бега", 1, true) or blob:find("передвижен", 1, true)))
+        or blob:find("movement speed", 1, true) or blob:find("minor speed", 1, true) then
+        stats.speed = true
     end
     if blob:find("к духу", 1, true) or blob:find("духа", 1, true) or blob:find("дух повыш", 1, true)
         or blob:find("дух увелич", 1, true) or blob:match("%+%d+%s*дух")
@@ -1101,7 +1115,11 @@ function ns.EvaluateRecipeForPlayer(itemID, itemLink, merchantIndex, tooltipLine
     if not wrongArmor then
         for st in pairs(parsed.stats) do
             local t = F_TIER.NONE
-            if profile.primary[st] then
+            if st == "all_stats" then
+                t = F_TIER.PRIMARY
+            elseif st == "speed" then
+                t = F_TIER.SECONDARY
+            elseif profile.primary[st] then
                 t = F_TIER.PRIMARY
             elseif profile.altPrimary[st] then
                 t = F_TIER.ALT_SPEC
@@ -1144,5 +1162,123 @@ function ns.EvaluateRecipeForPlayer(itemID, itemLink, merchantIndex, tooltipLine
         armorLocKey = parsed.armorType and ARMOR_KEY_TO_LOC[parsed.armorType] or nil,
         isBag       = parsed.isBag,
         pending     = pending,
+    }
+end
+
+-- Evaluate an already-learned crafted recipe (by recipeID) for Blizzard's ProfessionsFrame list.
+-- Handles output items (Gear/Consumables/Cooking) AND pure spell enchants without an output item.
+function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
+    if not recipeID then return nil end
+
+    if not schematic and C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic then
+        local okS, sch = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+        if okS and type(sch) == "table" then schematic = sch end
+    end
+
+    local skillLine = 0
+    if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
+        local okB, bi = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+        if okB and type(bi) == "table" then
+            skillLine = bi.parentProfessionID or bi.professionID or 0
+        end
+    end
+
+    local outputItemID = schematic and schematic.outputItemID
+    if outputItemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[outputItemID] and ns.EvaluateFoodForPlayer then
+        local fTier = ns.EvaluateFoodForPlayer(outputItemID)
+        if fTier and fTier > F_TIER.NONE then
+            return { tier = fTier, stat = "food", pending = false }
+        end
+        return { tier = F_TIER.NONE, pending = false }
+    end
+
+    local cacheKey = tostring(skillLine) .. ":" .. tostring(recipeID) .. ":" .. tostring(outputItemID or 0)
+    local parsed = craftedRecipeCache[cacheKey]
+    local pending = false
+
+    if parsed == false then
+        return { tier = F_TIER.NONE, pending = false }
+    end
+
+    if not parsed then
+        if outputItemID then
+            local lefts, rights = CollectTooltipLines(outputItemID, nil, nil, nil, nil)
+            local getName = C_Item and C_Item.GetItemNameByID
+            local itemName = (getName and getName(outputItemID)) or (GetItemInfo and GetItemInfo(outputItemID))
+                or (recipeInfo and recipeInfo.name) or (schematic and schematic.name) or nil
+            parsed, pending = ParseRecipeStatic(lefts, rights, skillLine, itemName)
+            if pending and C_Item and C_Item.RequestLoadItemDataByID then
+                pcall(C_Item.RequestLoadItemDataByID, outputItemID)
+            end
+        else
+            local rName = (recipeInfo and recipeInfo.name) or (schematic and schematic.name) or ""
+            local desc = ""
+            if C_TradeSkillUI and C_TradeSkillUI.GetRecipeDescription then
+                local okD, d = pcall(C_TradeSkillUI.GetRecipeDescription, recipeID)
+                if okD and type(d) == "string" then desc = d end
+            end
+            if desc == "" and C_Spell and C_Spell.GetSpellDescription then
+                local okD, d = pcall(C_Spell.GetSpellDescription, recipeID)
+                if okD and type(d) == "string" then desc = d end
+            elseif desc == "" and GetSpellDescription then
+                local okD, d = pcall(GetSpellDescription, recipeID)
+                if okD and type(d) == "string" then desc = d end
+            end
+            if rName ~= "" or desc ~= "" then
+                -- Keep idx 1 placeholder so ParseRecipeStatic scans BOTH recipe name and full description
+                local lefts = { "", rName, desc }
+                local rights = { "", "", "" }
+                parsed, pending = ParseRecipeStatic(lefts, rights, skillLine, rName)
+            end
+        end
+
+        if parsed and not pending then
+            craftedRecipeCache[cacheKey] = parsed
+        elseif not pending then
+            craftedRecipeCache[cacheKey] = false
+        end
+    end
+
+    if not parsed then
+        return { tier = F_TIER.NONE, pending = pending }
+    end
+
+    local profile = GetPlayerRecipeProfile()
+    if (parsed.armorType and not profile.armor[parsed.armorType])
+        or (parsed.weaponType and not profile.weapons[parsed.weaponType]) then
+        return { tier = F_TIER.NONE, wrongArmor = true, pending = pending }
+    end
+
+    local rawTier = F_TIER.NONE
+    local bestStat = nil
+    for st in pairs(parsed.stats) do
+        local t = F_TIER.NONE
+        if st == "all_stats" then
+            t = F_TIER.PRIMARY
+        elseif st == "speed" then
+            t = F_TIER.SECONDARY
+        elseif profile.primary[st] then
+            t = F_TIER.PRIMARY
+        elseif profile.altPrimary[st] then
+            t = F_TIER.ALT_SPEC
+        elseif st == "feast" then
+            t = F_TIER.FEAST
+        elseif profile.secondary[st] or st == "first_aid" then
+            t = F_TIER.SECONDARY
+        end
+        if t > rawTier then
+            rawTier = t
+            bestStat = st
+        end
+    end
+    if rawTier == F_TIER.NONE and parsed.isBag then
+        rawTier = F_TIER.SECONDARY
+        bestStat = "bag"
+    end
+
+    return {
+        tier    = rawTier,
+        stat    = bestStat and RECIPE_STAT_LOC_KEYS[bestStat] or nil,
+        pending = pending,
     }
 end

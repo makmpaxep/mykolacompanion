@@ -2,7 +2,7 @@
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor & bag recipe markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, logistics route planner, action bar rank guard, 30 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, UI settings & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `764` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `766` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -27,7 +27,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 * **Top-Left Recipe Spec Markers (Vendors, Bags, Bank & Tooltips):** highlights unlearned useful recipes for all 9 classes/specs (**Cyan** = Main Spec, **Violet** = Off-Spec, **Gold** = Raid/Group, **Soft Blue** = Useful Class/Bag utility), filters out wrong armor/weapons and `"Already known"` recipes, and defaults to **Only my professions** (toggleable in `SETTINGS`).
 * **Bottom-Left Quest Corner Marker:** **Red** (completed quest leftover) / **Yellow** (forgotten quest item not in log).
 * **WoW Forever Secrets, Camp & Starter Encyclopedia (`ForeverItemsDB.lua` — `601` entries):** hover any Forever secret puzzle item (e.g., 4 Echoes → *Scarlet Banner*, *Cozy Sleeping Bag*, *Student Fodder*), **Camping 101** profession campfire objects & blueprints (`39` + `26`), *Tarnished Undermine Real* / *Blackmaw Pouch* / dungeon keys, **Merchant Favor** recipes (`315`), or custom item-started quests (`209`, with bright red opposite-faction warnings on AH/bags and clean neutral *Craftsman's Writ* handling) to see what it is, where it turns in, and whether it's already completed (toggle `/mykola forever`, guarded from `VENDOR`).
-* Live **`Bags` / `Bank`** reagent craft-count badges inside Blizzard's Professions window, gold turn-in hints on Stormwind Library books, **Disenchant vs Auction vs Vendor** tooltip verdicts + min–max DE range & top material `%` on Uncommon/Rare/Epic gear (`Auctionator.API.v1` + 5% AH cut & Soulbound awareness), and an optional cursor-anchored default tooltip (`/mykola cursor`: `RIGHT` / `LEFT` / `OFF`).
+* Live **`Bags` / `Bank`** reagent craft-count badges **plus spec-colored highlighting** inside Blizzard's Professions recipe list (right-side **Cyan / Violet / Gold / Blue** spec square on all useful recipes + matching tinted recipe name for grey/trivial 300/300 entries without touching orange/yellow/green skill-up colors, toggleable in `SETTINGS`), gold turn-in hints on Stormwind Library books, **Disenchant vs Auction vs Vendor** tooltip verdicts + min–max DE range & top material `%` on Uncommon/Rare/Epic gear (`Auctionator.API.v1` + 5% AH cut & Soulbound awareness), and an optional cursor-anchored default tooltip (`/mykola cursor`: `RIGHT` / `LEFT` / `OFF`).
 
 ### 3. ⚔️ Action Bar Spell Rank Guard (`BARS`)
 * Scans action bars (`1..180`) on Blizzard default bars, **Bartender4**, **ElvUI**, and **Dominos** — including **macros** (`#showtooltip`, `/cast`, `/use`).

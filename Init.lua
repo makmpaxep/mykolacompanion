@@ -167,6 +167,7 @@ ns.DEFAULT_SETTINGS = {
     showFoodMarkers     = true,
     showRecipeMarkers   = true,
     recipeOnlyOwnProfs  = true,
+    showProfListSpecMarks = true,
     showQuestMarkers    = true,
     showBarOverlays     = true,
     showTalentOverlays  = true,

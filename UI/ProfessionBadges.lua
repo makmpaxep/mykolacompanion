@@ -10,13 +10,28 @@ local scrollBoxHooked = false
 local registryHooked  = false
 local addonLoadHooked = false
 
-local cacheDirty      = true
-local cachedBagCounts = {}
-local cachedBankCounts = {}
-local cachedNames     = {}
-local cachedIsStale   = true
-local schematicCache  = {}
-local pendingTimer    = nil
+local cacheDirty        = true
+local cachedBagCounts   = {}
+local cachedBankCounts  = {}
+local cachedNames       = {}
+local cachedIsStale     = true
+local schematicCache    = {}
+local pendingTimer      = nil
+local pendingSpecRetry  = false
+
+local SPEC_TEXT_COLORS = {
+    [4] = { 0.36, 0.88, 1.00 }, -- PRIMARY: Cyan
+    [3] = { 0.82, 0.54, 1.00 }, -- ALT_SPEC: Violet
+    [2] = { 1.00, 0.84, 0.30 }, -- FEAST: Gold
+    [1] = { 0.56, 0.78, 1.00 }, -- SECONDARY: Soft Blue
+}
+
+local SPEC_TIER_LOC = {
+    [4] = "TIP_REC_TIER_PRIMARY",
+    [3] = "TIP_REC_TIER_ALT",
+    [2] = "TIP_REC_TIER_FEAST",
+    [1] = "TIP_REC_TIER_SECONDARY",
+}
 
 local function GetInventoryCounts()
     if not cacheDirty then
@@ -263,27 +278,149 @@ local function EnsureBadgeWidget(row)
     return b
 end
 
-local function ExtractRecipeID(row, node)
-    if type(node) == "table" and type(node.data) == "table" then
-        local ri = node.data.recipeInfo
-        if ri and ri.recipeID then return ri.recipeID end
-    end
-    if type(node) == "table" and node.recipeInfo and node.recipeInfo.recipeID then
-        return node.recipeInfo.recipeID
-    end
-    local ed = row.elementData
-    if ed then
-        local ri = ed.recipeInfo or (type(ed.data) == "table" and ed.data.recipeInfo)
-        if ri and ri.recipeID then return ri.recipeID end
-    end
-    if row.GetElementData then
-        local ok, n = pcall(function() return row:GetElementData() end)
-        if ok and type(n) == "table" then
-            local ri = n.recipeInfo or (type(n.data) == "table" and n.data.recipeInfo)
-            if ri and ri.recipeID then return ri.recipeID end
+local function ExtractRecipeInfo(row, node)
+    local ri = nil
+    if type(node) == "table" then
+        if type(node.data) == "table" and node.data.recipeInfo then
+            ri = node.data.recipeInfo
+        elseif node.recipeInfo then
+            ri = node.recipeInfo
         end
     end
-    return nil
+    if not ri and row and row.elementData then
+        local ed = row.elementData
+        ri = ed.recipeInfo or (type(ed.data) == "table" and ed.data.recipeInfo)
+    end
+    if not ri and row and row.GetElementData then
+        local ok, n = pcall(function() return row:GetElementData() end)
+        if ok and type(n) == "table" then
+            ri = n.recipeInfo or (type(n.data) == "table" and n.data.recipeInfo)
+        end
+    end
+    local rid = ri and ri.recipeID or nil
+    if rid and (ri.relativeDifficulty == nil or not ri.name) and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+        local okL, live = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
+        if okL and type(live) == "table" then
+            ri = live
+        end
+    end
+    return rid, ri
+end
+
+local function IsRecipeTrivial(recipeInfo)
+    if type(recipeInfo) ~= "table" then return false end
+    local trivVal = (Enum and Enum.TradeskillRelativeDifficulty and Enum.TradeskillRelativeDifficulty.Trivial) or 3
+    if recipeInfo.relativeDifficulty ~= nil then
+        return recipeInfo.relativeDifficulty == trivVal
+    end
+    return recipeInfo.difficulty == "trivial"
+end
+
+local function EnsureSpecMarkWidget(row)
+    if row.MykolaSpecMark then
+        return row.MykolaSpecMark
+    end
+
+    local m = CreateFrame("Button", nil, row)
+    m:SetSize(9, 9)
+    m:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    m:SetFrameLevel((row:GetFrameLevel() or 1) + 5)
+    m:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    local bg = m:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.05, 0.04, 0.03, 0.92)
+    m.bg = bg
+
+    local fill = m:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    m.fill = fill
+
+    m:SetScript("OnClick", function(_, btn)
+        if row.Click then row:Click(btn) end
+    end)
+    m:SetScript("OnEnter", function(self)
+        local t = self.specTier
+        local key = t and SPEC_TIER_LOC[t]
+        if not key then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(ns.L("PREFIX") .. ns.L(key), 1, 0.92, 0.65, true)
+        GameTooltip:Show()
+    end)
+    m:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    row.MykolaSpecMark = m
+    return m
+end
+
+local function ApplySpecVisuals(row, recipeID, recipeInfo)
+    if row.MykolaSpecMark then
+        row.MykolaSpecMark:Hide()
+    end
+
+    local label = GetLabelWidget(row)
+    local trivial = IsRecipeTrivial(recipeInfo)
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    local enabled = (not s) or (s.showProfListSpecMarks ~= false)
+
+    if not enabled or not recipeID or not ns.EvaluateCraftedRecipeForPlayer then
+        if row._mkTinted and label and trivial then
+            label:SetTextColor(0.5, 0.5, 0.5)
+        end
+        row._mkSpecColor = nil
+        row._mkTinted = nil
+        return
+    end
+
+    local eval = ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, GetCachedSchematic(recipeID))
+    if eval and eval.pending and not pendingSpecRetry and C_Timer and C_Timer.After then
+        pendingSpecRetry = true
+        C_Timer.After(0.25, function()
+            pendingSpecRetry = false
+            ns.ScheduleProfessionBadgesRefresh(0.05)
+        end)
+    end
+
+    local tier = eval and eval.tier or 0
+    if tier > 0 then
+        local mark = EnsureSpecMarkWidget(row)
+        local c = (ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[tier]) or SPEC_TEXT_COLORS[tier]
+        if c and mark.fill then
+            mark.fill:SetColorTexture(c[1], c[2], c[3], 1.0)
+        end
+        mark.specTier = tier
+        mark:Show()
+
+        if trivial and label then
+            local tc = SPEC_TEXT_COLORS[tier]
+            if tc then
+                label:SetTextColor(tc[1], tc[2], tc[3])
+                row._mkSpecColor = tc
+                row._mkTinted = true
+                if not row._mkSpecHooked and row.HookScript then
+                    row._mkSpecHooked = true
+                    row:HookScript("OnLeave", function(self)
+                        local col = self._mkSpecColor
+                        local lbl = GetLabelWidget(self)
+                        if col and lbl then
+                            lbl:SetTextColor(col[1], col[2], col[3])
+                        end
+                    end)
+                end
+            end
+        else
+            row._mkSpecColor = nil
+        end
+    else
+        if row._mkTinted and label and trivial then
+            label:SetTextColor(0.5, 0.5, 0.5)
+        end
+        row._mkSpecColor = nil
+        row._mkTinted = nil
+    end
 end
 
 local function RestoreRowWidgets(row)
@@ -307,7 +444,9 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
         row.MykolaBankBadge:Hide()
     end
 
-    local recipeID = ExtractRecipeID(row, node)
+    local recipeID, recipeInfo = ExtractRecipeInfo(row, node)
+    ApplySpecVisuals(row, recipeID, recipeInfo)
+
     if not recipeID then
         RestoreRowWidgets(row)
         return
@@ -474,9 +613,15 @@ eventFrame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
 eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
 eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
 eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+eventFrame:RegisterEvent("TRAIT_CONFIG_UPDATED")
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         schematicCache = {}
+    elseif event == "PLAYER_SPECIALIZATION_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
+        if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
+        ns.ScheduleProfessionBadgesRefresh(0.15)
+        return
     end
     cacheDirty = true
     ns.ScheduleProfessionBadgesRefresh(0.08)
