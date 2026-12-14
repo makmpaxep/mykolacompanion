@@ -61,7 +61,7 @@ end
 
 function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     local pane = CreateFrame("Frame", nil, inset, "BackdropTemplate")
-    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
+    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
     pane:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 42)
     pane:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -85,8 +85,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
 
     pane.langChoiceBtns = {}
     for idx, opt in ipairs(LANG_OPTIONS) do
-        local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-        b:SetSize(156, 22)
+        local b = ns.CreateFlatButton(pane, 156, 22, "DEFAULT")
         b:SetPoint("TOPLEFT", pane, "TOPLEFT", 124 + (idx - 1) * 162, -11)
         b:SetScript("OnClick", function()
             ns.SetLang(opt.code)
@@ -105,8 +104,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
 
     pane.fontChoiceBtns = {}
     for idx, opt in ipairs(FONT_OPTIONS) do
-        local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-        b:SetSize(156, 22)
+        local b = ns.CreateFlatButton(pane, 156, 22, "DEFAULT")
         b:SetPoint("TOPLEFT", pane, "TOPLEFT", 124 + (idx - 1) * 162, -38)
         b.key = opt.key
         b:SetScript("OnClick", function()
@@ -202,8 +200,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     lblCursor:SetTextColor(0.86, 0.80, 0.68)
     pane.lblCursor = lblCursor
 
-    local bCursor = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-    bCursor:SetSize(148, 22)
+    local bCursor = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
     bCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -232)
     bCursor:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -220,8 +217,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     lblAhMin:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhMin = lblAhMin
 
-    local bAhMin = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-    bAhMin:SetSize(148, 22)
+    local bAhMin = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
     bAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -261)
     bAhMin:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -238,8 +234,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     lblAhRatio:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhRatio = lblAhRatio
 
-    local bAhRatio = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
-    bAhRatio:SetSize(148, 22)
+    local bAhRatio = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
     bAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -261)
     bAhRatio:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -287,8 +282,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.cheatRight = cheatRight
 
     -- Bottom Action Buttons for SETTINGS tab
-    local bReset = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bReset:SetSize(310, 26)
+    local bReset = ns.CreateFlatButton(inset, 312, 26, "RED")
     bReset:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bReset:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -310,8 +304,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     bReset:Hide()
     f.btnSetReset = bReset
 
-    local bClrOvr = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bClrOvr:SetSize(310, 26)
+    local bClrOvr = ns.CreateFlatButton(inset, 312, 26, "RED")
     bClrOvr:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bClrOvr:SetScript("OnClick", function()
         if ns.ClearAllOverrides then ns.ClearAllOverrides() end
@@ -353,7 +346,8 @@ function ns.RefreshSettingsPane(f, ovrCount)
         local b = p.langChoiceBtns[opt.code]
         if b then
             local act = (opt.code == curLang)
-            b:SetText((act and "|cffffd700[v] " or "|cffb8a990") .. opt.label .. "|r")
+            if ns.SetButtonVariant then ns.SetButtonVariant(b, act and "ACTIVE" or "DEFAULT") end
+            b:SetText((act and "[v] " or "") .. opt.label)
         end
     end
 
@@ -362,7 +356,8 @@ function ns.RefreshSettingsPane(f, ovrCount)
         local b = p.fontChoiceBtns[opt.code]
         if b then
             local act = (opt.code == curFont)
-            b:SetText((act and "|cffffd700[v] " or "|cffb8a990") .. ns.L(opt.key) .. "|r")
+            if ns.SetButtonVariant then ns.SetButtonVariant(b, act and "ACTIVE" or "DEFAULT") end
+            b:SetText((act and "[v] " or "") .. ns.L(opt.key))
         end
     end
 

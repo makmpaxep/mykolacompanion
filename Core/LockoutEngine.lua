@@ -1,5 +1,9 @@
--- Core/LockoutEngine.lua: Account-Wide Raid Lockouts, Profession CDs & Weekly Quests Tracker (WoW Forever 16001)
+-- Core/LockoutEngine.lua: Account-Wide Raid Lockouts, Real Dungeons, Craft CDs & Weekly Quests (WoW Forever 16001)
 local _, ns = ...
+
+local REAL_ITEM_ID     = 226404
+local REAL_CURRENCY_ID = 3469
+local REAL_CAP         = 165
 
 ns.LOCKOUT_RAIDS = {
     {
@@ -29,7 +33,7 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "MC",
         mapID = 409,
-        phase = "ALL",
+        phase = "P2",
         short = { en = "MC", ru = "ОН", uk = "ВН" },
         name  = { en = "Molten Core", ru = "Огненные Недра", uk = "Вогняні Нетрі" },
         pats  = { "molten core", "огненные недра", "вогняні нетрі" },
@@ -37,7 +41,7 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "BWL",
         mapID = 469,
-        phase = "ALL",
+        phase = "P2",
         short = { en = "BWL", ru = "ЛКТ", uk = "ЛКТ" },
         name  = { en = "Blackwing Lair", ru = "Логово Крыла Тьмы", uk = "Лігво Крила Темряви" },
         pats  = { "blackwing", "крыла тьмы", "крила темряви" },
@@ -45,7 +49,7 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "ZG",
         mapID = 309,
-        phase = "ALL",
+        phase = "P2",
         short = { en = "ZG", ru = "ЗГ", uk = "ЗГ" },
         name  = { en = "Zul'Gurub", ru = "Зул'Гуруб", uk = "Зул'Гуруб" },
         pats  = { "zul'gurub", "зул'гуруб" },
@@ -53,7 +57,7 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "AQ20",
         mapID = 509,
-        phase = "ALL",
+        phase = "P3",
         short = { en = "AQ20", ru = "АК20", uk = "АК20" },
         name  = { en = "Ruins of Ahn'Qiraj", ru = "Руины Ан'Киража", uk = "Руїни Ан'Кіража" },
         pats  = { "ruins of ahn", "руины ан", "руїни ан" },
@@ -61,7 +65,7 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "AQ40",
         mapID = 531,
-        phase = "ALL",
+        phase = "P3",
         short = { en = "AQ40", ru = "АК40", uk = "АК40" },
         name  = { en = "Ahn'Qiraj Temple", ru = "Храм Ан'Киража", uk = "Храм Ан'Кіража" },
         pats  = { "ahn'qiraj", "temple of ahn", "ан'кираж", "ан'кіраж" },
@@ -69,31 +73,111 @@ ns.LOCKOUT_RAIDS = {
     {
         key   = "NAX",
         mapID = 533,
-        phase = "ALL",
+        phase = "P3",
         short = { en = "NAX", ru = "НАКС", uk = "НАКС" },
         name  = { en = "Naxxramas", ru = "Наксрамас", uk = "Наксрамас" },
         pats  = { "naxxramas", "наксрамас" },
     },
 }
 
-ns.LOCKOUT_PROF_CDS = {
+-- 12 WoW Forever dungeons dropping Tarnished Undermine Reals once per boss per day, grouped by continent
+ns.LOCKOUT_REAL_DUNGEONS = {
+    -- Eastern Kingdoms (7)
     {
-        key      = "MOONCLOTH",
-        line     = ns.SKILL.TAILORING,
-        minRank  = 230,
-        spells   = { 18560 },
-        short    = { en = "MOON", ru = "ЛУН", uk = "МІС" },
-        name     = { en = "Mooncloth (95h)", ru = "Луноткань (95ч)", uk = "Місячна тканина (95г)" },
-        namePats = { "mooncloth", "луноткань", "місячн" },
+        key = "ST", continent = "EK", mapID = 109, maxReals = 3, fdj = "Sunken Temple",
+        short = { en = "ST", ru = "ЗХ", uk = "ЗХ" },
+        name  = { en = "Sunken Temple", ru = "Затонувший храм", uk = "Затонулий храм" },
+        pats  = { "sunken temple", "atal'hakkar", "затонувший", "затонулий", "атал'хаккар" },
     },
     {
-        key      = "TRANSMUTE",
-        line     = ns.SKILL.ALCHEMY,
-        minRank  = 225,
-        spells   = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 11479, 11480, 25146 },
-        short    = { en = "XMUT", ru = "ТРАНС", uk = "ТРАНС" },
-        name     = { en = "Transmute (23-47h)", ru = "Трансмутация (23-47ч)", uk = "Трансмутація (23-47г)" },
-        namePats = { "transmute", "трансмут" },
+        key = "BRD", continent = "EK", mapID = 230, maxReals = 9, fdj = "Blackrock Depths",
+        short = { en = "BRD", ru = "БРД", uk = "БРД" },
+        name  = { en = "Blackrock Depths", ru = "Глубины Чёрной горы", uk = "Глибини Чорної гори" },
+        pats  = { "blackrock depths", "глубины черной", "глубины чёрной", "глибини чорної" },
+    },
+    {
+        key = "LBRS", continent = "EK", mapID = 229, maxReals = 10, fdj = "Lower Blackrock Spire",
+        short = { en = "LBRS", ru = "ЛБРС", uk = "ЛБРС" },
+        name  = { en = "Lower Blackrock Spire", ru = "Нижняя часть пика Чёрной горы", uk = "Нижня частина піку Чорної гори" },
+        pats  = { "lower blackrock", "нижн", "lbrs" },
+    },
+    {
+        key = "UBRS", continent = "EK", mapID = 229, maxReals = 7, fdj = "Upper Blackrock Spire",
+        short = { en = "UBRS", ru = "УБРС", uk = "УБРС" },
+        name  = { en = "Upper Blackrock Spire", ru = "Верхняя часть пика Чёрной горы", uk = "Верхня частина піку Чорної гори" },
+        pats  = { "upper blackrock", "верхн", "drakkisath", "драккисат", "драккісат", "ubrs", "rend", "ренд" },
+    },
+    {
+        key = "SCHO", continent = "EK", mapID = 289, maxReals = 12, fdj = "Scholomance",
+        short = { en = "SCHO", ru = "ШОЛО", uk = "ШОЛО" },
+        name  = { en = "Scholomance", ru = "Некроситет", uk = "Некроситет" },
+        pats  = { "scholomance", "некроситет" },
+    },
+    {
+        key = "STR_L", continent = "EK", mapID = 329, maxReals = 5, fdj = "Stratholme: Living",
+        short = { en = "STR:L", ru = "СТР:Ж", uk = "СТР:Ж" },
+        name  = { en = "Stratholme: Living", ru = "Стратхольм (Живая)", uk = "Стратгольм (Жива)" },
+        pats  = { "scarlet bastion", "алый бастион", "червоний бастіон", "balnazzar", "бальназзар", "canon master", "dathrohan" },
+    },
+    {
+        key = "STR_U", continent = "EK", mapID = 329, maxReals = 6, fdj = "Stratholme: Undead",
+        short = { en = "STR:U", ru = "СТР:Н", uk = "СТР:Н" },
+        name  = { en = "Stratholme: Undead", ru = "Стратхольм (Нежить)", uk = "Стратгольм (Немертві)" },
+        pats  = { "slaughter house", "gauntlet", "rivendare", "ривендер", "рамштайн", "ramstein", "baroness", "maleki", "nerub'enkan" },
+    },
+    -- Kalimdor (5)
+    {
+        key = "DM_E", continent = "KAL", mapID = 429, maxReals = 5, fdj = "Dire Maul: East",
+        short = { en = "DM:E", ru = "ЗГ:В", uk = "ЗМ:С" },
+        name  = { en = "Dire Maul: East", ru = "Забытый Город (Восток)", uk = "Забуте Місто (Схід)" },
+        pats  = { "warpwood", "shrine of eldreth", "alzzin", "альззин", "zevrim", "pusillin", "hydrospawn", "lethtendris" },
+    },
+    {
+        key = "DM_W", continent = "KAL", mapID = 429, maxReals = 5, fdj = "Dire Maul: West",
+        short = { en = "DM:W", ru = "ЗГ:З", uk = "ЗМ:З" },
+        name  = { en = "Dire Maul: West", ru = "Забытый Город (Запад)", uk = "Забуте Місто (Захід)" },
+        pats  = { "capital gardens", "immo", "immol'thar", "бессмер", "tortheldrin", "тортхельдрин", "tendris", "illyanna", "kalendris" },
+    },
+    {
+        key = "DM_N", continent = "KAL", mapID = 429, maxReals = 2, fdj = "Dire Maul: North",
+        short = { en = "DM:N", ru = "ЗГ:С", uk = "ЗМ:П" },
+        name  = { en = "Dire Maul: North", ru = "Забытый Город (Север)", uk = "Забуте Місто (Північ)" },
+        pats  = { "gordok", "гордок", "tribute", "дань" },
+    },
+    {
+        key = "BMH", continent = "KAL", mapID = 2974, maxReals = 6, fdj = "Blackmaw Hold",
+        short = { en = "BMH", ru = "ЧЕРН", uk = "ЧОРН" },
+        name  = { en = "Blackmaw Hold", ru = "Крепость Чёрной Пасти", uk = "Фортеця Чорної Пащі" },
+        pats  = { "blackmaw", "черночрев", "черной пасти", "чорночерев", "чорної пащі" },
+    },
+    {
+        key = "SHAP", continent = "KAL", mapID = 3001, maxReals = 5, fdj = "Shaper's Terrace",
+        short = { en = "SHAP", ru = "ТЕРР", uk = "ТЕРР" },
+        name  = { en = "Shaper's Terrace", ru = "Терраса Творцов", uk = "Тераса Творця" },
+        pats  = { "shaper", "терраса творц", "тераса творц" },
+    },
+}
+
+ns.LOCKOUT_PROF_CDS = {
+    {
+        key              = "MOONCLOTH",
+        line             = ns.SKILL.TAILORING,
+        minRank          = 230,
+        spells           = { 18560 },
+        usesTradeSkillCD = true,
+        short            = { en = "MOON", ru = "ЛУН", uk = "МІС" },
+        name             = { en = "Mooncloth (95h)", ru = "Луноткань (95ч)", uk = "Місячна тканина (95г)" },
+        namePats         = { "mooncloth", "луноткань", "місячн" },
+    },
+    {
+        key              = "TRANSMUTE",
+        line             = ns.SKILL.ALCHEMY,
+        minRank          = 225,
+        spells           = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 11479, 11480, 25146 },
+        usesTradeSkillCD = true,
+        short            = { en = "XMUT", ru = "ТРАНС", uk = "ТРАНС" },
+        name             = { en = "Transmute (23-47h)", ru = "Трансмутация (23-47ч)", uk = "Трансмутація (23-47г)" },
+        namePats         = { "transmute", "трансмут" },
     },
     {
         key      = "SALT",
@@ -116,26 +200,23 @@ ns.LOCKOUT_PROF_CDS = {
 
 local RAID_BY_MAP = {}
 for _, r in ipairs(ns.LOCKOUT_RAIDS) do
-    if r.mapID then
-        RAID_BY_MAP[r.mapID] = r
-    end
+    if r.mapID then RAID_BY_MAP[r.mapID] = r end
+end
+
+local REAL_BY_KEY = {}
+for _, d in ipairs(ns.LOCKOUT_REAL_DUNGEONS) do
+    REAL_BY_KEY[d.key] = d
 end
 
 local function EnsureAccountStore()
-    if type(MykolaAccountData) ~= "table" then
-        MykolaAccountData = {}
-    end
-    if type(MykolaAccountData.chars) ~= "table" then
-        MykolaAccountData.chars = {}
-    end
+    if type(MykolaAccountData) ~= "table" then MykolaAccountData = {} end
+    if type(MykolaAccountData.chars) ~= "table" then MykolaAccountData.chars = {} end
     return MykolaAccountData
 end
 
 local function GetCurrentCharKey()
     local name = UnitName and UnitName("player") or nil
-    if not name or name == "" or name == "Unknown" then
-        return nil
-    end
+    if not name or name == "" or name == "Unknown" then return nil end
     local realm = GetRealmName and GetRealmName() or "Forever"
     return tostring(name) .. "-" .. tostring(realm or "Forever"), name, realm or "Forever"
 end
@@ -148,34 +229,23 @@ end
 
 function ns.FormatLockoutDuration(secs)
     secs = math.floor(tonumber(secs) or 0)
-    if secs <= 0 then
-        return ns.L("LOCK_STATUS_READY")
-    end
-    if secs < 60 then
-        return ns.L("LOCK_DUR_LT1M")
-    end
+    if secs <= 0 then return ns.L("LOCK_STATUS_READY") end
+    if secs < 60 then return ns.L("LOCK_DUR_LT1M") end
     local d = math.floor(secs / 86400)
     local h = math.floor((secs % 86400) / 3600)
     local m = math.floor((secs % 3600) / 60)
-    if d > 0 then
-        return ns.L("LOCK_DUR_DH", d, h)
-    end
+    if d > 0 then return ns.L("LOCK_DUR_DH", d, h) end
     return ns.L("LOCK_DUR_HM", h, m)
 end
 
 local function ComputeClockRemaining(startTime, duration)
     startTime = tonumber(startTime) or 0
     duration  = tonumber(duration) or 0
-    if startTime <= 0 or duration < 600 then
-        return 0
-    end
+    if startTime <= 0 or duration < 600 then return 0 end
     local nowGt = GetTime and GetTime() or 0
     if nowGt <= 0 then return 0 end
     local rem = (startTime + duration) - nowGt
-    if rem > duration + 5 then
-        -- Handle rollover edge cases safely
-        return 0
-    end
+    if rem > duration + 5 then return 0 end
     return (rem > 0) and rem or 0
 end
 
@@ -189,9 +259,7 @@ local function GetSpellRemaining(spellID)
     end
     if GetSpellCooldown then
         local ok, startTime, duration = pcall(GetSpellCooldown, spellID)
-        if ok then
-            return ComputeClockRemaining(startTime, duration)
-        end
+        if ok then return ComputeClockRemaining(startTime, duration) end
     end
     return 0
 end
@@ -200,15 +268,11 @@ local function GetItemRemaining(itemID)
     if not itemID then return 0 end
     if C_Container and C_Container.GetItemCooldown then
         local ok, startTime, duration = pcall(C_Container.GetItemCooldown, itemID)
-        if ok then
-            return ComputeClockRemaining(startTime, duration)
-        end
+        if ok then return ComputeClockRemaining(startTime, duration) end
     end
     if GetItemCooldown then
         local ok, startTime, duration = pcall(GetItemCooldown, itemID)
-        if ok then
-            return ComputeClockRemaining(startTime, duration)
-        end
+        if ok then return ComputeClockRemaining(startTime, duration) end
     end
     return 0
 end
@@ -241,23 +305,55 @@ end
 function ns.GetSecondsUntilWeeklyReset()
     if C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset then
         local ok, sec = pcall(C_DateAndTime.GetSecondsUntilWeeklyReset)
-        if ok and type(sec) == "number" and sec > 0 then
-            return sec
+        if ok and type(sec) == "number" and sec > 0 then return sec end
+    end
+    return 0
+end
+
+function ns.GetSecondsUntilDailyReset()
+    if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
+        local ok, sec = pcall(C_DateAndTime.GetSecondsUntilDailyReset)
+        if ok and type(sec) == "number" and sec > 0 then return sec end
+    end
+    if GetQuestResetTime then
+        local ok, sec = pcall(GetQuestResetTime)
+        if ok and type(sec) == "number" and sec > 0 then return sec end
+    end
+    return 0
+end
+
+function ns.GetDailyResetStart()
+    local now = time and time() or 0
+    local left = ns.GetSecondsUntilDailyReset()
+    if left <= 0 or left > 86400 then
+        return now - (now % 86400)
+    end
+    return now + left - 86400
+end
+
+local function GetOwnedRealCount()
+    if C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+        local ok, info = pcall(C_CurrencyInfo.GetCurrencyInfo, REAL_CURRENCY_ID)
+        if ok and type(info) == "table" and tonumber(info.quantity) then
+            return tonumber(info.quantity) or 0
         end
+    end
+    if C_Item and C_Item.GetItemCount then
+        local ok, cnt = pcall(C_Item.GetItemCount, REAL_ITEM_ID, true)
+        if ok and tonumber(cnt) then return tonumber(cnt) or 0 end
+    elseif GetItemCount then
+        local ok, cnt = pcall(GetItemCount, REAL_ITEM_ID, true)
+        if ok and tonumber(cnt) then return tonumber(cnt) or 0 end
     end
     return 0
 end
 
 local function MatchRaidEntry(instanceID, name)
-    if instanceID and RAID_BY_MAP[instanceID] then
-        return RAID_BY_MAP[instanceID]
-    end
+    if instanceID and RAID_BY_MAP[instanceID] then return RAID_BY_MAP[instanceID] end
     local low = ns.Utf8Lower and ns.Utf8Lower(name or "") or string.lower(name or "")
     for _, r in ipairs(ns.LOCKOUT_RAIDS) do
         for _, pat in ipairs(r.pats or {}) do
-            if low:find(pat, 1, true) then
-                return r
-            end
+            if low:find(pat, 1, true) then return r end
         end
     end
     return nil
@@ -267,9 +363,7 @@ local function MatchProfCdByRecipeName(rName)
     local low = ns.Utf8Lower and ns.Utf8Lower(rName or "") or string.lower(rName or "")
     for _, p in ipairs(ns.LOCKOUT_PROF_CDS) do
         for _, pat in ipairs(p.namePats or {}) do
-            if low:find(pat, 1, true) then
-                return p
-            end
+            if low:find(pat, 1, true) then return p end
         end
     end
     return nil
@@ -283,7 +377,23 @@ local function IsWeeklyQuestTitle(title)
         or low:find("[weekly]", 1, true)
 end
 
-local function ScanTradeSkillCooldowns(profCds, extraCds, now)
+local function DetectOpenTradeSkillLine()
+    if C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
+        local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+        if ok and type(info) == "table" and tonumber(info.professionID) then
+            return tonumber(info.professionID), info.professionName
+        end
+    end
+    if C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillLine then
+        local ok, lineID, dName = pcall(C_TradeSkillUI.GetTradeSkillLine)
+        if ok and tonumber(lineID) then
+            return tonumber(lineID), dName
+        end
+    end
+    return nil, nil
+end
+
+local function ScanTradeSkillCooldowns(profCds, extraCds, profScanned, now)
     if not (C_TradeSkillUI and C_TradeSkillUI.IsTradeSkillReady and C_TradeSkillUI.GetAllRecipeIDs) then
         return
     end
@@ -298,39 +408,151 @@ local function ScanTradeSkillCooldowns(profCds, extraCds, now)
         if okL and isL then return end
     end
 
-    local profName = "?"
-    if C_TradeSkillUI.GetTradeSkillLine then
-        local okLn, _, dName = pcall(C_TradeSkillUI.GetTradeSkillLine)
-        if okLn and dName and dName ~= "" then profName = dName end
+    local openLine, profName = DetectOpenTradeSkillLine()
+    if openLine then
+        profScanned[openLine] = now
     end
 
     local okIds, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
     if not (okIds and type(recipeIDs) == "table") then return end
 
+    local matchedMaxCd = {}
+    local matchedSrc   = {}
+    local matchedSeen  = {}
+
     for _, rid in ipairs(recipeIDs) do
         local okInf, info = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
-        if okInf and type(info) == "table" and info.learned and C_TradeSkillUI.GetRecipeCooldown then
-            local okCd, cdSec = pcall(C_TradeSkillUI.GetRecipeCooldown, rid)
-            cdSec = okCd and tonumber(cdSec) or nil
-            if cdSec and cdSec >= 600 then
-                local matched = MatchProfCdByRecipeName(info.name)
-                if matched then
-                    local cur = profCds[matched.key]
-                    if cur then
-                        cur.eligible = true
-                        cur.expire   = now + cdSec
-                        cur.srcName  = info.name
+        if okInf and type(info) == "table" and info.learned then
+            local matched = MatchProfCdByRecipeName(info.name)
+            if matched then
+                matchedSeen[matched.key] = true
+            end
+            if C_TradeSkillUI.GetRecipeCooldown then
+                local okCd, cdSec = pcall(C_TradeSkillUI.GetRecipeCooldown, rid)
+                cdSec = okCd and tonumber(cdSec) or nil
+                if cdSec and cdSec >= 600 then
+                    if matched then
+                        if not matchedMaxCd[matched.key] or cdSec > matchedMaxCd[matched.key] then
+                            matchedMaxCd[matched.key] = cdSec
+                            matchedSrc[matched.key]   = info.name
+                        end
+                    elseif cdSec >= 3600 then
+                        extraCds[rid] = {
+                            name   = info.name or ("Recipe #" .. tostring(rid)),
+                            expire = now + cdSec,
+                            prof   = profName or "?",
+                        }
                     end
-                elseif cdSec >= 3600 then
-                    extraCds[rid] = {
-                        name   = info.name or ("Recipe #" .. tostring(rid)),
-                        expire = now + cdSec,
-                        prof   = profName,
-                    }
                 end
             end
         end
     end
+
+    -- Synchronize tracked trade-skill cooldowns only for the profession currently being scanned
+    for _, def in ipairs(ns.LOCKOUT_PROF_CDS) do
+        local isOpen = (openLine and def.line == openLine) or matchedSeen[def.key]
+        if isOpen then
+            profScanned[def.line] = now
+            local cur = profCds[def.key]
+            if cur then
+                cur.scanned = true
+                if (matchedMaxCd[def.key] or 0) > 0 then
+                    cur.eligible = true
+                    cur.expire   = now + matchedMaxCd[def.key]
+                    cur.srcName  = matchedSrc[def.key]
+                elseif def.usesTradeSkillCD then
+                    cur.expire = 0
+                end
+            end
+        end
+    end
+end
+
+local function SyncUndermineRealsForChar(rec, dayStart)
+    local reals = type(rec.reals) == "table" and rec.reals or {}
+    if (tonumber(reals.dayStart) or 0) ~= dayStart then
+        reals = { dayStart = dayStart, dungeons = {} }
+    end
+    reals.dayStart = dayStart
+    if type(reals.dungeons) ~= "table" then reals.dungeons = {} end
+    reals.owned = GetOwnedRealCount()
+    reals.cap   = REAL_CAP
+
+    -- Read optional ForeverDungeonJournal tracking if loaded
+    local fdj = rawget(_G, "ForeverDungeonJournal_NS")
+    if type(fdj) == "table" and type(fdj.RealCount) == "function" then
+        for _, d in ipairs(ns.LOCKOUT_REAL_DUNGEONS) do
+            local ok, cnt, maxR = pcall(fdj.RealCount, d.fdj)
+            if ok and tonumber(cnt) and tonumber(maxR) and tonumber(maxR) > 0 then
+                local cur = type(reals.dungeons[d.key]) == "table" and reals.dungeons[d.key] or {}
+                cur.max   = tonumber(maxR) or d.maxReals
+                cur.count = math.max(tonumber(cur.count) or 0, tonumber(cnt) or 0)
+                reals.dungeons[d.key] = cur
+            end
+        end
+    end
+
+    rec.reals = reals
+end
+
+local function IdentifyCurrentRealDungeon(bossHint)
+    local instName, _, _, _, _, _, _, instanceID = GetInstanceInfo and GetInstanceInfo() or nil
+    local subZone = GetSubZoneText and GetSubZoneText() or ""
+    local target  = (UnitName and UnitName("target")) or ""
+    local hay = ns.Utf8Lower and ns.Utf8Lower(string.format("%s %s %s %s", instName or "", subZone or "", target or "", bossHint or ""))
+        or string.lower(string.format("%s %s %s %s", instName or "", subZone or "", target or "", bossHint or ""))
+
+    -- Prefer exact mapID + wing/boss disambiguation
+    local candidates = {}
+    for _, d in ipairs(ns.LOCKOUT_REAL_DUNGEONS) do
+        if instanceID and d.mapID == instanceID then
+            table.insert(candidates, d)
+        end
+    end
+    if #candidates == 1 then
+        return candidates[1]
+    end
+    local searchList = (#candidates > 1) and candidates or ns.LOCKOUT_REAL_DUNGEONS
+    for _, d in ipairs(searchList) do
+        for _, pat in ipairs(d.pats or {}) do
+            if hay:find(pat, 1, true) then
+                return d
+            end
+        end
+    end
+    if #candidates >= 1 then
+        return candidates[1]
+    end
+    return nil
+end
+
+function ns.RecordUndermineReal(chatText)
+    local qty = 1
+    if type(chatText) == "string" then
+        local mult = chatText:match("x(%d+)") or chatText:match("×(%d+)")
+        if mult and tonumber(mult) then qty = tonumber(mult) end
+    end
+    local charKey = GetCurrentCharKey()
+    if not charKey then return end
+    local store = EnsureAccountStore()
+    local rec = store.chars[charKey]
+    if type(rec) ~= "table" then
+        rec = ns.ScanCharacterLockouts("REAL_LOOT")
+    end
+    if type(rec) ~= "table" then return end
+
+    local dayStart = ns.GetDailyResetStart()
+    SyncUndermineRealsForChar(rec, dayStart)
+
+    local dung = IdentifyCurrentRealDungeon(UnitName and UnitName("target") or "")
+    if dung then
+        local cur = type(rec.reals.dungeons[dung.key]) == "table" and rec.reals.dungeons[dung.key] or { count = 0, max = dung.maxReals }
+        cur.max = cur.max or dung.maxReals
+        cur.count = math.min(cur.max, (tonumber(cur.count) or 0) + qty)
+        rec.reals.dungeons[dung.key] = cur
+    end
+    rec.reals.owned = math.min(REAL_CAP, math.max(GetOwnedRealCount(), (tonumber(rec.reals.owned) or 0)))
+    rec.updatedAt = time and time() or 0
 end
 
 function ns.ScanCharacterLockouts(reason, turnedInQuestID)
@@ -351,24 +573,26 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
     local profSummary = ns.GetPrimaryProfSummary and ns.GetPrimaryProfSummary(false, true) or (prev.profSummary or "-")
 
     local rec = {
-        name        = name,
-        realm       = realm,
-        class       = (classEn and classEn ~= "" and classEn) or prev.class or "PRIEST",
-        level       = level,
-        faction     = faction,
-        profSummary = profSummary,
-        updatedAt   = now,
-        raids       = {},
-        profCDs     = {},
+        name          = name,
+        realm         = realm,
+        class         = (classEn and classEn ~= "" and classEn) or prev.class or "PRIEST",
+        level         = level,
+        faction       = faction,
+        profSummary   = profSummary,
+        updatedAt     = now,
+        raids         = {},
+        profCDs       = {},
+        profScanned   = type(prev.profScanned) == "table" and prev.profScanned or {},
         extraCraftCDs = {},
-        weekly      = type(prev.weekly) == "table" and prev.weekly or { active = {}, done = {} },
+        reals         = prev.reals,
+        weekly        = type(prev.weekly) == "table" and prev.weekly or { active = {}, done = {} },
     }
 
-    -- 1. Raid Lockouts (GetSavedInstanceInfo matched by instanceID first, then name)
+    -- 1. Raid Lockouts
     if GetNumSavedInstances and GetSavedInstanceInfo then
         local numSaved = GetNumSavedInstances() or 0
         for i = 1, numSaved do
-            local rName, instID, reset, diff, locked, _, _, isRaid, maxPlayers, diffName, numEncounters, encounterProgress, _, instanceID = GetSavedInstanceInfo(i)
+            local rName, instID, reset, _, locked, _, _, isRaid, maxPlayers, diffName, numEncounters, encounterProgress, _, instanceID = GetSavedInstanceInfo(i)
             if locked and (tonumber(reset) or 0) > 0 and rName then
                 local matched = MatchRaidEntry(instanceID, rName)
                 local rKey = matched and matched.key or ("MAP_" .. tostring(instanceID or rName))
@@ -388,7 +612,7 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         end
     end
 
-    -- 2. Profession Cooldowns (Mooncloth, Transmutes, Salt Shaker, Snowmaster + Extra TradeSkillUI CDs)
+    -- 2. Profession Cooldowns (preserve cached trade-skill CDs when TradeSkill UI is closed!)
     local profByLine, isLiveProfs
     if ns.ReadProfessions then
         local pb, _, live = ns.ReadProfessions()
@@ -415,15 +639,11 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         if eligible and def.requireItemOwned and def.items then
             local hasAny = false
             for _, iid in ipairs(def.items) do
-                if PlayerHasItemAnywhere(iid) then
-                    hasAny = true
-                    break
-                end
+                if PlayerHasItemAnywhere(iid) then hasAny = true break end
             end
             if not hasAny then
-                -- Keep visible if on CD or already owned previously
                 local prevEntry = prevProfCDs[def.key]
-                eligible = (prevEntry and prevEntry.eligible and (prevEntry.expire or 0) > now) and true or false
+                eligible = (prevEntry and prevEntry.eligible and (tonumber(prevEntry.expire) or 0) > now) and true or false
             end
         end
 
@@ -442,31 +662,37 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         end
 
         local prevEntry = prevProfCDs[def.key]
-        local expire = 0
+        local prevExp   = prevEntry and (tonumber(prevEntry.expire) or 0) or 0
+        local isScanned = (not def.usesTradeSkillCD) or (rec.profScanned[def.line] ~= nil) or (prevEntry and prevEntry.scanned == true) or (prevExp > now)
+        local expire    = 0
+
         if rem > 0 then
             expire = now + rem
-        elseif prevEntry and (tonumber(prevEntry.expire) or 0) > now then
-            -- Preserve cached trade-skill CD if spell cooldown wasn't directly exposed, unless spell reports explicitly ready when known
-            local spellKnown = false
-            if def.spells then
-                for _, sid in ipairs(def.spells) do
-                    if PlayerKnowsSpell(sid) then spellKnown = true break end
+            isScanned = true
+        elseif prevExp > now then
+            -- Never wipe active trade-skill CDs when TradeSkillUI is closed
+            if def.usesTradeSkillCD then
+                expire = prevExp
+            else
+                local spellKnown = false
+                if def.spells then
+                    for _, sid in ipairs(def.spells) do
+                        if PlayerKnowsSpell(sid) then spellKnown = true break end
+                    end
                 end
-            end
-            if not spellKnown then
-                expire = tonumber(prevEntry.expire) or 0
+                if not spellKnown then expire = prevExp end
             end
         end
 
         rec.profCDs[def.key] = {
             eligible = eligible and true or false,
+            scanned  = isScanned and true or false,
             rank     = rank,
             expire   = expire,
             srcName  = prevEntry and prevEntry.srcName or nil,
         }
     end
 
-    -- Preserve valid cached extraCraftCDs before refreshing from open TradeSkillUI
     if type(prev.extraCraftCDs) == "table" then
         for rid, cd in pairs(prev.extraCraftCDs) do
             if type(cd) == "table" and (tonumber(cd.expire) or 0) > now then
@@ -474,9 +700,12 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
             end
         end
     end
-    ScanTradeSkillCooldowns(rec.profCDs, rec.extraCraftCDs, now)
+    ScanTradeSkillCooldowns(rec.profCDs, rec.extraCraftCDs, rec.profScanned, now)
 
-    -- 3. Weekly Quests Tracking
+    -- 3. Undermine Real Dungeons (Daily Boss Lockouts)
+    SyncUndermineRealsForChar(rec, ns.GetDailyResetStart())
+
+    -- 4. Weekly Quests
     local wk = rec.weekly
     if type(wk.active) ~= "table" then wk.active = {} end
     if type(wk.done) ~= "table" then wk.done = {} end
@@ -485,9 +714,7 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         wk.resetAt = 0
     end
     local secReset = ns.GetSecondsUntilWeeklyReset()
-    if secReset > 0 then
-        wk.resetAt = now + secReset
-    end
+    if secReset > 0 then wk.resetAt = now + secReset end
 
     local prevActiveByID = {}
     for _, aq in ipairs(wk.active) do
@@ -551,14 +778,10 @@ function ns.GetLockoutCharacters()
         end
     end
     table.sort(out, function(a, b)
-        if a.isCurrent ~= b.isCurrent then
-            return a.isCurrent
-        end
+        if a.isCurrent ~= b.isCurrent then return a.isCurrent end
         local la = tonumber(a.data.level) or 0
         local lb = tonumber(b.data.level) or 0
-        if la ~= lb then
-            return la > lb
-        end
+        if la ~= lb then return la > lb end
         return tostring(a.charKey) < tostring(b.charKey)
     end)
     return out
@@ -574,6 +797,22 @@ function ns.DeleteLockoutCharacter(charKey)
         return true
     end
     return false
+end
+
+function ns.GetRealDungeonColumns(continent)
+    local cols = {}
+    for _, d in ipairs(ns.LOCKOUT_REAL_DUNGEONS) do
+        if not continent or d.continent == continent then
+            table.insert(cols, {
+                kind  = "REAL",
+                key   = d.key,
+                short = ns.GetLockoutLocalized(d.short),
+                full  = ns.GetLockoutLocalized(d.name),
+                def   = d,
+            })
+        end
+    end
+    return cols
 end
 
 function ns.GetLockoutColumns(viewMode, phaseMode, chars)
@@ -619,10 +858,10 @@ function ns.GetLockoutColumns(viewMode, phaseMode, chars)
         return cols
     end
 
-    -- RAIDS view
+    -- RAIDS view filtered by P1 / P2 / P3 / ALL
     local seen = {}
     for _, r in ipairs(ns.LOCKOUT_RAIDS) do
-        if phaseMode ~= "P1" or r.phase == "P1" then
+        if not phaseMode or phaseMode == "ALL" or r.phase == phaseMode then
             seen[r.key] = true
             table.insert(cols, {
                 kind  = "RAID",
@@ -634,13 +873,18 @@ function ns.GetLockoutColumns(viewMode, phaseMode, chars)
         end
     end
 
-    -- Also append any active non-list / dynamic Forever raid lockouts present on characters
     local dynKeys = {}
     for _, c in ipairs(chars or {}) do
         for rKey, rVal in pairs((c.data and c.data.raids) or {}) do
             if not seen[rKey] and type(rVal) == "table" and (tonumber(rVal.expire) or 0) > now then
-                seen[rKey] = true
-                table.insert(dynKeys, { key = rKey, name = rVal.customName or rVal.name or rKey })
+                local matched = nil
+                for _, r in ipairs(ns.LOCKOUT_RAIDS) do
+                    if r.key == rKey then matched = r break end
+                end
+                if (not matched) or (phaseMode == "ALL") or (matched.phase == phaseMode) then
+                    seen[rKey] = true
+                    table.insert(dynKeys, { key = rKey, name = rVal.customName or rVal.name or rKey })
+                end
             end
         end
     end
@@ -665,6 +909,7 @@ end
 function ns.GetLockoutBadgeStats()
     local chars = ns.GetLockoutCharacters()
     local now = time and time() or 0
+    local dayStart = ns.GetDailyResetStart()
     local st = {
         charCount      = #chars,
         activeRaids    = 0,
@@ -672,8 +917,10 @@ function ns.GetLockoutBadgeStats()
         cdProfs        = 0,
         weeklyDone     = 0,
         weeklyActive   = 0,
+        realsToday     = 0,
         curActiveRaids = 0,
         curReadyProfs  = 0,
+        curRealsOwned  = 0,
     }
     for _, c in ipairs(chars) do
         local d = c.data or {}
@@ -687,7 +934,7 @@ function ns.GetLockoutBadgeStats()
             if type(p) == "table" and p.eligible then
                 if (tonumber(p.expire) or 0) > now then
                     st.cdProfs = st.cdProfs + 1
-                else
+                elseif p.scanned ~= false then
                     st.readyProfs = st.readyProfs + 1
                     if c.isCurrent then st.curReadyProfs = st.curReadyProfs + 1 end
                 end
@@ -700,6 +947,16 @@ function ns.GetLockoutBadgeStats()
         end
         if type(wk.active) == "table" then
             st.weeklyActive = st.weeklyActive + #wk.active
+        end
+        if c.isCurrent and type(d.reals) == "table" then
+            st.curRealsOwned = tonumber(d.reals.owned) or 0
+            if (tonumber(d.reals.dayStart) or 0) == dayStart then
+                for _, dv in pairs(d.reals.dungeons or {}) do
+                    if type(dv) == "table" then
+                        st.realsToday = st.realsToday + (tonumber(dv.count) or 0)
+                    end
+                end
+            end
         end
     end
     return st
@@ -724,7 +981,7 @@ function ns.GetLockoutPromptSummary()
             table.insert(rParts, string.format("%s (%s, %dd %dh)", r.name.en, boss, math.floor(rem / 86400), math.floor((rem % 86400) / 3600)))
         end
     end
-    for rKey, info in pairs(rec.raids or {}) do
+    for _, info in pairs(rec.raids or {}) do
         if type(info) == "table" and info.customName and (tonumber(info.expire) or 0) > now then
             local rem = info.expire - now
             table.insert(rParts, string.format("%s (%d/%d, %dd %dh)", info.customName, info.killed or 0, info.total or 0, math.floor(rem / 86400), math.floor((rem % 86400) / 3600)))
@@ -744,13 +1001,17 @@ function ns.GetLockoutPromptSummary()
             if exp > now then
                 local rem = exp - now
                 table.insert(pParts, string.format("%s (CD %dh %dm)", def.short.en, math.floor(rem / 3600), math.floor((rem % 3600) / 60)))
-            else
+            elseif p.scanned ~= false then
                 table.insert(pParts, def.short.en .. " READY")
             end
         end
     end
     if #pParts > 0 then
         table.insert(parts, "Prof CDs: " .. table.concat(pParts, ", "))
+    end
+
+    if type(rec.reals) == "table" and (tonumber(rec.reals.owned) or 0) > 0 then
+        table.insert(parts, string.format("Undermine Reals: %d/%d", rec.reals.owned or 0, REAL_CAP))
     end
 
     local wk = rec.weekly or {}

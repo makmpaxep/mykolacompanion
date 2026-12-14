@@ -53,14 +53,42 @@ function ns.ApplyForeverWash(frame)
     if frame.Bg then
         local w = frame:CreateTexture(nil, "BACKGROUND", nil, 7)
         w:SetAllPoints(frame.Bg)
-        w:SetColorTexture(0.23, 0.19, 0.15, 0.78)
+        w:SetColorTexture(0.14, 0.11, 0.09, 0.92)
         frame.foreverWash = w
     end
     if frame.Inset and frame.Inset.Bg then
         local iw = frame.Inset:CreateTexture(nil, "BACKGROUND", nil, 7)
         iw:SetAllPoints(frame.Inset.Bg)
-        iw:SetColorTexture(0.14, 0.13, 0.12, 0.72)
+        iw:SetColorTexture(0.10, 0.08, 0.07, 0.92)
         frame.Inset.foreverWash = iw
+    end
+end
+
+local TAB_ICONS = {
+    ITEMS    = "Interface\\Icons\\INV_Misc_Bag_10",
+    TAILS    = "Interface\\Icons\\INV_Misc_Note_01",
+    PROFS    = "Interface\\Icons\\Trade_BlackSmithing",
+    LOCKOUTS = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+    ROUTE    = "Interface\\Icons\\INV_Misc_Map_01",
+    BARS     = "Interface\\Icons\\Spell_Nature_Lightning",
+    BUILDS   = "Interface\\Icons\\INV_Misc_Book_09",
+    BIS      = "Interface\\Icons\\INV_Helmet_66",
+}
+
+local function ApplyTabCardVisual(btn, isActive)
+    if not (btn and btn.SetBackdropColor) then return end
+    if isActive then
+        btn:SetBackdropColor(0.20, 0.15, 0.08, 0.97)
+        btn:SetBackdropBorderColor(0.92, 0.72, 0.26, 1.00)
+        if btn.ring then btn.ring:SetColorTexture(0.98, 0.78, 0.26, 1.00) end
+        if btn.plaque then btn.plaque:SetColorTexture(0.28, 0.20, 0.08, 0.98) end
+        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.88, 0.68, 0.24, 0.92) end
+    else
+        btn:SetBackdropColor(0.12, 0.10, 0.08, 0.94)
+        btn:SetBackdropBorderColor(0.40, 0.31, 0.19, 0.90)
+        if btn.ring then btn.ring:SetColorTexture(0.48, 0.37, 0.22, 0.95) end
+        if btn.plaque then btn.plaque:SetColorTexture(0.08, 0.07, 0.06, 0.95) end
+        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.32, 0.25, 0.15, 0.75) end
     end
 end
 
@@ -318,7 +346,7 @@ local function UpdateTabVisuals()
             if isItemsActive then
                 local n = #(currentBuckets[activeTab] or {})
                 btn:SetText(string.format("|cffffd700%s (%d) v|r", titles[activeTab] or "?", n))
-                btn.activeBar:Show()
+                ApplyTabCardVisual(btn, true)
             else
                 local vN = #(currentBuckets.VENDOR or {})
                 local aN = #(currentBuckets.AUCTION or {})
@@ -326,7 +354,7 @@ local function UpdateTabVisuals()
                 local tot = vN + aN + kN
                 local prefix = (vN > 0 and "|cffffaa55") or (aN > 0 and "|cff66ccff") or "|cffcfc3ad"
                 btn:SetText(string.format("%s%s (%d) v|r", prefix, ns.L("TAB_ITEMS_MENU"), tot))
-                btn.activeBar:Hide()
+                ApplyTabCardVisual(btn, false)
             end
         elseif key == "PROFS" then
             local prefix = (key == activeTab) and "|cffffd700" or "|cffcfc3ad"
@@ -337,7 +365,7 @@ local function UpdateTabVisuals()
                 costTag = string.format(" (%d)", profPlan.playerRank)
             end
             btn:SetText(string.format("%s%s%s|r", prefix, titles[key], costTag))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         elseif key == "LOCKOUTS" then
             local st = lockoutsStats or {}
             local tot = (st.curActiveRaids or 0) + (st.curReadyProfs or 0)
@@ -346,30 +374,30 @@ local function UpdateTabVisuals()
                 or ((st.curActiveRaids or 0) > 0 and "|cffffaa55")
                 or "|cffcfc3ad"
             btn:SetText(string.format("%s%s (%d)|r", prefix, titles[key], tot))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         elseif key == "SETTINGS" then
             local prefix = (key == activeTab) and "|cffffd700" or "|cffcfc3ad"
             btn:SetText(string.format("%s%s|r", prefix, titles[key]))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         elseif key == "BIS" then
             local ownedN = (bisStats and bisStats.bisOwnedSlots) or 0
             local totalN = (bisStats and bisStats.totalSlots) or 16
             local prefix = (key == activeTab) and "|cffffd700"
                 or (ownedN >= totalN and "|cff44ee66" or "|cffcfc3ad")
             btn:SetText(string.format("%s%s (%d/%d)|r", prefix, titles[key], ownedN, totalN))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         elseif key == "BUILDS" then
             local matched = talentEval and talentEval.matchedPts or 0
             local totalT  = talentEval and talentEval.totalTarget or 51
             local prefix  = (key == activeTab) and "|cffffd700" or "|cff88ddff"
             btn:SetText(string.format("%s%s (%d/%d)|r", prefix, titles[key], matched, totalT))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         elseif key == "ROUTE" then
             local readyN = (routeStats and routeStats.readyTotal) or 0
             local prefix = (key == activeTab) and "|cffffd700"
                 or (readyN > 0 and "|cff66ee88" or "|cffcfc3ad")
             btn:SetText(string.format("%s%s (%d)|r", prefix, titles[key], readyN))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         else
             local n = (key == "BARS") and barForgot or #(currentBuckets[key] or {})
             local prefix = (key == activeTab) and "|cffffd700"
@@ -377,7 +405,7 @@ local function UpdateTabVisuals()
                 or ((key == "TAILS" and n > 0) and "|cffff6655")
                 or "|cffcfc3ad"
             btn:SetText(string.format("%s%s (%d)|r", prefix, titles[key], n))
-            btn.activeBar:SetShown(key == activeTab)
+            ApplyTabCardVisual(btn, key == activeTab)
         end
         local tfs = btn.GetFontString and btn:GetFontString()
         if tfs then
@@ -386,8 +414,11 @@ local function UpdateTabVisuals()
         end
     end
     if mainFrame.btnSettings then
-        local pre = (activeTab == "SETTINGS") and "|cffffd700" or "|cffcfc3ad"
-        mainFrame.btnSettings:SetText(pre .. (titles.SETTINGS or "Settings") .. "|r")
+        local isSet = (activeTab == "SETTINGS")
+        if ns.SetButtonVariant then
+            ns.SetButtonVariant(mainFrame.btnSettings, isSet and "ACTIVE" or "DEFAULT")
+        end
+        mainFrame.btnSettings:SetText(titles.SETTINGS or "Settings")
     end
 end
 
@@ -971,7 +1002,7 @@ local function ApplyWindowFonts(f)
     ns.ApplyFont(f.goldText, "SMALL")
     ns.ApplyFont(f.summaryText, "SMALL")
     ns.ApplyFont(f.emptyText, "BODY")
-    for _, tb in pairs(f.tabs or {}) do ns.ApplyFont(tb, "TAB") end
+    for _, tb in pairs(f.tabs or {}) do ns.ApplyFont(tb, "SMALL") end
     if f.searchBox then
         ns.ApplyFont(f.searchBox, "SMALL")
         ns.ApplyFont(f.searchBox.Instructions or f.searchBox.placeholder, "SMALL")
@@ -1052,7 +1083,7 @@ local function ApplyLocaleAndHeader()
         for _ in pairs(MykolaCharacterData.overrides) do ovrCount = ovrCount + 1 end
     end
     if f.btnClearOvr then
-        if (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isSettings) and ovrCount > 0 then
+        if (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and ovrCount > 0 then
             f.btnClearOvr:SetText(ns.L("BTN_OVR_PILL", ovrCount))
             f.btnClearOvr:Show()
         else
@@ -1107,6 +1138,7 @@ local function ApplyLocaleAndHeader()
         if f.btnBisPhase then
             local phLbl = (bPhase == "P1") and ("|cffc586ff" .. ns.L("BIS_PHASE_P1_SHORT") .. "|r") or ns.L("BIS_PHASE_P0_SHORT")
             f.btnBisPhase:SetText(phLbl .. " v")
+            if ns.SetButtonVariant then ns.SetButtonVariant(f.btnBisPhase, (bPhase == "P1") and "ACTIVE" or "DEFAULT") end
         end
         if ns.GetSavedBisClassAndSpec and ns.GetBisSpecTitle then
             local bCls, bSpecKey = ns.GetSavedBisClassAndSpec()
@@ -1882,8 +1914,13 @@ function ns.RefreshUI()
             string.format("%.2fx", tonumber(settings.ahMinVendorRatio) or 1.25)) .. "|r")
     elseif isLockouts then
         local st = lockoutsStats or {}
-        mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_LOCKOUTS",
-            st.charCount or 0, st.activeRaids or 0, st.readyProfs or 0, st.weeklyDone or 0) .. "|r")
+        if (settings.lockoutsView == "DUNGEONS") then
+            mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_LOCKOUTS_REALS",
+                st.charCount or 0, st.realsToday or 0, st.curRealsOwned or 0) .. "|r")
+        else
+            mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_LOCKOUTS",
+                st.charCount or 0, st.activeRaids or 0, st.readyProfs or 0, st.weeklyDone or 0) .. "|r")
+        end
     elseif isProfs then
         if not (profPlan and ns.EvaluateProfLevelingPlan) then
             mainFrame.summaryText:SetText("|cffffaa33" .. ns.L("EMPTY_BIS_RELAUNCH") .. "|r")
@@ -1954,7 +1991,7 @@ end
 local function CreateShellFrame()
     local okT, f = pcall(CreateFrame, "Frame", "MykolaMainFrame", UIParent, "ButtonFrameTemplate")
     if okT and f then
-        f:SetSize(660, 624)
+        f:SetSize(668, 682)
         f:SetPoint("CENTER", 0, 20)
         if f.SetTitle then f:SetTitle("Mykola Companion") end
         if f.SetPortraitToAsset then f:SetPortraitToAsset(ns.MINIMAP_ICON) end
@@ -1970,8 +2007,8 @@ local function CreateShellFrame()
             f.Inset = inset
         end
         inset:ClearAllPoints()
-        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -74)
-        inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 34)
+        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -76)
+        inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 38)
         ns.ApplyForeverWash(f)
 
         local close = f.CloseButton or f.closeButton or (f.TitleContainer and f.TitleContainer.CloseButton)
@@ -2003,7 +2040,7 @@ local function CreateShellFrame()
     end
 
     f = CreateFrame("Frame", "MykolaMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(660, 624)
+    f:SetSize(668, 682)
     f:SetPoint("CENTER", 0, 20)
     f:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -2013,7 +2050,7 @@ local function CreateShellFrame()
         edgeSize = 14,
         insets   = { left = 4, right = 4, top = 4, bottom = 4 },
     })
-    f:SetBackdropColor(0.11, 0.08, 0.06, 0.96)
+    f:SetBackdropColor(0.11, 0.08, 0.06, 0.97)
     f:SetBackdropBorderColor(0.58, 0.44, 0.22, 0.95)
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -2027,8 +2064,8 @@ local function CreateShellFrame()
     close:SetScript("OnClick", function() HideOverrideMenu() f:Hide() end)
 
     local inset = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -74)
-    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 34)
+    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -76)
+    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 38)
     inset:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -2037,7 +2074,7 @@ local function CreateShellFrame()
         edgeSize = 10,
         insets   = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    inset:SetBackdropColor(0.08, 0.06, 0.05, 0.90)
+    inset:SetBackdropColor(0.08, 0.06, 0.05, 0.92)
     inset:SetBackdropBorderColor(0.45, 0.34, 0.18, 0.75)
     f.Inset = inset
     return f, inset
@@ -2105,13 +2142,12 @@ end
 
 local function CreateProfsControls(f, inset, SetBtnTooltip)
     local profsBar = CreateFrame("Frame", nil, inset)
-    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
+    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
     profsBar:SetSize(632, 24)
     profsBar:Hide()
     f.profsBar = profsBar
 
-    local bPick = CreateFrame("Button", nil, profsBar, "UIPanelButtonTemplate")
-    bPick:SetSize(174, 22)
+    local bPick = ns.CreateFlatButton(profsBar, 174, 22, "DEFAULT")
     bPick:SetPoint("LEFT", 0, 0)
     bPick:SetScript("OnClick", function(self)
         if not ns.GetSavedProfCalcKey then return end
@@ -2133,8 +2169,7 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     end)
     f.btnProfPick = bPick
 
-    local bRange = CreateFrame("Button", nil, profsBar, "UIPanelButtonTemplate")
-    bRange:SetSize(116, 22)
+    local bRange = ns.CreateFlatButton(profsBar, 116, 22, "DEFAULT")
     bRange:SetPoint("LEFT", bPick, "RIGHT", 4, 0)
     bRange:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -2144,8 +2179,7 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     SetBtnTooltip(bRange, nil, "TIP_PROFS_RANGE")
     f.btnProfRange = bRange
 
-    local bView = CreateFrame("Button", nil, profsBar, "UIPanelButtonTemplate")
-    bView:SetSize(94, 22)
+    local bView = ns.CreateFlatButton(profsBar, 94, 22, "DEFAULT")
     bView:SetPoint("LEFT", bRange, "RIGHT", 4, 0)
     bView:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
@@ -2181,8 +2215,7 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     SetBtnTooltip(cbOwn, nil, "TIP_PROFS_OWNED")
     f.cbProfOwned = cbOwn
 
-    local bCopy = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bCopy:SetSize(310, 26)
+    local bCopy = ns.CreateFlatButton(inset, 312, 26, "BLUE")
     bCopy:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bCopy:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2196,8 +2229,7 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     bCopy:Hide()
     f.btnProfsCopy = bCopy
 
-    local bAuc = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bAuc:SetSize(310, 26)
+    local bAuc = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bAuc:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bAuc:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2267,32 +2299,75 @@ function ns.CreateMainFrame()
     stateText:SetWordWrap(false)
     f.stateText = stateText
 
-    -- 2-Row Semantic Category Tabs inside Inset (Row 1: Items Dropdown, Tails, Profs, Lockouts; Row 2: Route, Bars, Builds, Pre-BiS)
+    -- 2-Row Illustrated Medallion Cards inside Inset (Row 1: Items, Tails, Profs, Lockouts; Row 2: Route, Bars, Builds, Pre-BiS)
     f.tabs = {}
     local tabRows = {
         { "ITEMS", "TAILS", "PROFS", "LOCKOUTS" },
         { "ROUTE", "BARS",  "BUILDS", "BIS" },
     }
     for rIdx, rowKeys in ipairs(tabRows) do
-        local yOff = (rIdx == 1) and -8 or -35
+        local yOff = (rIdx == 1) and -8 or -64
         for cIdx, k in ipairs(rowKeys) do
-            local tb = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-            tb:SetSize(154, 24)
-            tb:SetPoint("TOPLEFT", 8 + (cIdx - 1) * 158, yOff)
+            local tb = CreateFrame("Button", nil, inset, "BackdropTemplate")
+            tb:SetSize(152, 50)
+            tb:SetPoint("TOPLEFT", inset, "TOPLEFT", 8 + (cIdx - 1) * 160, yOff)
+            tb:SetBackdrop({
+                bgFile   = "Interface\\Buttons\\WHITE8X8",
+                edgeFile = "Interface\\Buttons\\WHITE8X8",
+                edgeSize = 1,
+            })
+
+            local hl = tb:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetPoint("TOPLEFT", 1, -1)
+            hl:SetPoint("BOTTOMRIGHT", -1, 1)
+            hl:SetColorTexture(1.0, 0.86, 0.45, 0.12)
+            hl:SetBlendMode("ADD")
+
+            local ring = tb:CreateTexture(nil, "ARTWORK", nil, 0)
+            ring:SetSize(32, 32)
+            ring:SetPoint("TOP", tb, "TOP", 0, -2)
+            ring:SetColorTexture(0.48, 0.37, 0.22, 0.95)
+            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, ring) end
+            tb.ring = ring
+
+            local iconBg = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+            iconBg:SetSize(28, 28)
+            iconBg:SetPoint("CENTER", ring, "CENTER", 0, 0)
+            iconBg:SetColorTexture(0.05, 0.04, 0.03, 1.0)
+            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, iconBg) end
+
+            local icon = tb:CreateTexture(nil, "ARTWORK", nil, 2)
+            icon:SetSize(28, 28)
+            icon:SetPoint("CENTER", ring, "CENTER", 0, 0)
+            icon:SetTexture(TAB_ICONS[k] or ns.ICON_FALLBACK)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, icon) end
+            tb.icon = icon
+
+            local plaque = tb:CreateTexture(nil, "ARTWORK", nil, 1)
+            plaque:SetPoint("BOTTOMLEFT", tb, "BOTTOMLEFT", 1, 1)
+            plaque:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -1, 1)
+            plaque:SetHeight(18)
+            plaque:SetColorTexture(0.08, 0.07, 0.06, 0.95)
+            tb.plaque = plaque
+
+            local plaqueTop = tb:CreateTexture(nil, "ARTWORK", nil, 2)
+            plaqueTop:SetPoint("TOPLEFT", plaque, "TOPLEFT", 0, 0)
+            plaqueTop:SetPoint("TOPRIGHT", plaque, "TOPRIGHT", 0, 0)
+            plaqueTop:SetHeight(1)
+            plaqueTop:SetColorTexture(0.32, 0.25, 0.15, 0.75)
+            tb.plaqueTop = plaqueTop
+
+            local tfs = tb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            tfs:SetPoint("LEFT", plaque, "LEFT", 4, 0)
+            tfs:SetPoint("RIGHT", plaque, "RIGHT", -4, 0)
+            tfs:SetJustifyH("CENTER")
+            tfs:SetWordWrap(false)
+            if tb.SetFontString then tb:SetFontString(tfs) end
             tb:SetText(ns.L("TAB_" .. (k == "ITEMS" and "ITEMS_MENU" or k)) or k)
-            local tfs = tb:GetFontString()
-            if tfs then
-                tfs:SetWordWrap(false)
-                tfs:SetJustifyH("CENTER")
-                if ns.ApplyFont then ns.ApplyFont(tfs, "TAB") end
-            end
-            local bar = tb:CreateTexture(nil, "OVERLAY")
-            bar:SetHeight(2)
-            bar:SetPoint("BOTTOMLEFT", 4, 2)
-            bar:SetPoint("BOTTOMRIGHT", -4, 2)
-            bar:SetColorTexture(0.90, 0.72, 0.28, 1.0)
-            bar:Hide()
-            tb.activeBar = bar
+            if ns.ApplyFont then ns.ApplyFont(tfs, "SMALL") end
+            ApplyTabCardVisual(tb, false)
+
             tb:SetScript("OnClick", function(self)
                 if k == "ITEMS" then
                     if overrideMenu then overrideMenu:Hide() end
@@ -2331,7 +2406,7 @@ function ns.CreateMainFrame()
     -- Select-All Checkbox + Search + Compact Toggles + Override Pill
     local cbAll = CreateFrame("CheckButton", "MykolaCbSelectAll", inset, "UICheckButtonTemplate")
     cbAll:SetSize(20, 20)
-    cbAll:SetPoint("TOPLEFT", inset, "TOPLEFT", 14, -69)
+    cbAll:SetPoint("TOPLEFT", inset, "TOPLEFT", 14, -125)
     cbAll:SetScript("OnClick", function(self)
         local wantChecked = self:GetChecked() and true or false
         for _, it in ipairs(f.visibleList or currentBuckets[activeTab] or {}) do
@@ -2426,9 +2501,8 @@ function ns.CreateMainFrame()
     cbQuest:Hide()
     f.cbQuestMarkers = cbQuest
 
-    local bClearOvr = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bClearOvr:SetSize(84, 19)
-    bClearOvr:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -69)
+    local bClearOvr = ns.CreateFlatButton(inset, 84, 20, "RED")
+    bClearOvr:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -125)
     bClearOvr:SetScript("OnClick", function()
         HideOverrideMenu()
         ns.ClearAllOverrides()
@@ -2466,9 +2540,8 @@ function ns.CreateMainFrame()
     cbBarDown:Hide()
     f.cbBarDownranks = cbBarDown
 
-    local bClearIgn = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bClearIgn:SetSize(84, 19)
-    bClearIgn:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -69)
+    local bClearIgn = ns.CreateFlatButton(inset, 84, 20, "RED")
+    bClearIgn:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -125)
     bClearIgn:SetScript("OnClick", function()
         HideOverrideMenu()
         if ns.ResetIgnoredBarSlots then ns.ResetIgnoredBarSlots() end
@@ -2479,13 +2552,12 @@ function ns.CreateMainFrame()
 
     -- Builds Tab Strip (reuses the same filter strip cleanly!)
     local buildsBar = CreateFrame("Frame", nil, inset)
-    buildsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
+    buildsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
     buildsBar:SetSize(632, 24)
     buildsBar:Hide()
     f.buildsBar = buildsBar
 
-    local bClass = CreateFrame("Button", nil, buildsBar, "UIPanelButtonTemplate")
-    bClass:SetSize(112, 22)
+    local bClass = ns.CreateFlatButton(buildsBar, 112, 22, "DEFAULT")
     bClass:SetPoint("LEFT", 0, 0)
     bClass:SetScript("OnClick", function(self)
         local cur = ns.GetPreviewClass and ns.GetPreviewClass() or "PRIEST"
@@ -2504,8 +2576,7 @@ function ns.CreateMainFrame()
     end)
     f.btnBuildClass = bClass
 
-    local bPreset = CreateFrame("Button", nil, buildsBar, "UIPanelButtonTemplate")
-    bPreset:SetSize(256, 22)
+    local bPreset = ns.CreateFlatButton(buildsBar, 256, 22, "DEFAULT")
     bPreset:SetPoint("LEFT", bClass, "RIGHT", 6, 0)
     bPreset:SetScript("OnClick", function(self)
         local curCls = ns.GetPreviewClass and ns.GetPreviewClass() or "PRIEST"
@@ -2525,8 +2596,7 @@ function ns.CreateMainFrame()
     end)
     f.btnBuildPreset = bPreset
 
-    local bImp = CreateFrame("Button", nil, buildsBar, "UIPanelButtonTemplate")
-    bImp:SetSize(74, 22)
+    local bImp = ns.CreateFlatButton(buildsBar, 74, 22, "BLUE")
     bImp:SetPoint("LEFT", bPreset, "RIGHT", 6, 0)
     bImp:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2541,8 +2611,7 @@ function ns.CreateMainFrame()
     end)
     f.btnBuildImport = bImp
 
-    local bDel = CreateFrame("Button", nil, buildsBar, "UIPanelButtonTemplate")
-    bDel:SetSize(22, 22)
+    local bDel = ns.CreateFlatButton(buildsBar, 22, 22, "RED")
     bDel:SetPoint("LEFT", bImp, "RIGHT", 4, 0)
     bDel:SetText("X")
     bDel:SetScript("OnClick", function()
@@ -2570,13 +2639,12 @@ function ns.CreateMainFrame()
     f.cbTalentOverlays = cbTOv
 
     local bisBar = CreateFrame("Frame", nil, inset)
-    bisBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
+    bisBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
     bisBar:SetSize(632, 24)
     bisBar:Hide()
     f.bisBar = bisBar
 
-    local bBisPhase = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisPhase:SetSize(94, 22)
+    local bBisPhase = ns.CreateFlatButton(bisBar, 94, 22, "DEFAULT")
     bBisPhase:SetPoint("LEFT", 0, 0)
     bBisPhase:SetScript("OnClick", function(self)
         local cur = (ns.GetSavedBisPhase and ns.GetSavedBisPhase()) or "P0"
@@ -2601,8 +2669,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bBisPhase, nil, "BIS_TIP_PHASE")
     f.btnBisPhase = bBisPhase
 
-    local bBisClass = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisClass:SetSize(94, 22)
+    local bBisClass = ns.CreateFlatButton(bisBar, 94, 22, "DEFAULT")
     bBisClass:SetPoint("LEFT", bBisPhase, "RIGHT", 4, 0)
     bBisClass:SetScript("OnClick", function(self)
         if not ns.GetSavedBisClassAndSpec then return end
@@ -2622,8 +2689,7 @@ function ns.CreateMainFrame()
     end)
     f.btnBisClass = bBisClass
 
-    local bBisSpec = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisSpec:SetSize(136, 22)
+    local bBisSpec = ns.CreateFlatButton(bisBar, 136, 22, "DEFAULT")
     bBisSpec:SetPoint("LEFT", bBisClass, "RIGHT", 4, 0)
     bBisSpec:SetScript("OnClick", function(self)
         if not ns.GetSavedBisClassAndSpec then return end
@@ -2643,8 +2709,7 @@ function ns.CreateMainFrame()
     end)
     f.btnBisSpec = bBisSpec
 
-    local bBisSlot = CreateFrame("Button", nil, bisBar, "UIPanelButtonTemplate")
-    bBisSlot:SetSize(94, 22)
+    local bBisSlot = ns.CreateFlatButton(bisBar, 94, 22, "DEFAULT")
     bBisSlot:SetPoint("LEFT", bBisSpec, "RIGHT", 4, 0)
     bBisSlot:SetScript("OnClick", function(self)
         if not ns.PREBIS_SLOT_ORDER then return end
@@ -2693,7 +2758,7 @@ function ns.CreateMainFrame()
 
     -- Route Tab Strip (reuses the same filter strip cleanly!)
     local routeBar = CreateFrame("Frame", nil, inset)
-    routeBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -66)
+    routeBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
     routeBar:SetSize(632, 24)
     routeBar:Hide()
     f.routeBar = routeBar
@@ -2741,8 +2806,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(cbRoutePin, nil, "TIP_ROUTE_PIN")
     f.cbRoutePin = cbRoutePin
 
-    local bFlights = CreateFrame("Button", nil, routeBar, "UIPanelButtonTemplate")
-    bFlights:SetSize(104, 22)
+    local bFlights = ns.CreateFlatButton(routeBar, 104, 22, "DEFAULT")
     bFlights:SetPoint("RIGHT", 0, 0)
     bFlights:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2780,8 +2844,7 @@ function ns.CreateMainFrame()
     bFlights:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.btnRouteFlights = bFlights
 
-    local bSortMode = CreateFrame("Button", nil, routeBar, "UIPanelButtonTemplate")
-    bSortMode:SetSize(92, 22)
+    local bSortMode = ns.CreateFlatButton(routeBar, 92, 22, "DEFAULT")
     bSortMode:SetPoint("RIGHT", bFlights, "LEFT", -4, 0)
     bSortMode:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2792,8 +2855,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bSortMode, nil, "TIP_ROUTE_MODE")
     f.btnRouteSortMode = bSortMode
 
-    local bRouteCat = CreateFrame("Button", nil, routeBar, "UIPanelButtonTemplate")
-    bRouteCat:SetSize(102, 22)
+    local bRouteCat = ns.CreateFlatButton(routeBar, 102, 22, "DEFAULT")
     bRouteCat:SetPoint("RIGHT", bSortMode, "LEFT", -4, 0)
     bRouteCat:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2815,7 +2877,7 @@ function ns.CreateMainFrame()
 
     -- Scrollable List Container
     local listBox = CreateFrame("Frame", nil, inset, "BackdropTemplate")
-    listBox:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -94)
+    listBox:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -150)
     listBox:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 42)
     listBox:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -2847,8 +2909,7 @@ function ns.CreateMainFrame()
 
     -- Contextual Strictly One-Way Action Buttons
     -- 1. VENDOR tab
-    local bPullV = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bPullV:SetSize(310, 26)
+    local bPullV = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bPullV:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bPullV:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2858,8 +2919,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bPullV, nil, "TIP_PULL_VENDOR")
     f.btnPullVendor = bPullV
 
-    local bSellV = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bSellV:SetSize(310, 26)
+    local bSellV = ns.CreateFlatButton(inset, 312, 26, "RED")
     bSellV:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bSellV:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2870,8 +2930,7 @@ function ns.CreateMainFrame()
     f.btnSellVendor = bSellV
 
     -- 2. AUCTION tab (Pull from Bank OR Deposit to Bank — strictly separate 1-way!)
-    local bPullAH = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bPullAH:SetSize(310, 26)
+    local bPullAH = ns.CreateFlatButton(inset, 312, 26, "BLUE")
     bPullAH:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bPullAH:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2881,8 +2940,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bPullAH, nil, "TIP_PULL_AH")
     f.btnPullAH = bPullAH
 
-    local bDepAH = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bDepAH:SetSize(310, 26)
+    local bDepAH = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bDepAH:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bDepAH:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2893,8 +2951,7 @@ function ns.CreateMainFrame()
     f.btnDepositAH = bDepAH
 
     -- 3. KEEP tab (Deposit Bags -> Bank OR Pull Bank -> Bags — strictly separate 1-way!)
-    local bDepKeep = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bDepKeep:SetSize(310, 26)
+    local bDepKeep = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bDepKeep:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bDepKeep:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2904,8 +2961,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bDepKeep, nil, "TIP_DEPOSIT_KEEP")
     f.btnDepositKeep = bDepKeep
 
-    local bPullKeep = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bPullKeep:SetSize(310, 26)
+    local bPullKeep = ns.CreateFlatButton(inset, 312, 26, "BLUE")
     bPullKeep:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bPullKeep:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2916,8 +2972,7 @@ function ns.CreateMainFrame()
     f.btnPullKeep = bPullKeep
 
     -- 4. TAILS tab (Pull leftovers from Bank OR Deposit forgotten quest items to Bank — strictly 1-way!)
-    local bPullTails = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bPullTails:SetSize(310, 26)
+    local bPullTails = ns.CreateFlatButton(inset, 312, 26, "GOLD")
     bPullTails:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bPullTails:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2928,8 +2983,7 @@ function ns.CreateMainFrame()
     bPullTails:Hide()
     f.btnPullTails = bPullTails
 
-    local bDepTails = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bDepTails:SetSize(310, 26)
+    local bDepTails = ns.CreateFlatButton(inset, 312, 26, "DEFAULT")
     bDepTails:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bDepTails:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2941,8 +2995,7 @@ function ns.CreateMainFrame()
     f.btnDepositTails = bDepTails
 
     -- 5. BARS tab (Safe out-of-combat 1-click upgrade OR rescan!)
-    local bBarUpg = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bBarUpg:SetSize(310, 26)
+    local bBarUpg = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bBarUpg:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bBarUpg:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2955,8 +3008,7 @@ function ns.CreateMainFrame()
     bBarUpg:Hide()
     f.btnBarUpgrade = bBarUpg
 
-    local bBarRescan = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bBarRescan:SetSize(310, 26)
+    local bBarRescan = ns.CreateFlatButton(inset, 312, 26, "DEFAULT")
     bBarRescan:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bBarRescan:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2969,8 +3021,7 @@ function ns.CreateMainFrame()
     f.btnBarRescan = bBarRescan
 
     -- 6. BUILDS tab (Open Talents Window OR Copy/Export Build URL!)
-    local bOpenTal = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bOpenTal:SetSize(310, 26)
+    local bOpenTal = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bOpenTal:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bOpenTal:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -2986,8 +3037,7 @@ function ns.CreateMainFrame()
     bOpenTal:Hide()
     f.btnOpenTalents = bOpenTal
 
-    local bExpBuild = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bExpBuild:SetSize(310, 26)
+    local bExpBuild = ns.CreateFlatButton(inset, 312, 26, "BLUE")
     bExpBuild:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bExpBuild:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3004,8 +3054,7 @@ function ns.CreateMainFrame()
     f.btnExportBuild = bExpBuild
 
     -- 7. ROUTE tab
-    local bRoutePin = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bRoutePin:SetSize(310, 26)
+    local bRoutePin = ns.CreateFlatButton(inset, 312, 26, "GREEN")
     bRoutePin:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bRoutePin:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3035,8 +3084,7 @@ function ns.CreateMainFrame()
     bRoutePin:Hide()
     f.btnRoutePinNearest = bRoutePin
 
-    local bRouteRef = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bRouteRef:SetSize(310, 26)
+    local bRouteRef = ns.CreateFlatButton(inset, 312, 26, "DEFAULT")
     bRouteRef:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bRouteRef:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3049,8 +3097,7 @@ function ns.CreateMainFrame()
     f.btnRouteRefresh = bRouteRef
 
     -- 8. BIS tab (Reset to own spec OR Toggle Top-2 vs All Alternatives!)
-    local bBisMine = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bBisMine:SetSize(310, 26)
+    local bBisMine = ns.CreateFlatButton(inset, 312, 26, "DEFAULT")
     bBisMine:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bBisMine:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3062,8 +3109,7 @@ function ns.CreateMainFrame()
     bBisMine:Hide()
     f.btnBisMine = bBisMine
 
-    local bBisAlts = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    bBisAlts:SetSize(310, 26)
+    local bBisAlts = ns.CreateFlatButton(inset, 312, 26, "DEFAULT")
     bBisAlts:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bBisAlts:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3088,10 +3134,9 @@ function ns.CreateMainFrame()
         ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     end
 
-    -- Bottom Footer Strip
-    local bSettings = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    bSettings:SetSize(96, 22)
-    bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 6)
+    -- Bottom Footer Strip (exact 18px rails aligned with Inset buttons & cards!)
+    local bSettings = ns.CreateFlatButton(f, 106, 22, "DEFAULT")
+    bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 8)
     bSettings:SetScript("OnClick", function()
         HideOverrideMenu()
         if activeTab == "SETTINGS" then
@@ -3106,9 +3151,8 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bSettings, nil, "TIP_SETTINGS_BTN")
     f.btnSettings = bSettings
 
-    local bReload = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    bReload:SetSize(132, 22)
-    bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 6)
+    local bReload = ns.CreateFlatButton(f, 134, 22, "GOLD")
+    bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 8)
     bReload:SetScript("OnClick", function()
         HideOverrideMenu()
         ns.SaveSnapshot("RELOAD")
@@ -3118,8 +3162,7 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bReload, nil, "TIP_RELOAD")
     f.btnReload = bReload
 
-    local bAI = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    bAI:SetSize(122, 22)
+    local bAI = ns.CreateFlatButton(f, 118, 22, "BLUE")
     bAI:SetPoint("RIGHT", bReload, "LEFT", -6, 0)
     bAI:SetScript("OnClick", function() HideOverrideMenu() ns.ShowExportModal() end)
     SetBtnTooltip(bAI, nil, "TIP_AI_EXPORT")

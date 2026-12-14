@@ -217,6 +217,8 @@ local EVENTS = {
     "UPDATE_INSTANCE_INFO",
     "RAID_INSTANCE_WELCOME",
     "UNIT_SPELLCAST_SUCCEEDED",
+    "CHAT_MSG_LOOT",
+    "CHAT_MSG_CURRENCY",
 }
 for _, ev in ipairs(EVENTS) do
     pcall(eventFrame.RegisterEvent, eventFrame, ev)
@@ -333,6 +335,18 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if arg1 == "player" then
             ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+        end
+        return
+    end
+
+    if event == "CHAT_MSG_LOOT" or event == "CHAT_MSG_CURRENCY" then
+        if type(arg1) == "string" and (arg1:find("item:226404", 1, true) or arg1:find("currency:3469", 1, true)) then
+            if ns.RecordUndermineReal then
+                ns.RecordUndermineReal(arg1)
+            end
+            if ns.IsMainWindowShown and ns.IsMainWindowShown() then
+                ns.RefreshUI()
+            end
         end
         return
     end

@@ -344,3 +344,121 @@ function ns.Utf8Lower(s)
     local low = string.lower(s)
     return (low:gsub("[\208-\210][\128-\191]", CYR_UPPER_MAP))
 end
+
+-- Unified FDJ-inspired Flat Bronze/Espresso Button & Circular Portrait Helpers
+ns.BTN_VARIANTS = {
+    DEFAULT  = { bg = { 0.14, 0.11, 0.09, 0.96 }, bd = { 0.44, 0.35, 0.22, 0.95 }, tx = { 0.93, 0.87, 0.74 } },
+    ACTIVE   = { bg = { 0.26, 0.19, 0.08, 0.98 }, bd = { 0.88, 0.68, 0.26, 1.00 }, tx = { 1.00, 0.86, 0.36 } },
+    GREEN    = { bg = { 0.10, 0.29, 0.15, 0.96 }, bd = { 0.42, 0.56, 0.32, 0.95 }, tx = { 0.92, 0.96, 0.84 } },
+    RED      = { bg = { 0.32, 0.11, 0.10, 0.96 }, bd = { 0.58, 0.30, 0.24, 0.95 }, tx = { 0.98, 0.86, 0.80 } },
+    BLUE     = { bg = { 0.11, 0.20, 0.32, 0.96 }, bd = { 0.36, 0.54, 0.76, 0.95 }, tx = { 0.84, 0.92, 1.00 } },
+    GOLD     = { bg = { 0.26, 0.18, 0.07, 0.96 }, bd = { 0.72, 0.54, 0.22, 0.98 }, tx = { 1.00, 0.85, 0.38 } },
+    DISABLED = { bg = { 0.11, 0.10, 0.09, 0.82 }, bd = { 0.26, 0.24, 0.21, 0.75 }, tx = { 0.48, 0.46, 0.42 } },
+}
+
+local function ApplyFlatPalette(btn, style)
+    if not (btn and style and btn.SetBackdropColor) then return end
+    btn:SetBackdropColor(style.bg[1], style.bg[2], style.bg[3], style.bg[4] or 0.96)
+    btn:SetBackdropBorderColor(style.bd[1], style.bd[2], style.bd[3], style.bd[4] or 0.95)
+    local fs = btn.GetFontString and btn:GetFontString()
+    if fs and fs.SetTextColor then
+        fs:SetTextColor(style.tx[1], style.tx[2], style.tx[3])
+    end
+end
+
+function ns.SetButtonVariant(btn, variant)
+    if not btn then return end
+    btn._variant = variant or "DEFAULT"
+    local isDis = btn.IsEnabled and (not btn:IsEnabled())
+    local style = isDis and ns.BTN_VARIANTS.DISABLED or (ns.BTN_VARIANTS[btn._variant] or ns.BTN_VARIANTS.DEFAULT)
+    ApplyFlatPalette(btn, style)
+end
+
+function ns.CreateFlatButton(parent, width, height, variant, name)
+    local b = CreateFrame("Button", name, parent, "BackdropTemplate")
+    b:SetSize(width or 120, height or 22)
+    b:SetBackdrop({
+        bgFile   = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+
+    local sheen = b:CreateTexture(nil, "ARTWORK")
+    sheen:SetPoint("TOPLEFT", 1, -1)
+    sheen:SetPoint("TOPRIGHT", -1, -1)
+    sheen:SetHeight(1)
+    sheen:SetColorTexture(1.0, 0.92, 0.75, 0.07)
+    b._sheen = sheen
+
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", -1, 1)
+    hl:SetColorTexture(1.0, 0.86, 0.45, 0.12)
+    hl:SetBlendMode("ADD")
+    b._hl = hl
+
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("LEFT", 5, 0)
+    fs:SetPoint("RIGHT", -5, 0)
+    fs:SetJustifyH("CENTER")
+    fs:SetWordWrap(false)
+    if b.SetFontString then
+        b:SetFontString(fs)
+    end
+    b.text = fs
+
+    local origSetEnabled = b.SetEnabled
+    local origEnable = b.Enable
+    local origDisable = b.Disable
+
+    if origSetEnabled then
+        function b:SetEnabled(enabled)
+            origSetEnabled(self, enabled)
+            ns.SetButtonVariant(self, self._variant)
+        end
+    end
+    if origEnable then
+        function b:Enable()
+            origEnable(self)
+            ns.SetButtonVariant(self, self._variant)
+        end
+    end
+    if origDisable then
+        function b:Disable()
+            origDisable(self)
+            ns.SetButtonVariant(self, self._variant)
+        end
+    end
+
+    b:SetScript("OnMouseDown", function(self)
+        if self.IsEnabled and not self:IsEnabled() then return end
+        local t = self.GetFontString and self:GetFontString()
+        if t then
+            t:ClearAllPoints()
+            t:SetPoint("LEFT", 6, -1)
+            t:SetPoint("RIGHT", -4, -1)
+        end
+    end)
+    b:SetScript("OnMouseUp", function(self)
+        local t = self.GetFontString and self:GetFontString()
+        if t then
+            t:ClearAllPoints()
+            t:SetPoint("LEFT", 5, 0)
+            t:SetPoint("RIGHT", -5, 0)
+        end
+    end)
+
+    ns.SetButtonVariant(b, variant or "DEFAULT")
+    return b
+end
+
+function ns.ApplyRoundMask(owner, tex)
+    if not (owner and tex and owner.CreateMaskTexture and tex.AddMaskTexture) then return end
+    if tex._mkRoundMasked then return end
+    local ok, mask = pcall(owner.CreateMaskTexture, owner)
+    if not (ok and mask) then return end
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(tex)
+    pcall(tex.AddMaskTexture, tex, mask)
+    tex._mkRoundMasked = true
+end

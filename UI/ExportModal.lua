@@ -36,8 +36,12 @@ local function FillExportText()
         ns.ApplyFont(exportFrame.btnSelect, "TAB")
         ns.ApplyFont(exportFrame.btnClose, "TAB")
     end
-    exportFrame.btnCompact:SetText((not detailedMode and "|cffffd700" or "|cffcfc3ad") .. ns.L("EXP_COMPACT") .. "|r")
-    exportFrame.btnDetailed:SetText((detailedMode and "|cffffd700" or "|cffcfc3ad") .. ns.L("EXP_DETAILED") .. "|r")
+    if ns.SetButtonVariant then
+        ns.SetButtonVariant(exportFrame.btnCompact, (not detailedMode) and "ACTIVE" or "DEFAULT")
+        ns.SetButtonVariant(exportFrame.btnDetailed, detailedMode and "ACTIVE" or "DEFAULT")
+    end
+    exportFrame.btnCompact:SetText(ns.L("EXP_COMPACT"))
+    exportFrame.btnDetailed:SetText(ns.L("EXP_DETAILED"))
     exportFrame.btnSelect:SetText(ns.L("EXP_SELECT_ALL"))
     exportFrame.btnClose:SetText(ns.L("EXP_CLOSE"))
     exportFrame.hint:SetText(ns.L("EXP_HINT"))
@@ -146,8 +150,7 @@ local function CreateExportModal()
         table.insert(UISpecialFrames, "MykolaExportModal")
     end
 
-    local btnCompact = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    btnCompact:SetSize(180, 22)
+    local btnCompact = ns.CreateFlatButton(inset, 180, 22, "ACTIVE")
     btnCompact:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -8)
     btnCompact:SetScript("OnClick", function()
         detailedMode = false
@@ -155,8 +158,7 @@ local function CreateExportModal()
     end)
     f.btnCompact = btnCompact
 
-    local btnDetailed = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    btnDetailed:SetSize(195, 22)
+    local btnDetailed = ns.CreateFlatButton(inset, 195, 22, "DEFAULT")
     btnDetailed:SetPoint("LEFT", btnCompact, "RIGHT", 8, 0)
     btnDetailed:SetScript("OnClick", function()
         detailedMode = true
@@ -201,14 +203,12 @@ local function CreateExportModal()
         eb:SetScript("OnTextChanged", function() sf:UpdateScrollChildRect() end)
     end
 
-    local btnClose = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    btnClose:SetSize(92, 24)
+    local btnClose = ns.CreateFlatButton(inset, 92, 24, "DEFAULT")
     btnClose:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     btnClose:SetScript("OnClick", function() f:Hide() end)
     f.btnClose = btnClose
 
-    local btnSelect = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
-    btnSelect:SetSize(124, 24)
+    local btnSelect = ns.CreateFlatButton(inset, 124, 24, "BLUE")
     btnSelect:SetPoint("RIGHT", btnClose, "LEFT", -6, 0)
     btnSelect:SetScript("OnClick", function()
         f.editBox:SetFocus()
