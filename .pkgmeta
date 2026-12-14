@@ -1,0 +1,11 @@
+package-as: MykolaCompanion
+
+ignore:
+  - .agents
+  - .gitignore
+  - dist
+  - docs
+  - tools
+  - AGENTS.md
+  - GEMINI.md
+  - README.md

@@ -1,0 +1,534 @@
+-- UI/ProfessionBadges.lua: Bags + Bank Reagent Badges in Blizzard Professions Recipe List
+local _, ns = ...
+
+local BANK_ICON = "Interface\\Minimap\\Tracking\\Banker"
+local BAG_ICON  = "Interface\\Icons\\INV_Misc_Bag_08"
+
+local mixinHooked     = false
+local listMixinHooked = false
+local scrollBoxHooked = false
+local registryHooked  = false
+local addonLoadHooked = false
+
+local cacheDirty      = true
+local cachedBagCounts = {}
+local cachedBankCounts = {}
+local cachedNames     = {}
+local cachedIsStale   = true
+local schematicCache  = {}
+local pendingTimer    = nil
+
+local function GetInventoryCounts()
+    if not cacheDirty then
+        return cachedBagCounts, cachedBankCounts, cachedNames, cachedIsStale
+    end
+
+    cachedBagCounts  = {}
+    cachedBankCounts = {}
+    cachedNames      = {}
+
+    -- Live scan of ALL player bags including WoW Forever Reagent Bag (5)
+    for _, it in ipairs(ns.ScanBagsDetailed()) do
+        if it.id then
+            cachedBagCounts[it.id] = (cachedBagCounts[it.id] or 0) + (it.count or 1)
+            if it.name and not cachedNames[it.id] then
+                cachedNames[it.id] = it.name
+            end
+        end
+    end
+
+    -- Live bank if open, else cached bank items
+    if BankFrame and BankFrame:IsShown() then
+        cachedIsStale = false
+        for _, it in ipairs(ns.ScanBankDetailed()) do
+            if it.id then
+                cachedBankCounts[it.id] = (cachedBankCounts[it.id] or 0) + (it.count or 1)
+                if it.name and not cachedNames[it.id] then
+                    cachedNames[it.id] = it.name
+                end
+            end
+        end
+    else
+        cachedIsStale = true
+        if MykolaCharacterData and type(MykolaCharacterData.bankItems) == "table" then
+            for _, it in ipairs(MykolaCharacterData.bankItems) do
+                if it.id then
+                    cachedBankCounts[it.id] = (cachedBankCounts[it.id] or 0) + (it.count or 1)
+                    if it.name and not cachedNames[it.id] then
+                        cachedNames[it.id] = it.name
+                    end
+                end
+            end
+        end
+    end
+
+    cacheDirty = false
+    return cachedBagCounts, cachedBankCounts, cachedNames, cachedIsStale
+end
+
+local function GetCachedSchematic(recipeID)
+    local cached = schematicCache[recipeID]
+    if cached ~= nil then
+        return cached ~= false and cached or nil
+    end
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then
+        return nil
+    end
+    local ok, sch = pcall(C_TradeSkillUI.GetRecipeSchematic, recipeID, false)
+    if ok and type(sch) == "table" then
+        schematicCache[recipeID] = sch
+        return sch
+    end
+    schematicCache[recipeID] = false
+    return nil
+end
+
+-- Evaluate whether at least ONE required reagent is present in Bags OR Bank.
+-- Prevents pure vendor consumables (e.g. Refreshing Spring Water / Spices) from falsely lighting up
+-- recipes that also require non-vendor primary reagents unless at least 1 primary reagent is owned.
+local function EvaluateRecipeReagents(recipeID, bagCounts, bankCounts, itemNames)
+    local schematic = GetCachedSchematic(recipeID)
+    if not schematic or type(schematic.reagentSlotSchematics) ~= "table" then
+        return nil
+    end
+
+    local basicType = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
+    local fillers   = ns.VENDOR_FILLERS or {}
+
+    local allMats        = {}
+    local seenItem       = {}
+    local minBagCrafts   = math.huge
+    local minTotalCrafts = math.huge
+    local hasBasicSlot   = false
+
+    local hasPrimarySlot       = false
+    local hasAnyPrimaryOwned   = false
+    local hasAnyOwnedAtAll     = false
+    local hasAnyPrimaryBank    = false
+    local hasAnyBankAtAll      = false
+
+    for _, slot in ipairs(schematic.reagentSlotSchematics) do
+        local qtyReq = slot.quantityRequired or 0
+        local typeOk = (basicType == nil)
+                    or (slot.reagentType == nil)
+                    or (slot.reagentType == basicType)
+        if typeOk and qtyReq > 0 and type(slot.reagents) == "table" and #slot.reagents > 0 then
+            hasBasicSlot = true
+            local slotBags  = 0
+            local slotTotal = 0
+            for _, r in ipairs(slot.reagents) do
+                local itemID = r.itemID
+                if itemID then
+                    local inBags = bagCounts[itemID] or 0
+                    local inBank = bankCounts[itemID] or 0
+                    slotBags  = slotBags + inBags
+                    slotTotal = slotTotal + inBags + inBank
+
+                    local isPrimary = not fillers[itemID]
+                    if isPrimary then
+                        hasPrimarySlot = true
+                        if (inBags + inBank) > 0 then hasAnyPrimaryOwned = true end
+                        if inBank > 0 then hasAnyPrimaryBank = true end
+                    end
+                    if (inBags + inBank) > 0 then hasAnyOwnedAtAll = true end
+                    if inBank > 0 then hasAnyBankAtAll = true end
+
+                    if not seenItem[itemID] then
+                        seenItem[itemID] = true
+                        local meta = ns.GetItemMeta(itemID)
+                        table.insert(allMats, {
+                            id     = itemID,
+                            name   = meta.name or itemNames[itemID] or ("Item#" .. itemID),
+                            inBags = inBags,
+                            inBank = inBank,
+                            needed = qtyReq,
+                        })
+                    end
+                end
+            end
+            local bCrafts = math.floor(slotBags / qtyReq)
+            local tCrafts = math.floor(slotTotal / qtyReq)
+            if bCrafts < minBagCrafts then minBagCrafts = bCrafts end
+            if tCrafts < minTotalCrafts then minTotalCrafts = tCrafts end
+        end
+    end
+
+    if not hasBasicSlot or #allMats == 0 then
+        return nil
+    end
+
+    local shouldShow = hasPrimarySlot and hasAnyPrimaryOwned or (not hasPrimarySlot and hasAnyOwnedAtAll)
+    if not shouldShow then
+        return nil
+    end
+
+    local bagCrafts   = (minBagCrafts < math.huge) and minBagCrafts or 0
+    local totalCrafts = (minTotalCrafts < math.huge) and minTotalCrafts or 0
+    local hasBank     = hasPrimarySlot and (hasAnyPrimaryBank or (totalCrafts > bagCrafts)) or hasAnyBankAtAll
+
+    return {
+        hasBank         = hasBank,
+        craftableInBags = (bagCrafts >= 1),
+        craftableTotal  = (totalCrafts >= 1),
+        bagCrafts       = bagCrafts,
+        totalCrafts     = totalCrafts,
+        mats            = allMats,
+    }
+end
+
+local function GetSkillUpWidget(row)
+    if row.SkillUps and row.SkillUps.IsShown and row.SkillUps:IsShown() then
+        return row.SkillUps
+    end
+    if row.Difficulty and row.Difficulty.IsShown and row.Difficulty:IsShown() then
+        return row.Difficulty
+    end
+    if row.DifficultyIcon and row.DifficultyIcon.IsShown and row.DifficultyIcon:IsShown() then
+        return row.DifficultyIcon
+    end
+    return nil
+end
+
+local function GetLabelWidget(row)
+    return row.Label or row.Text or row.Name
+end
+
+local function EnsureBadgeWidget(row)
+    if row.MykolaBankBadge then
+        return row.MykolaBankBadge
+    end
+
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(13, 13)
+    b:SetPoint("LEFT", row, "LEFT", 2, 0)
+    b:SetFrameLevel((row:GetFrameLevel() or 1) + 5)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    local tex = b:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints()
+    tex:SetTexture(BANK_ICON)
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.tex = tex
+
+    b:SetScript("OnClick", function(_, btn)
+        if row.Click then
+            row:Click(btn)
+        end
+    end)
+
+    b:SetScript("OnEnter", function(self)
+        local info = self.evalInfo
+        if not info then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(ns.L("PROF_BADGE_TITLE"))
+        if info.craftableInBags then
+            GameTooltip:AddLine(ns.L("PROF_BAG_CRAFTABLE", info.bagCrafts), 0.35, 0.95, 0.45)
+            if info.totalCrafts > info.bagCrafts then
+                GameTooltip:AddLine(ns.L("PROF_BANK_CRAFTABLE", info.totalCrafts), 1.0, 0.85, 0.28)
+            end
+        elseif info.craftableTotal then
+            GameTooltip:AddLine(ns.L("PROF_BANK_CRAFTABLE", info.totalCrafts), 1.0, 0.85, 0.28)
+        elseif info.hasBank then
+            GameTooltip:AddLine(ns.L("PROF_BANK_PARTIAL"), 0.48, 0.84, 1.0)
+        else
+            GameTooltip:AddLine(ns.L("PROF_BAG_PARTIAL"), 0.55, 0.90, 0.78)
+        end
+        GameTooltip:AddLine(" ")
+        for _, m in ipairs(info.mats) do
+            local total = (m.inBags or 0) + (m.inBank or 0)
+            local r, g, bl = 0.95, 0.45, 0.40
+            if total >= (m.needed or 1) then
+                r, g, bl = 0.35, 0.95, 0.45
+            elseif total > 0 then
+                r, g, bl = 1.0, 0.85, 0.35
+            end
+            GameTooltip:AddDoubleLine(
+                m.name,
+                ns.L("PROF_BANK_MAT_LINE", m.inBank or 0, m.inBags or 0, m.needed or 1),
+                0.95, 0.90, 0.78,
+                r, g, bl
+            )
+        end
+        if self.isCached and info.hasBank then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(ns.L("PROF_BANK_CACHED_HINT"), 0.60, 0.60, 0.60, true)
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    row.MykolaBankBadge = b
+    return b
+end
+
+local function ExtractRecipeID(row, node)
+    if type(node) == "table" and type(node.data) == "table" then
+        local ri = node.data.recipeInfo
+        if ri and ri.recipeID then return ri.recipeID end
+    end
+    if type(node) == "table" and node.recipeInfo and node.recipeInfo.recipeID then
+        return node.recipeInfo.recipeID
+    end
+    local ed = row.elementData
+    if ed then
+        local ri = ed.recipeInfo or (type(ed.data) == "table" and ed.data.recipeInfo)
+        if ri and ri.recipeID then return ri.recipeID end
+    end
+    if row.GetElementData then
+        local ok, n = pcall(function() return row:GetElementData() end)
+        if ok and type(n) == "table" then
+            local ri = n.recipeInfo or (type(n.data) == "table" and n.data.recipeInfo)
+            if ri and ri.recipeID then return ri.recipeID end
+        end
+    end
+    return nil
+end
+
+local function RestoreRowWidgets(row)
+    if not row._mkbShifted then return end
+    row._mkbShifted = nil
+    if row.SkillUps then
+        row.SkillUps:ClearAllPoints()
+        row.SkillUps:SetPoint("LEFT", row, "LEFT", 4, 0)
+    end
+    local label = GetLabelWidget(row)
+    if label then
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", row, "LEFT", 24, 0)
+        label:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+    end
+end
+
+local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCached)
+    if not row then return end
+    if row.MykolaBankBadge then
+        row.MykolaBankBadge:Hide()
+    end
+
+    local recipeID = ExtractRecipeID(row, node)
+    if not recipeID then
+        RestoreRowWidgets(row)
+        return
+    end
+
+    local eval = EvaluateRecipeReagents(recipeID, bagCounts, bankCounts, itemNames)
+    if not eval then
+        RestoreRowWidgets(row)
+        return
+    end
+
+    local badge = EnsureBadgeWidget(row)
+    badge.evalInfo = eval
+    badge.isCached = isCached
+
+    if eval.hasBank then
+        badge.tex:SetTexture(BANK_ICON)
+        if eval.craftableTotal then
+            badge.tex:SetVertexColor(1.0, 0.85, 0.25, 1.0) -- Bright gold: craftable with bank!
+        else
+            badge.tex:SetVertexColor(0.45, 0.84, 1.0, 0.95) -- Sky blue: partial mats in bank
+        end
+    else
+        badge.tex:SetTexture(BAG_ICON)
+        if eval.craftableInBags then
+            badge.tex:SetVertexColor(0.35, 0.96, 0.45, 1.0) -- Bright green: craftable from bags!
+        else
+            badge.tex:SetVertexColor(0.55, 0.88, 0.78, 0.90) -- Soft mint: partial mats in bags
+        end
+    end
+
+    row._mkbShifted = true
+    badge:ClearAllPoints()
+    badge:SetPoint("LEFT", row, "LEFT", 3, 0)
+    badge:Show()
+
+    local skillWidget = GetSkillUpWidget(row)
+    local labelWidget = GetLabelWidget(row)
+
+    if skillWidget then
+        skillWidget:ClearAllPoints()
+        skillWidget:SetPoint("LEFT", badge, "RIGHT", 1, 0)
+        if labelWidget then
+            labelWidget:ClearAllPoints()
+            labelWidget:SetPoint("LEFT", skillWidget, "RIGHT", 3, 0)
+            labelWidget:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+        end
+    elseif labelWidget then
+        labelWidget:ClearAllPoints()
+        labelWidget:SetPoint("LEFT", badge, "RIGHT", 3, 0)
+        labelWidget:SetPoint("RIGHT", row, "RIGHT", -20, 0)
+    end
+end
+
+local function HookScrollBoxIfReady()
+    if scrollBoxHooked then return end
+    local pf = rawget(_G, "ProfessionsFrame")
+    local scrollBox = pf and pf.CraftingPage and pf.CraftingPage.RecipeList and pf.CraftingPage.RecipeList.ScrollBox
+    if not (scrollBox and scrollBox.RegisterCallback) then
+        return
+    end
+    local evs = rawget(_G, "ScrollBoxListMixin") and ScrollBoxListMixin.Event
+    if not evs then return end
+
+    scrollBoxHooked = true
+    if evs.OnAcquiredFrame then
+        pcall(scrollBox.RegisterCallback, scrollBox, evs.OnAcquiredFrame, function(_, row, node)
+            local bagCounts, bankCounts, itemNames, isCached = GetInventoryCounts()
+            UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCached)
+        end, ns)
+    end
+    if evs.OnDataRangeChanged then
+        pcall(scrollBox.RegisterCallback, scrollBox, evs.OnDataRangeChanged, function()
+            ns.ScheduleProfessionBadgesRefresh(0.04)
+        end, ns)
+    end
+end
+
+function ns.RefreshProfessionBadges()
+    cacheDirty = true
+    ns.InitProfessionBadges()
+    HookScrollBoxIfReady()
+
+    local pf = rawget(_G, "ProfessionsFrame")
+    if not (pf and pf.IsShown and pf:IsShown()) then
+        return
+    end
+
+    -- Also feed live learned-recipe reagents & difficulties into ProfessionEngine!
+    if ns.CaptureLiveProfessionRecipes then
+        ns.CaptureLiveProfessionRecipes()
+    end
+
+    local scrollBox = pf.CraftingPage and pf.CraftingPage.RecipeList and pf.CraftingPage.RecipeList.ScrollBox
+    if not (scrollBox and scrollBox.ForEachFrame) then
+        return
+    end
+
+    local bagCounts, bankCounts, itemNames, isCached = GetInventoryCounts()
+    scrollBox:ForEachFrame(function(row)
+        UpdateRecipeRow(row, nil, bagCounts, bankCounts, itemNames, isCached)
+    end)
+end
+
+function ns.ScheduleProfessionBadgesRefresh(delay)
+    if pendingTimer and pendingTimer.Cancel then
+        pendingTimer:Cancel()
+        pendingTimer = nil
+    end
+    if C_Timer and C_Timer.NewTimer then
+        pendingTimer = C_Timer.NewTimer(delay or 0.06, function()
+            pendingTimer = nil
+            ns.RefreshProfessionBadges()
+        end)
+    else
+        ns.RefreshProfessionBadges()
+    end
+end
+
+-- Diagnostic slash command: /mykolabdg
+local function DebugSelectedRecipe()
+    local pf = rawget(_G, "ProfessionsFrame")
+    if not pf then print("[MKB] ProfessionsFrame not loaded"); return end
+
+    local page = pf.CraftingPage
+    local selRecipeID = nil
+    local list = page and page.RecipeList
+    if list and list.selectionBehavior and list.selectionBehavior.GetSelectedElementData then
+        local ed = list.selectionBehavior:GetSelectedElementData()
+        if type(ed) == "table" then
+            local ri = (type(ed.data) == "table" and ed.data.recipeInfo) or ed.recipeInfo
+            selRecipeID = ri and ri.recipeID
+        end
+    end
+    if not selRecipeID then
+        local sf = page and page.SchematicForm
+        local ri = sf and sf.recipeInfo
+        selRecipeID = ri and ri.recipeID
+    end
+    if not selRecipeID then
+        print("[MKB] No recipe selected — click a recipe, then run /mykolabdg")
+        return
+    end
+
+    cacheDirty = true
+    local bagCounts, bankCounts, itemNames = GetInventoryCounts()
+    local eval = EvaluateRecipeReagents(selRecipeID, bagCounts, bankCounts, itemNames)
+    print(string.format("[MKB] recipeID=%d hooks(mixin=%s list=%s scroll=%s) eval=%s",
+        selRecipeID, tostring(mixinHooked), tostring(listMixinHooked), tostring(scrollBoxHooked), tostring(eval ~= nil)))
+    if eval then
+        for _, m in ipairs(eval.mats) do
+            print(string.format("  • [%d] %s: bags=%d bank=%d need=%d", m.id, m.name, m.inBags, m.inBank, m.needed))
+        end
+    end
+end
+
+SLASH_MYKOLABDG1 = "/mykolabdg"
+SlashCmdList["MYKOLABDG"] = DebugSelectedRecipe
+
+local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("BANKFRAME_OPENED")
+eventFrame:RegisterEvent("BANKFRAME_CLOSED")
+eventFrame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
+eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
+eventFrame:SetScript("OnEvent", function(_, event)
+    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+        schematicCache = {}
+    end
+    cacheDirty = true
+    ns.ScheduleProfessionBadgesRefresh(0.08)
+end)
+
+function ns.InitProfessionBadges()
+    if not addonLoadHooked and EventUtil and EventUtil.ContinueOnAddOnLoaded then
+        addonLoadHooked = true
+        pcall(EventUtil.ContinueOnAddOnLoaded, "Blizzard_Professions", function()
+            ns.InitProfessionBadges()
+            ns.ScheduleProfessionBadgesRefresh(0.10)
+        end)
+        pcall(EventUtil.ContinueOnAddOnLoaded, "Blizzard_ProfessionsTemplates", function()
+            ns.InitProfessionBadges()
+            ns.ScheduleProfessionBadgesRefresh(0.10)
+        end)
+    end
+
+    if not registryHooked and EventRegistry and EventRegistry.RegisterCallback then
+        registryHooked = true
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "ProfessionsFrame.Show", function()
+            schematicCache = {}
+            ns.InitProfessionBadges()
+            ns.ScheduleProfessionBadgesRefresh(0.06)
+        end, ns)
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "Professions.ProfessionSelected", function()
+            schematicCache = {}
+            ns.InitProfessionBadges()
+            ns.ScheduleProfessionBadgesRefresh(0.06)
+        end, ns)
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "Professions.ShowSelectedCraftingPage", function()
+            schematicCache = {}
+            ns.ScheduleProfessionBadgesRefresh(0.06)
+        end, ns)
+    end
+
+    local listMixin = rawget(_G, "ProfessionsRecipeListMixin")
+    if not listMixinHooked and type(listMixin) == "table" and type(listMixin.Update) == "function" then
+        listMixinHooked = true
+        hooksecurefunc(listMixin, "Update", function()
+            ns.ScheduleProfessionBadgesRefresh(0.04)
+        end)
+    end
+
+    local mixin = rawget(_G, "ProfessionsRecipeListRecipeMixin")
+    if not mixinHooked and type(mixin) == "table" and type(mixin.Init) == "function" then
+        mixinHooked = true
+        hooksecurefunc(mixin, "Init", function(row, node)
+            local bagCounts, bankCounts, itemNames, isCached = GetInventoryCounts()
+            UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCached)
+        end)
+    end
+
+    HookScrollBoxIfReady()
+end

@@ -1,0 +1,46 @@
+## Interface: 16001
+## Title: |cff00ccffMykola Companion|r
+## Notes: Forever Classic+ QoL Suite: Reagent Sorter, Forever Encyclopedia, Quest Tails, Route Planner, Bar Rank Guard, Talent Builds, Pre-Raid BiS, Profs Calc & AI Bridge
+## Author: Mykola
+## Version: 5.0.0
+## IconTexture: Interface\AddOns\MykolaCompanion\Media\Textures\MykolaIcon
+## OptionalDeps: Auctionator, Mealbook, OpenXP
+## SavedVariables: MykolaDebugData
+## SavedVariablesPerCharacter: MykolaCharacterData
+## X-License: All Rights Reserved
+## X-Category: Inventory
+
+Init.lua
+Locale\enUS.lua
+Locale\ukUA.lua
+Locale\ruRU.lua
+Data\CookingDB.lua
+Data\ProfessionsDB.lua
+Data\RecipesDB.lua
+Data\TalentBuildsDB.lua
+Data\QuestItemsDB.lua
+Data\QuestRouteDB.lua
+Data\ForeverItemsDB.lua
+Data\PreBisDB.lua
+Data\ProfLevelingDB.lua
+Core\Professions.lua
+Core\ProfessionEngine.lua
+Core\ProfCalcEngine.lua
+Core\QuestEngine.lua
+Core\RouteEngine.lua
+Core\BisEngine.lua
+Core\Scanner.lua
+Core\Snapshot.lua
+Core\Classifier.lua
+Core\Actions.lua
+Core\SpellRanks.lua
+Core\TalentAdvisor.lua
+UI\ExportModal.lua
+UI\SettingsPanel.lua
+UI\MainWindow.lua
+UI\MinimapButton.lua
+UI\BagOverlays.lua
+UI\ProfessionBadges.lua
+UI\BarOverlays.lua
+UI\TalentOverlays.lua
+MykolaCompanion.lua

@@ -1,0 +1,1341 @@
+#!/usr/bin/env python3
+"""Unified CLI toolbox for MykolaCompanion (status, audit, lookup, validate)."""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import os
+import re
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from typing import Any
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+TOOLS_DIR = Path(__file__).resolve().parent
+ADDON_DIR = TOOLS_DIR.parent
+ADDONS_ROOT = ADDON_DIR.parent
+WOW_ROOT = ADDONS_ROOT.parent.parent  # WoW Forever client root
+DEFAULT_WTF_ACCOUNT = WOW_ROOT / "WTF" / "Account"
+
+
+# ---------------------------------------------------------------------------
+# Lightweight Lua Data / SavedVariables Parser
+# ---------------------------------------------------------------------------
+
+def _tokenize_lua_value(text: str) -> list[tuple[str, Any]]:
+    tokens: list[tuple[str, Any]] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch in " \t\r\n":
+            i += 1
+        elif text[i:i + 2] == "--":
+            end = text.find("\n", i + 2)
+            i = n if end == -1 else end + 1
+        elif ch in "{}[]=,":
+            tokens.append((ch, ch))
+            i += 1
+        elif ch in ('"', "'"):
+            q = ch
+            i += 1
+            buf = []
+            while i < n:
+                c = text[i]
+                if c == "\\":
+                    i += 1
+                    if i < n:
+                        esc = text[i]
+                        mapping = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "'": "'"}
+                        buf.append(mapping.get(esc, esc))
+                        i += 1
+                elif c == q:
+                    i += 1
+                    break
+                else:
+                    buf.append(c)
+                    i += 1
+            tokens.append(("STR", "".join(buf)))
+        else:
+            m = re.match(r"-?(?:\d+\.\d+|\d+)", text[i:])
+            if m:
+                raw = m.group(0)
+                val: Any = float(raw) if "." in raw else int(raw)
+                tokens.append(("NUM", val))
+                i += len(raw)
+            else:
+                m_id = re.match(r"[A-Za-z_][A-Za-z0-9_]*", text[i:])
+                if m_id:
+                    ident = m_id.group(0)
+                    tokens.append(("ID", ident))
+                    i += len(ident)
+                else:
+                    i += 1
+    return tokens
+
+
+def parse_lua_table(text: str, start_brace_pos: int | None = None) -> Any:
+    if start_brace_pos is not None:
+        text = text[start_brace_pos:]
+    tokens = _tokenize_lua_value(text)
+    pos = 0
+
+    def parse_val() -> Any:
+        nonlocal pos
+        if pos >= len(tokens):
+            return None
+        kind, val = tokens[pos]
+        if kind in ("STR", "NUM"):
+            pos += 1
+            return val
+        if kind == "ID":
+            pos += 1
+            if val == "true":
+                return True
+            if val == "false":
+                return False
+            if val == "nil":
+                return None
+            # Dotted/indexed identifier expression (e.g. ns.SKILL.COOKING) -> return symbol string
+            parts = [val]
+            while pos + 1 < len(tokens) and tokens[pos][0] in (".",):
+                pos += 2
+            return ".".join(parts)
+        if kind == "{":
+            return parse_table()
+        pos += 1
+        return None
+
+    def parse_table() -> Any:
+        nonlocal pos
+        pos += 1  # consume '{'
+        is_dict = False
+        entries: list[tuple[Any, Any]] = []
+        seq: list[Any] = []
+
+        while pos < len(tokens):
+            kind, _ = tokens[pos]
+            if kind == "}":
+                pos += 1
+                break
+            if kind == ",":
+                pos += 1
+                continue
+
+            if kind == "[":
+                is_dict = True
+                pos += 1  # '['
+                k = parse_val()
+                if pos < len(tokens) and tokens[pos][0] == "]":
+                    pos += 1
+                if pos < len(tokens) and tokens[pos][0] == "=":
+                    pos += 1
+                v = parse_val()
+                entries.append((k, v))
+            elif (
+                kind == "ID"
+                and pos + 1 < len(tokens)
+                and tokens[pos + 1][0] == "="
+            ):
+                is_dict = True
+                k = tokens[pos][1]
+                pos += 2  # ID, '='
+                v = parse_val()
+                entries.append((k, v))
+            else:
+                v = parse_val()
+                seq.append(v)
+
+        if is_dict:
+            d: dict[Any, Any] = {}
+            for k, v in entries:
+                d[k] = v
+            return d
+        return seq
+
+    return parse_val()
+
+
+def find_newest_save() -> Path | None:
+    if not DEFAULT_WTF_ACCOUNT.exists():
+        return None
+    candidates: list[tuple[float, Path]] = []
+    for root, _, files in os.walk(DEFAULT_WTF_ACCOUNT):
+        if "MykolaCompanion.lua" in files:
+            p = Path(root) / "MykolaCompanion.lua"
+            candidates.append((p.stat().st_mtime, p))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    return candidates[0][1]
+
+
+def load_character_data() -> tuple[dict[str, Any], Path | None]:
+    save_path = find_newest_save()
+    if not save_path:
+        return {}, None
+    text = save_path.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"MykolaCharacterData\s*=\s*\{", text)
+    if not m:
+        return {}, save_path
+    data = parse_lua_table(text, m.end() - 1)
+    return (data if isinstance(data, dict) else {}), save_path
+
+
+def fmt_copper(copper: int | float) -> str:
+    c = int(copper or 0)
+    if c <= 0:
+        return "0с"
+    g, rem = divmod(c, 10000)
+    s, c_rem = divmod(rem, 100)
+    parts = []
+    if g:
+        parts.append(f"{g}з")
+    if s or (g and c_rem):
+        parts.append(f"{s}с")
+    if c_rem and not g:
+        parts.append(f"{c_rem}м")
+    return " ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: status
+# ---------------------------------------------------------------------------
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    data, save_path = load_character_data()
+    if not save_path:
+        print(f"[ПОМИЛКА] Файл SavedVariables MykolaCompanion.lua не знайдено у {DEFAULT_WTF_ACCOUNT}")
+        return 1
+
+    ts = int(data.get("timestamp") or 0)
+    ts_str = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S") if ts else "невідомо"
+    xp = int(data.get("xp") or 0)
+    xp_max = int(data.get("xpMax") or 0)
+    xp_pct = f"{(xp / xp_max) * 100:.1f}%" if xp_max > 0 else "н/д"
+
+    print(f"=== СТАТУС ПЕРСОНАЖА ({save_path.parent.parent.name}) ===")
+    print(f"Персонаж : {data.get('name', '?')} ({data.get('race', '?')} {data.get('class', '?')}, {data.get('faction', '?')})")
+    print(f"Рівень   : {data.get('level', '?')}  |  XP: {xp}/{xp_max} ({xp_pct})")
+    print(f"Локація  : {data.get('zone', '?')} / {data.get('subZone', '?')} [{data.get('coordX', 0)}, {data.get('coordY', 0)}]")
+    print(f"Голда    : {fmt_copper(data.get('gold', 0))}  |  Камінь: {data.get('hearthstone', 'н/д')}")
+    print(f"Оновлено : {ts_str}")
+
+    # Professions (merge profByLine and skills so logout partial saves never drop profs)
+    merged_profs: dict[int, dict[str, Any]] = {}
+    prof_by_line = data.get("profByLine") or {}
+    if isinstance(prof_by_line, dict):
+        for k, v in prof_by_line.items():
+            if isinstance(v, dict):
+                merged_profs[int(k)] = v
+    skills_tbl = data.get("skills") or {}
+    if isinstance(skills_tbl, dict):
+        for sname, v in skills_tbl.items():
+            if isinstance(v, dict) and v.get("line") and int(v["line"]) not in merged_profs:
+                merged_profs[int(v["line"])] = {"name": sname, "rank": v.get("rank", 0), "max": v.get("max", 0)}
+    if merged_profs:
+        profs = ", ".join(
+            f"{v.get('name', k)}: {v.get('rank', 0)}/{v.get('max', 0)}"
+            for k, v in merged_profs.items()
+        )
+        print(f"Професії : {profs}")
+    else:
+        cr = data.get("cookingRank", 0)
+        cm = data.get("cookingMax", 0)
+        print(f"Професії : Кулінарія {cr}/{cm} (повні профы оновляться після перезапуску з v3.0)")
+
+    # Talents
+    talents = data.get("talents") or {}
+    if isinstance(talents, dict) and talents.get("tabs"):
+        tabs_str = " / ".join(f"{t.get('name')} ({t.get('points', 0)})" for t in talents["tabs"])
+        code = talents.get("wowheadCode") or ""
+        spec = talents.get("specGroup")
+        spec_tag = f" [Спек {spec}]" if spec else ""
+        code_tag = f" | {code}" if code else ""
+        print(f"Таланти{spec_tag:8s}: {tabs_str}{code_tag}")
+    tb_cfg = data.get("talentBuilds") or {}
+    if isinstance(tb_cfg, dict) and isinstance(tb_cfg.get("selectedBySpec"), dict):
+        sel_pairs = ", ".join(f"Спек {k}: {v}" for k, v in tb_cfg["selectedBySpec"].items())
+        if sel_pairs:
+            print(f"Білд-план: {sel_pairs}")
+    bis_sum = data.get("bisSummary") or {}
+    if isinstance(bis_sum, dict) and bis_sum.get("specKey"):
+        print(
+            f"Пре-BiS  : {bis_sum.get('specKey')} — {bis_sum.get('bisOwnedSlots', 0)}/{bis_sum.get('totalSlots', 16)} "
+            f"(+{bis_sum.get('altOwnedSlots', 0)} альт-слотів)"
+        )
+
+    # Gear summary
+    gear = data.get("gear") or []
+    if gear:
+        print(f"Шмот ({len(gear)} слотів):")
+        for g in gear:
+            ench = f" [ench:{g['enchantID']}]" if g.get("enchantID") else ""
+            print(f"  {g.get('slotName', '?'):9s}: [{g.get('id')}] {g.get('name')} (iLvl {g.get('iLvl', 0)}){ench}")
+
+    # Bags & Bank summary
+    bags = data.get("bagItems") or []
+    bank = data.get("bankItems") or []
+    print(f"Інвентар : у сумках {len(bags)} слотів  |  у банку (кеш) {len(bank)} слотів")
+
+    # Outdated Action Bar Spells (if any)
+    outdated_bars = data.get("outdatedBarSpells") or []
+    if outdated_bars:
+        summary = ", ".join(
+            f"{b.get('name', '?')} [{b.get('bar', '?')} #{b.get('slotInBar', b.get('slot', 0))}: R{b.get('currentRank', 0)}->R{b.get('maxRank', 0)}]"
+            for b in outdated_bars[:6] if isinstance(b, dict)
+        )
+        extra_n = f" (+{len(outdated_bars) - 6})" if len(outdated_bars) > 6 else ""
+        print(f"Панелі   : {len(outdated_bars)} застарілих скілів -> {summary}{extra_n}")
+
+    # Active quests (WoW Forever quest log cap is 40, not Classic 20!)
+    quests = data.get("activeQuests") or []
+    ready = [q for q in quests if isinstance(q, dict) and q.get("isComplete")]
+    print(f"Квести   : активних {len(quests)}/40 (ліміт Forever: 40), готових до здачі: {len(ready)}")
+    for q in ready:
+        print(f"  [ГОТОВ] [{q.get('id')}] {q.get('title')} (lvl {q.get('questLevel', 0)})")
+    for q in quests:
+        if isinstance(q, dict) and not q.get("isComplete"):
+            print(f"  [ .... ] [{q.get('id')}] {q.get('title')} (lvl {q.get('questLevel', 0)})")
+
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: audit (mirrors Core/Classifier.lua rules from Data/*.lua)
+# ---------------------------------------------------------------------------
+
+def _load_addon_dbs() -> dict[str, dict[Any, Any]]:
+    cook_txt = (ADDON_DIR / "Data" / "CookingDB.lua").read_text(encoding="utf-8")
+    prof_txt = (ADDON_DIR / "Data" / "ProfessionsDB.lua").read_text(encoding="utf-8")
+    rec_path = ADDON_DIR / "Data" / "RecipesDB.lua"
+    rec_txt = rec_path.read_text(encoding="utf-8") if rec_path.exists() else ""
+    q_path = ADDON_DIR / "Data" / "QuestItemsDB.lua"
+    q_txt = q_path.read_text(encoding="utf-8") if q_path.exists() else ""
+    combined = cook_txt + "\n" + prof_txt + "\n" + rec_txt + "\n" + q_txt
+
+    def extract(var: str) -> dict[Any, Any]:
+        m = re.search(rf"ns\.{var}\s*=\s*\{{", combined)
+        if not m:
+            return {}
+        tbl = parse_lua_table(combined, m.end() - 1)
+        return tbl if isinstance(tbl, dict) else {}
+
+    return {
+        "COOKING_DB": extract("COOKING_DB"),
+        "VENDOR_SPICES": extract("VENDOR_SPICES"),
+        "VENDOR_FILLERS": extract("VENDOR_FILLERS"),
+        "ORE_TO_BARS": extract("ORE_TO_BARS"),
+        "REAGENT_SKILLS": extract("REAGENT_SKILLS"),
+        "LIBRARY_BOOKS": extract("LIBRARY_BOOKS"),
+        "QUEST_PROTECTED": extract("QUEST_PROTECTED"),
+        "ENCHANTING_DB": extract("ENCHANTING_DB"),
+        "TAILORING_CLOTH_DB": extract("TAILORING_CLOTH_DB"),
+        "PROTECTED_CRAFT_MATS": extract("PROTECTED_CRAFT_MATS"),
+        "ALWAYS_AUCTION_DB": extract("ALWAYS_AUCTION_DB"),
+        "FOOD_EFFECTS": extract("FOOD_EFFECTS"),
+        "QUEST_ITEM_LINKS": extract("QUEST_ITEM_LINKS"),
+        "QUEST_META": extract("QUEST_META"),
+    }
+
+
+def _load_locale_table(filename: str, lang_key: str) -> dict[str, str]:
+    path = ADDON_DIR / "Locale" / filename
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    m = re.search(rf"ns\.Locales\.{re.escape(lang_key)}\s*=\s*\{{", text)
+    if not m:
+        return {}
+    tbl = parse_lua_table(text, m.end() - 1)
+    if not isinstance(tbl, dict):
+        return {}
+    return {str(k): str(v) for k, v in tbl.items()}
+
+
+def _loc(loc_tbl: dict[str, str], key: str, *args: Any) -> str:
+    tmpl = loc_tbl.get(key, key)
+    if args:
+        try:
+            return tmpl % args
+        except (TypeError, ValueError):
+            return tmpl
+    return tmpl
+
+
+def _resolve_db_text(
+    loc_tbl: dict[str, str],
+    entry: dict[str, Any],
+    key_field: str,
+    arg_field: str | None = None,
+    fallback_key: str | None = None,
+    *fallback_args: Any,
+) -> str:
+    k = entry.get(key_field)
+    if k:
+        arg = entry.get(arg_field) if arg_field else None
+        return _loc(loc_tbl, str(k), arg) if arg is not None else _loc(loc_tbl, str(k))
+    if entry.get("reason"):
+        return str(entry["reason"])
+    if fallback_key:
+        return _loc(loc_tbl, fallback_key, *fallback_args)
+    return ""
+
+
+def _eval_skillup_offline(item_id: int, dbs: dict[str, Any], ranks: dict[int, int]) -> tuple[int, int, int, int]:
+    """Return (diff, best_line, next_learn, max_grey) matching Core/ProfessionEngine.lua."""
+    if item_id in dbs.get("VENDOR_FILLERS", {}):
+        return 0, 0, 0, 0
+    prof_map = dbs.get("REAGENT_SKILLS", {}).get(item_id)
+    if not isinstance(prof_map, dict):
+        return 0, 0, 0, 0
+
+    prio = {0: 0, 4: 1, 1: 2, 2: 3, 3: 4}
+    best = (0, 0, 0, 0)  # (diff, line, next_learn, max_grey)
+
+    def eval_runs(line_id: int, runs: list[int], rank: int) -> None:
+        nonlocal best
+        if not isinstance(runs, list) or len(runs) < 5 or rank <= 0 or rank >= 300:
+            return
+        max_g = int(runs[1])
+        if rank >= max_g:
+            return
+        diff, next_l = 0, 0
+        for i in range(2, len(runs) - 2, 3):
+            s, e, c = int(runs[i]), int(runs[i + 1]), int(runs[i + 2])
+            if s <= rank <= e:
+                diff = c
+                break
+        if diff == 0:
+            starts = [int(runs[i]) for i in range(2, len(runs) - 2, 3) if int(runs[i]) > rank and int(runs[i]) <= 300]
+            if starts:
+                diff = 4
+                next_l = min(starts)
+        if prio[diff] > prio[best[0]] or (prio[diff] == prio[best[0]] and max_g > best[3]):
+            best = (diff, line_id, next_l, max_g)
+
+    for line_id, runs in prof_map.items():
+        if isinstance(line_id, int):
+            eval_runs(line_id, runs, ranks.get(line_id, 0))
+
+    bars = dbs.get("ORE_TO_BARS", {}).get(item_id)
+    if isinstance(bars, list) and ranks.get(186, 0) > 0:
+        for bar_id in bars:
+            bar_map = dbs.get("REAGENT_SKILLS", {}).get(bar_id)
+            if isinstance(bar_map, dict):
+                for target_line in (164, 202):
+                    if target_line in bar_map:
+                        eval_runs(target_line, bar_map[target_line], ranks.get(target_line, 0))
+    return best
+
+
+def _eval_quest_offline(
+    item_id: int,
+    item_name: str,
+    dbs: dict[str, Any],
+    done_q: set[int],
+    active_q: set[int],
+    my_fac: str | None,
+    loc: dict[str, str],
+) -> tuple[str | None, str]:
+    if item_id in dbs.get("FOOD_EFFECTS", {}) or item_id in dbs.get("VENDOR_FILLERS", {}):
+        return None, ""
+    low = item_name.lower()
+    if "ключ" in low or re.search(r"\bkeys?\b", low):
+        return None, ""
+    raw = dbs.get("QUEST_ITEM_LINKS", {}).get(item_id)
+    if not raw:
+        return None, ""
+    qids = [raw] if isinstance(raw, int) else [int(x) for x in raw if isinstance(x, int)]
+    qmeta = dbs.get("QUEST_META", {})
+    done_list: list[tuple[int, dict[str, Any]]] = []
+    open_list: list[tuple[int, dict[str, Any]]] = []
+    for qid in qids:
+        qm = qmeta.get(qid) if isinstance(qmeta.get(qid), dict) else {}
+        fac = qm.get("fac")
+        if my_fac and fac and fac != my_fac:
+            continue
+        if qm.get("rep") or qid in active_q:
+            return None, ""
+        if qid in done_q:
+            done_list.append((qid, qm))
+        else:
+            open_list.append((qid, qm))
+    if done_list and not open_list:
+        qid, qm = done_list[0]
+        title = qm.get("ru") or qm.get("en") or f"#{qid}"
+        return "TAILS", _loc(loc, "REASON_QUEST_TAIL", title, qid)
+    if open_list:
+        qid, qm = open_list[0]
+        title = qm.get("ru") or qm.get("en") or f"#{qid}"
+        lvl = int(qm.get("lvl") or 0)
+        if lvl > 0:
+            return "TAILS", _loc(loc, "REASON_QUEST_FORGOTTEN_LVL", title, qid, lvl)
+        return "TAILS", _loc(loc, "REASON_QUEST_FORGOTTEN", title, qid)
+    return None, ""
+
+
+def _classify_offline(
+    item_id: int,
+    item_name: str,
+    dbs: dict[str, Any],
+    ranks: dict[int, int],
+    done_q: set[int],
+    active_q: set[int],
+    my_fac: str | None,
+    overrides: dict[Any, str],
+    loc: dict[str, str],
+) -> tuple[str | None, str]:
+    ovr = overrides.get(item_id) or overrides.get(str(item_id))
+    if ovr in ("KEEP", "AUCTION", "VENDOR"):
+        return ovr, _loc(loc, "REASON_OVERRIDE")
+    if item_id in dbs["LIBRARY_BOOKS"]:
+        return "KEEP", _loc(loc, "REASON_BOOK")
+    qp = dbs["QUEST_PROTECTED"].get(item_id)
+    if isinstance(qp, dict) and qp.get("q") not in done_q:
+        return "KEEP", _resolve_db_text(loc, qp, "rKey", "rArg")
+
+    diff, line_id, next_l, max_g = _eval_skillup_offline(item_id, dbs, ranks)
+    is_known_curated = (
+        item_id in dbs["COOKING_DB"]
+        or item_id in dbs["ENCHANTING_DB"]
+        or item_id in dbs["TAILORING_CLOTH_DB"]
+        or item_id in dbs["PROTECTED_CRAFT_MATS"]
+        or item_id in dbs["ALWAYS_AUCTION_DB"]
+    )
+    if diff > 0 and is_known_curated:
+        ench = dbs["ENCHANTING_DB"].get(item_id)
+        if isinstance(ench, dict) and "vendorAfter" in ench and (ranks.get(333, 0) == 0 or ranks.get(333, 0) >= ench["vendorAfter"]):
+            return "VENDOR", _resolve_db_text(loc, ench, "vendorKey")
+        pname = _loc(loc, f"PROF_NAME_{line_id}")
+        dtag = {3: "ОРАНЖ", 2: "ЖОВТ", 1: "ЗЕЛ", 4: f"з {next_l}"}.get(diff, "")
+        return "KEEP", f"{pname}: [{dtag}] (до {max_g})"
+
+    cook_rank = ranks.get(185, 0)
+    ench_rank = ranks.get(333, 0)
+    tail_rank = ranks.get(197, 0)
+    fa_rank = ranks.get(129, 0)
+
+    ench = dbs["ENCHANTING_DB"].get(item_id)
+    if isinstance(ench, dict):
+        if "vendorAfter" in ench:
+            if ench_rank == 0 or ench_rank >= ench["vendorAfter"]:
+                return "VENDOR", _resolve_db_text(loc, ench, "vendorKey")
+            return "KEEP", _resolve_db_text(loc, ench, "keepKey")
+        if ench.get("alwaysKeep") and ench_rank > 0:
+            return "KEEP", _resolve_db_text(loc, ench, "tierKey")
+        return "AUCTION", _loc(loc, "REASON_NO_ENCH") if ench_rank == 0 else _loc(loc, "REASON_ENCH_OLD", ench_rank)
+
+    cloth = dbs["TAILORING_CLOTH_DB"].get(item_id)
+    if isinstance(cloth, dict):
+        cloth_label = _resolve_db_text(loc, cloth, "labelKey") or str(cloth.get("label", ""))
+        if cloth.get("alwaysKeep") and (tail_rank > 0 or fa_rank > 0):
+            return "KEEP", cloth_label
+        return "AUCTION", _loc(loc, "REASON_OLD_CLOTH", cloth_label)
+
+    if item_id in dbs["PROTECTED_CRAFT_MATS"]:
+        lbl = _loc(loc, str(dbs["PROTECTED_CRAFT_MATS"][item_id]))
+        return ("KEEP" if (tail_rank > 0 or ench_rank > 0) else "AUCTION"), lbl
+
+    if item_id in dbs["VENDOR_SPICES"]:
+        return "KEEP", _loc(loc, "REASON_SPICE_KEEP")
+
+    cook = dbs["COOKING_DB"].get(item_id)
+    if isinstance(cook, dict):
+        if cook.get("raidFood") and cook_rank > 0:
+            return "KEEP", _resolve_db_text(loc, cook, "rKey", "rArg")
+        if cook.get("raidFood") or cook.get("alwaysAH"):
+            return "AUCTION", _resolve_db_text(loc, cook, "rKey", "rArg", "REASON_COOK_AH")
+        return "VENDOR", _loc(loc, "REASON_NO_COOK") if cook_rank == 0 else _loc(loc, "REASON_COOK_OLD", cook.get("maxGrey", 0))
+
+    auc = dbs["ALWAYS_AUCTION_DB"].get(item_id)
+    if isinstance(auc, dict):
+        return "AUCTION", _resolve_db_text(loc, auc, "rKey", "rArg")
+
+    if item_id not in dbs.get("REAGENT_SKILLS", {}):
+        q_bucket, q_reason = _eval_quest_offline(item_id, item_name, dbs, done_q, active_q, my_fac, loc)
+        if q_bucket:
+            return q_bucket, q_reason
+
+    return None, ""
+
+
+def cmd_audit(_args: argparse.Namespace) -> int:
+    data, save_path = load_character_data()
+    if not save_path:
+        print("[ПОМИЛКА] Файл SavedVariables MykolaCompanion.lua не знайдено.")
+        return 1
+
+    dbs = _load_addon_dbs()
+    loc = _load_locale_table("ukUA.lua", "uk")
+    done_q = set(int(q) for q in (data.get("completedQuests") or []) if isinstance(q, int))
+    active_q = set(int(q["id"]) for q in (data.get("activeQuests") or []) if isinstance(q, dict) and q.get("id"))
+    fac_raw = str(data.get("faction") or "")
+    my_fac = "H" if fac_raw == "Horde" else ("A" if fac_raw == "Alliance" else None)
+    overrides = data.get("overrides") if isinstance(data.get("overrides"), dict) else {}
+
+    ranks: dict[int, int] = {}
+    prof_by_line = data.get("profByLine") or {}
+    if isinstance(prof_by_line, dict):
+        for k, v in prof_by_line.items():
+            if isinstance(v, dict):
+                ranks[int(k)] = int(v.get("rank") or 0)
+    skills_tbl = data.get("skills") or {}
+    if isinstance(skills_tbl, dict):
+        for _sname, v in skills_tbl.items():
+            if isinstance(v, dict) and v.get("line"):
+                lid = int(v["line"])
+                if lid not in ranks:
+                    ranks[lid] = int(v.get("rank") or 0)
+    if 185 not in ranks:
+        ranks[185] = int(data.get("cookingRank") or 0)
+
+    buckets: dict[str, list[str]] = {"VENDOR": [], "AUCTION": [], "KEEP": [], "TAILS": []}
+    for loc_name, items in [("СУМКА", data.get("bagItems") or []), ("БАНК", data.get("bankItems") or [])]:
+        for it in items:
+            if not isinstance(it, dict) or "id" not in it:
+                continue
+            b, reason = _classify_offline(int(it["id"]), str(it.get("name", "?")), dbs, ranks, done_q, active_q, my_fac, overrides, loc)
+            if b:
+                buckets[b].append(f"[{loc_name}] [{it['id']}] {it.get('name', '?')} x{it.get('count', 1)} — {reason}")
+
+    print(f"=== АУДИТ ІНВЕНТАРЮ І БАНКУ ({data.get('name', '?')}, Кулінарія={ranks.get(185, 0)}) ===")
+    for key, title in [("VENDOR", "ВЕНДОРУ"), ("AUCTION", "НА АУКЦІОН"), ("KEEP", "ЗАЛИШИТИ"), ("TAILS", "ХВОСТИ")]:
+        print(f"\n[{title}] ({len(buckets[key])} поз.):")
+        if not buckets[key]:
+            print("  (порожньо)")
+        for line in buckets[key]:
+            print(" ", line)
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: lookup
+# ---------------------------------------------------------------------------
+
+def cmd_lookup(args: argparse.Namespace) -> int:
+    q = args.query.strip()
+    if not q:
+        print("Вкажи ID або фрагмент назви для пошуку.")
+        return 1
+
+    q_lower = q.lower()
+    targets: list[Path] = [
+        ADDON_DIR / "Data" / "CookingDB.lua",
+        ADDON_DIR / "Data" / "ProfessionsDB.lua",
+        ADDON_DIR / "Data" / "RecipesDB.lua",
+        ADDON_DIR / "Data" / "TalentBuildsDB.lua",
+        ADDON_DIR / "Data" / "ForeverItemsDB.lua",
+        ADDON_DIR / "Data" / "QuestItemsDB.lua",
+        ADDON_DIR / "Data" / "QuestRouteDB.lua",
+        ADDONS_ROOT / "Mealbook" / "Recipes_Forever.lua",
+        ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "title_table.lua",
+        ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "npc_name_lookups.lua",
+        ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "text_table.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Quest_Texts.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Spawns.lua",
+    ]
+    camelot_dir = ADDONS_ROOT / "WhatsTraining" / "Crafting" / "Recipes" / "Camelot"
+    if camelot_dir.exists():
+        targets.extend(sorted(camelot_dir.glob("*.lua")))
+    fdj_dir = ADDONS_ROOT / "ForeverDungeonJournal"
+    if fdj_dir.exists():
+        targets.extend(sorted(fdj_dir.rglob("*.lua")))
+
+    total_hits = 0
+    for path in targets:
+        if not path.exists():
+            continue
+        file_hits = []
+        with path.open("r", encoding="utf-8", errors="ignore") as fp:
+            for idx, line in enumerate(fp, 1):
+                if q_lower in line.lower():
+                    file_hits.append((idx, line.strip()[:160]))
+                    if len(file_hits) >= 8:
+                        break
+        if file_hits:
+            rel = path.relative_to(ADDONS_ROOT) if path.is_relative_to(ADDONS_ROOT) else path
+            print(f"\n--- {rel} ---")
+            for lno, snippet in file_hits:
+                print(f"  L{lno}: {snippet}")
+                total_hits += 1
+    if total_hits == 0:
+        print(f"Нічого не знайдено за запитом: {q}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: validate
+# ---------------------------------------------------------------------------
+
+def _strip_lua(code: str) -> str:
+    out = []
+    i = 0
+    n = len(code)
+    while i < n:
+        ch = code[i]
+        if code[i:i + 4] == "--[[":
+            end = code.find("]]", i + 4)
+            i = n if end == -1 else end + 2
+            out.append(" ")
+        elif code[i:i + 2] == "--":
+            end = code.find("\n", i + 2)
+            i = n if end == -1 else end
+        elif ch in ('"', "'"):
+            quote = ch
+            i += 1
+            while i < n:
+                if code[i] == "\\":
+                    i += 2
+                elif code[i] == quote:
+                    i += 1
+                    break
+                else:
+                    i += 1
+            out.append(" STR ")
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def cmd_validate(_args: argparse.Namespace) -> int:
+    errors: list[str] = []
+
+    # 1. Check GEMINI.md size (< 24,000 bytes)
+    gemini_path = ADDON_DIR / "GEMINI.md"
+    if not gemini_path.exists():
+        errors.append("Відсутній GEMINI.md у корені MykolaCompanion/")
+    else:
+        gsize = gemini_path.stat().st_size
+        if gsize >= 24000:
+            errors.append(f"GEMINI.md перевищує ліміт 24 КБ ({gsize} байт)")
+        else:
+            print(f"[OK] GEMINI.md знайдено ({gsize} байт < 24000)")
+
+    # 2. Check .toc files exist and parse Lua syntax per file
+    toc_path = ADDON_DIR / "MykolaCompanion.toc"
+    if not toc_path.exists():
+        errors.append("Відсутній MykolaCompanion.toc")
+        lua_files: list[Path] = []
+    else:
+        toc_lines = toc_path.read_text(encoding="utf-8").splitlines()
+        lua_files = []
+        for raw in toc_lines:
+            s = raw.strip()
+            if not s or s.startswith("#"):
+                continue
+            rel = Path(*s.replace("\\", "/").split("/"))
+            full = ADDON_DIR / rel
+            if not full.exists():
+                errors.append(f".toc посилається на неіснуючий файл: {s}")
+            else:
+                lua_files.append(full)
+        print(f"[OK] MykolaCompanion.toc перевірено ({len(lua_files)} модулів)")
+
+    for lf in lua_files:
+        rel = lf.relative_to(ADDON_DIR)
+        try:
+            src = lf.read_text(encoding="utf-8")
+        except UnicodeDecodeError as e:
+            errors.append(f"{rel}: невалідне UTF-8 кодування ({e})")
+            continue
+
+        top_locals = sum(1 for ln in src.splitlines() if ln.startswith("local "))
+        if top_locals >= 150:
+            errors.append(f"{rel}: забагато top-level local ({top_locals}, ліміт Lua 5.1 = 200)")
+
+        bad_glyphs = sorted({ch for ch in src if ord(ch) in (0x25b6, 0x25ba, 0x25bc, 0x25c0, 0x2605, 0x2713, 0x2715, 0x2794)})
+        if bad_glyphs:
+            errors.append(f"{rel}: знайдено символи поза шрифтом WoW FRIZQT: {bad_glyphs}")
+
+        clean = _strip_lua(src)
+        for o, c in (("{", "}"), ("(", ")"), ("[", "]")):
+            if clean.count(o) != clean.count(c):
+                errors.append(f"{rel}: незбалансовані дужки {o}{c} ({clean.count(o)} vs {clean.count(c)})")
+
+        tokens = re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", clean)
+        depth = 0
+        for idx, tok in enumerate(tokens):
+            if tok in ("function", "if", "do"):
+                depth += 1
+            elif tok == "end":
+                depth -= 1
+                if depth < 0:
+                    errors.append(f"{rel}: зайвий 'end' біля токена #{idx}")
+                    break
+        if depth != 0:
+            errors.append(f"{rel}: незакриті блоки function/if/do (глибина={depth})")
+
+    if not errors:
+        print(f"[OK] Синтаксис Lua, UTF-8 і ліміт локалів у всіх {len(lua_files)} файлах: ПРОВОДКА ЧИСТА!")
+
+    # 3. Verify Reagent Safety Invariants
+    dbs = _load_addon_dbs()
+    cook_keys = set(dbs["COOKING_DB"].keys())
+    protected_keys = (
+        set(dbs["ENCHANTING_DB"].keys())
+        | set(dbs["TAILORING_CLOTH_DB"].keys())
+        | set(dbs["PROTECTED_CRAFT_MATS"].keys())
+        | set(dbs["ALWAYS_AUCTION_DB"].keys())
+    )
+    overlap = protected_keys & cook_keys
+    if overlap:
+        errors.append(f"Перетин між COOKING_DB та захищеними профами: {overlap}")
+
+    for eid, body in dbs["ENCHANTING_DB"].items():
+        if isinstance(body, dict) and "vendorAfter" in body and eid != 247786:
+            errors.append(f"Неочікуваний vendorAfter у ENCHANTING_DB[{eid}]")
+
+    must_keep = [12184, 6362, 4603, 12202, 12203, 3712, 3404, 3730, 5471, 12223, 12207, 7974, 12037]
+    for cid in must_keep:
+        entry = dbs["COOKING_DB"].get(cid)
+        if not isinstance(entry, dict):
+            errors.append(f"Відсутній критичний реагент кулінарії Forever: {cid}")
+        elif not entry.get("raidFood") and int(entry.get("maxGrey", 0)) < 280:
+            errors.append(f"Критичний реагент {cid} недостатньо захищений: {entry}")
+
+    actions_src = (ADDON_DIR / "Core" / "Actions.lua").read_text(encoding="utf-8")
+    clf_src = (ADDON_DIR / "Core" / "Classifier.lua").read_text(encoding="utf-8")
+    qeng_src = (ADDON_DIR / "Core" / "QuestEngine.lua").read_text(encoding="utf-8")
+    if "BUYBACK_LIMIT" not in actions_src:
+        errors.append("У Core/Actions.lua відсутній ліміт Buyback (12 слотів)")
+    if "classID == 12" not in clf_src:
+        errors.append("У Core/Classifier.lua відсутній захист квестових речей (classID == 12)")
+    if "IsKeyItem" not in qeng_src or "qm.rep" not in qeng_src:
+        errors.append("У Core/QuestEngine.lua відсутній захист ключів або повторюваних квестів")
+    if len(dbs.get("QUEST_ITEM_LINKS", {})) < 2500 or len(dbs.get("QUEST_META", {})) < 2000:
+        errors.append("Data/QuestItemsDB.lua неповна або не згенерована")
+
+    # 4. Verify Locale parity (enUS / ukUA / ruRU) and DB localization keys
+    loc_en = _load_locale_table("enUS.lua", "en")
+    loc_uk = _load_locale_table("ukUA.lua", "uk")
+    loc_ru = _load_locale_table("ruRU.lua", "ru")
+    if not loc_en or not loc_uk or not loc_ru:
+        errors.append("Не вдалося завантажити одну з локалізацій Locale/*.lua")
+    else:
+        en_keys = set(loc_en.keys())
+        for lname, ltbl in (("ukUA.lua", loc_uk), ("ruRU.lua", loc_ru)):
+            lkeys = set(ltbl.keys())
+            missing = sorted(en_keys - lkeys)
+            extra = sorted(lkeys - en_keys)
+            if missing:
+                errors.append(f"{lname}: відсутні ключі локалізації: {missing[:10]}")
+            if extra:
+                errors.append(f"{lname}: зайві ключі локалізації: {extra[:10]}")
+
+        key_fields_by_db = [
+            ("COOKING_DB", ("rKey",)),
+            ("QUEST_PROTECTED", ("rKey",)),
+            ("ENCHANTING_DB", ("tierKey", "keepKey", "vendorKey")),
+            ("TAILORING_CLOTH_DB", ("labelKey",)),
+            ("ALWAYS_AUCTION_DB", ("rKey",)),
+        ]
+        for db_name, fields in key_fields_by_db:
+            for iid, body in dbs[db_name].items():
+                if not isinstance(body, dict):
+                    continue
+                for f in fields:
+                    k = body.get(f)
+                    if k is not None and k not in loc_en:
+                        errors.append(f"{db_name}[{iid}].{f}='{k}' відсутній у Locale/enUS.lua")
+        for iid, k in dbs["PROTECTED_CRAFT_MATS"].items():
+            if k not in loc_en:
+                errors.append(f"PROTECTED_CRAFT_MATS[{iid}]='{k}' відсутній у Locale/enUS.lua")
+
+    # 4b. Verify ForeverItemsDB exists & all locale keys exist
+    fdb_path = ADDON_DIR / "Data" / "ForeverItemsDB.lua"
+    fdb_count = 0
+    if not fdb_path.exists():
+        errors.append("Відсутній Data/ForeverItemsDB.lua")
+    else:
+        fdb_src = fdb_path.read_text(encoding="utf-8")
+        m_fi = re.search(r"ns\.FOREVER_ITEMS\s*=\s*\{", fdb_src)
+        fdb_tbl = parse_lua_table(fdb_src, m_fi.end() - 1) if m_fi else {}
+        if not isinstance(fdb_tbl, dict) or len(fdb_tbl) < 100:
+            errors.append("Data/ForeverItemsDB.lua неповна або не парситься")
+        else:
+            fdb_count = len(fdb_tbl)
+            if loc_en:
+                for iid, body in fdb_tbl.items():
+                    if isinstance(body, dict) and body.get("key") and body["key"] not in loc_en:
+                        errors.append(f"FOREVER_ITEMS[{iid}].key='{body['key']}' відсутній у Locale/enUS.lua")
+
+    # 5. Verify Forever Talent Builds DB (all 9 classes, exact nodeIDs, maxRanks, sum == 51, splits & locale keys)
+    tdb_path = ADDON_DIR / "Data" / "TalentBuildsDB.lua"
+    tdb_count = 0
+    if not tdb_path.exists():
+        errors.append("Відсутній Data/TalentBuildsDB.lua")
+    else:
+        tdb_src = tdb_path.read_text(encoding="utf-8")
+        m_nodes = re.search(r"ns\.FOREVER_CLASS_NODES\s*=\s*\{", tdb_src)
+        m_builds = re.search(r"ns\.TALENT_BUILDS\s*=\s*\{", tdb_src)
+        fcn = parse_lua_table(tdb_src, m_nodes.end() - 1) if m_nodes else {}
+        tbd = parse_lua_table(tdb_src, m_builds.end() - 1) if m_builds else {}
+        if not isinstance(fcn, dict) or not isinstance(tbd, dict):
+            errors.append("Не вдалося розпарсити FOREVER_CLASS_NODES / TALENT_BUILDS")
+        else:
+            expected_classes = {"PRIEST", "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "SHAMAN", "MAGE", "WARLOCK", "DRUID"}
+            missing_cls = sorted(expected_classes - set(fcn.keys()))
+            if missing_cls:
+                errors.append(f"TalentBuildsDB: відсутні класи у FOREVER_CLASS_NODES: {missing_cls}")
+            for cls in sorted(expected_classes):
+                c_info = fcn.get(cls) or {}
+                c_trees = c_info.get("trees") or {}
+                c_max = c_info.get("maxByNode") or {}
+                node_to_tree = {}
+                for ti in (1, 2, 3):
+                    for nid in (c_trees.get(ti) or []):
+                        node_to_tree[nid] = ti
+                builds = tbd.get(cls) or []
+                if len(builds) < 3:
+                    errors.append(f"TALENT_BUILDS[{cls}]: замало білдів ({len(builds)})")
+                for b in builds:
+                    tdb_count += 1
+                    bid = b.get("id", "?")
+                    nodes_map = b.get("nodes") or {}
+                    order_list = b.get("order") or []
+                    tree_sums = {1: 0, 2: 0, 3: 0}
+                    for nid, rk in nodes_map.items():
+                        if nid not in node_to_tree:
+                            errors.append(f"{bid}: невідомий nodeID {nid} для {cls}")
+                        else:
+                            mr = int(c_max.get(nid, 1))
+                            if not (1 <= int(rk) <= mr):
+                                errors.append(f"{bid}: невалідний ранг {rk} для nodeID {nid} (max={mr})")
+                            tree_sums[node_to_tree[nid]] += int(rk)
+                    tot = sum(tree_sums.values())
+                    if tot != 51:
+                        errors.append(f"{bid}: сума очок {tot} != 51")
+                    calc_split = f"{tree_sums[1]}/{tree_sums[2]}/{tree_sums[3]}"
+                    if b.get("split") != calc_split:
+                        errors.append(f"{bid}: split '{b.get('split')}' != '{calc_split}'")
+                    seen_order = {}
+                    for st in order_list:
+                        snid = st.get("node")
+                        stgt = int(st.get("target", 0))
+                        if snid not in nodes_map:
+                            errors.append(f"{bid}: крок order посилається на відсутній nodeID {snid}")
+                        else:
+                            seen_order[snid] = max(seen_order.get(snid, 0), stgt)
+                    if seen_order != {k: int(v) for k, v in nodes_map.items()}:
+                        errors.append(f"{bid}: order кроки не збігаються з nodes")
+                    if loc_en:
+                        for lk in (b.get("titleKey"), b.get("summaryKey")):
+                            if not lk or lk not in loc_en:
+                                errors.append(f"{bid}: ключ локалі '{lk}' відсутній у Locale/enUS.lua")
+
+    # 5b. Verify PreBisDB.lua (specs, item catalog, slots & locale keys)
+    bis_path = ADDON_DIR / "Data" / "PreBisDB.lua"
+    bis_item_count = 0
+    bis_spec_count = 0
+    if not bis_path.exists():
+        errors.append("Відсутній Data/PreBisDB.lua")
+    else:
+        bis_src = bis_path.read_text(encoding="utf-8")
+        m_specs = re.search(r"ns\.PREBIS_SPECS\s*=\s*\{", bis_src)
+        m_items = re.search(r"ns\.PREBIS_ITEMS\s*=\s*\{", bis_src)
+        m_lists = re.search(r"ns\.PREBIS_LISTS\s*=\s*\{", bis_src)
+        m_slots = re.search(r"ns\.PREBIS_SLOT_ORDER\s*=\s*\{", bis_src)
+        bis_specs = parse_lua_table(bis_src, m_specs.end() - 1) if m_specs else []
+        bis_items = parse_lua_table(bis_src, m_items.end() - 1) if m_items else {}
+        bis_lists = parse_lua_table(bis_src, m_lists.end() - 1) if m_lists else {}
+        bis_slots = parse_lua_table(bis_src, m_slots.end() - 1) if m_slots else []
+        if not isinstance(bis_specs, list) or len(bis_specs) < 21 or not isinstance(bis_items, dict) or not isinstance(bis_lists, dict):
+            errors.append("Data/PreBisDB.lua неповна або не парситься")
+        else:
+            bis_spec_count = len(bis_specs)
+            bis_item_count = len(bis_items)
+            if loc_en:
+                for sk in bis_slots:
+                    if f"BIS_SLOT_{sk}" not in loc_en:
+                        errors.append(f"PreBisDB: відсутній ключ слота BIS_SLOT_{sk}")
+            for sp in bis_specs:
+                sk_name = sp.get("key")
+                tk = sp.get("titleKey")
+                if loc_en and (not tk or tk not in loc_en):
+                    errors.append(f"PreBisDB[{sk_name}]: відсутній ключ локалі '{tk}'")
+                sp_slots = bis_lists.get(sk_name) or {}
+                for slot_k, refs in sp_slots.items():
+                    for ref in (refs or []):
+                        uid = ref.get("u")
+                        if uid not in bis_items:
+                            errors.append(f"PreBisDB[{sk_name}][{slot_k}]: відсутній item uid '{uid}' у PREBIS_ITEMS")
+
+    # 5c. Verify ProfLevelingDB.lua (8 professions, items, and step reagent IDs)
+    pldb_path = ADDON_DIR / "Data" / "ProfLevelingDB.lua"
+    pl_prof_count = 0
+    pl_item_count = 0
+    pl_step_count = 0
+    if not pldb_path.exists():
+        errors.append("Відсутня база Data/ProfLevelingDB.lua")
+    else:
+        pl_src = pldb_path.read_text(encoding="utf-8")
+        m_list = re.search(r"ns\.PROF_CALC_LIST\s*=\s*\{", pl_src)
+        m_items = re.search(r"ns\.PROF_CALC_ITEMS\s*=\s*\{", pl_src)
+        m_steps = re.search(r"ns\.PROF_CALC_STEPS\s*=\s*\{", pl_src)
+        pl_list = parse_lua_table(pl_src, m_list.end() - 1) if m_list else []
+        pl_items = parse_lua_table(pl_src, m_items.end() - 1) if m_items else {}
+        pl_steps = parse_lua_table(pl_src, m_steps.end() - 1) if m_steps else {}
+        if not isinstance(pl_list, list) or len(pl_list) != 8 or not isinstance(pl_items, dict) or not isinstance(pl_steps, dict):
+            errors.append("Data/ProfLevelingDB.lua неповна або не парситься")
+        else:
+            pl_prof_count = len(pl_list)
+            pl_item_count = len(pl_items)
+            for pr in pl_list:
+                pk = pr.get("key")
+                tk = pr.get("titleKey")
+                if loc_en and (not tk or tk not in loc_en):
+                    errors.append(f"ProfLevelingDB[{pk}]: відсутній ключ локалі '{tk}'")
+                steps = pl_steps.get(pk) or []
+                if not steps:
+                    errors.append(f"ProfLevelingDB[{pk}]: порожній список кроків")
+                pl_step_count += len(steps)
+                for st in steps:
+                    for mat in (st.get("mats") or []):
+                        mid = mat.get("id")
+                        if mid not in pl_items:
+                            errors.append(f"ProfLevelingDB[{pk}]: відсутній item {mid} у PROF_CALC_ITEMS")
+
+    # 5d. Verify IconTexture asset exists if declared in .toc
+    if toc_path.exists():
+        m_icon = re.search(r"^##\s*IconTexture:\s*(.+)$", toc_path.read_text(encoding="utf-8"), re.M)
+        if m_icon:
+            tex_ref = m_icon.group(1).strip().replace("/", "\\")
+            prefix = f"Interface\\AddOns\\{ADDON_DIR.name}\\"
+            if tex_ref.lower().startswith(prefix.lower()):
+                rel_tex = tex_ref[len(prefix):]
+                candidates = [
+                    ADDON_DIR / Path(*rel_tex.split("\\")),
+                    ADDON_DIR / Path(*(rel_tex + ".tga").split("\\")),
+                    ADDON_DIR / Path(*(rel_tex + ".blp").split("\\")),
+                ]
+                if not any(c.exists() for c in candidates):
+                    errors.append(f".toc IconTexture не знайдено на диску: {tex_ref}")
+                else:
+                    tga_f = ADDON_DIR / Path(*(rel_tex + ".tga").split("\\"))
+                    if tga_f.exists():
+                        hdr = tga_f.read_bytes()[:18]
+                        if len(hdr) < 18 or hdr[2] != 2 or hdr[16] != 32:
+                            errors.append(f"Іконка {tga_f.name} має бути 32-bit uncompressed RGBA TGA (type=2, bpp=32)")
+
+    if errors:
+        print("\n[ПОМИЛКИ ВАЛІДАЦІЇ]:")
+        for err in errors:
+            print("  x", err)
+        return 1
+
+    print(f"[OK] Локалізація UA/RU/EN ({len(loc_en)} ключів) і всі DB-ключі синхронізовані!")
+    print(f"[OK] База талантів Forever ({tdb_count} білдів на 9 класів, точні nodeID/maxRanks/51 очко): ПРОВОДКА ЧИСТА!")
+    print(f"[OK] База Пре-Рейд BiS Forever ({bis_spec_count} спеків, {bis_item_count} предметів): ПРОВОДКА ЧИСТА!")
+    print(f"[OK] Калькулятор проф Forever ({pl_prof_count} проф, {pl_item_count} рес., {pl_step_count} кроків): ПРОВОДКА ЧИСТА!")
+    print(f"[OK] Іконка аддона MC (MykolaIcon.tga RGBA 32-bit + .toc IconTexture): ПЕРЕВІРЕНО!")
+    print(f"[OK] База знань WoW Forever ({fdb_count} предметів: секрети, табір, ключі, валюта, стартери): ПРОЙДЕНО!")
+    print("[OK] База реагентів і інваріанти безпеки (Інчант, Тканина, 13 рейд-інгредієнтів Forever, Buyback=12): ПРОЙДЕНО!")
+    return 0
+
+
+DB_SYNC_SPECS = [
+    {
+        "out": "Data/RecipesDB.lua",
+        "script": "build_recipes_db.py",
+        "web": False,
+        "sources": [
+            "AtlasLootClassic/Data/Profession.lua",
+            "Mealbook/Recipes_Forever.lua",
+            "ForeverFishing/MasterChefData.lua",
+        ],
+    },
+    {
+        "out": "Data/CookingDB.lua",
+        "script": "sync_forever_db.py",
+        "web": False,
+        "check_only": True,
+        "sources": [
+            "Mealbook/Recipes_Forever.lua",
+        ],
+    },
+    {
+        "out": "Data/QuestItemsDB.lua",
+        "script": "build_quest_db.py",
+        "web": False,
+        "sources": [
+            "DonData/Data/ATT_Quests.lua",
+            "DonData/Data/Extra_Quests.lua",
+            "DonData/Data/Item_Starts.lua",
+            "SpokenQuestsAudioShared_ruRU/generated/title_table.lua",
+        ],
+    },
+    {
+        "out": "Data/QuestRouteDB.lua",
+        "script": "build_route_db.py",
+        "web": False,
+        "sources": [
+            "DonData/Data/ATT_Quests.lua",
+            "DonData/Data/Extra_Quests.lua",
+            "DonData/Data/Quest_Texts.lua",
+            "DonData/Data/Dungeon_Entrances.lua",
+            "OpenMap/Data/Forever/Places.lua",
+            "OpenMap/Data/Forever/FlightData.lua",
+            "Spoken_Places/Data/ruRU/Zones.lua",
+            "Spoken_Places/Data/enUS/Zones.lua",
+            "OpenXP_ruRU/Names.lua",
+            "OpenXP/Data/Travel.lua",
+        ],
+    },
+    {
+        "out": "Data/ForeverItemsDB.lua",
+        "script": "build_forever_items_db.py",
+        "web": False,
+        "sources": [
+            "DonData/Data/Item_Starts.lua",
+            "DonData/Data/ATT_Quests.lua",
+            "DonData/Data/Extra_Quests.lua",
+            "SpokenQuestsAudioShared_ruRU/generated/title_table.lua",
+            "WhatsTraining/Crafting/Recipes/Camelot/*.lua",
+        ],
+    },
+    {
+        "out": "Data/PreBisDB.lua",
+        "script": "build_bis_db.py",
+        "web": True,
+        "sources": [
+            "Dropdon/Data/Drops.lua",
+            "ForeverDungeonJournal/Systems/UndermineReals.lua",
+        ],
+    },
+    {
+        "out": "Data/ProfLevelingDB.lua",
+        "script": "build_prof_calc_db.py",
+        "web": True,
+        "sources": [
+            "AtlasLootClassic/Data/Profession.lua",
+        ],
+    },
+]
+
+
+def _resolve_sync_sources(patterns: list[str]) -> list[Path]:
+    files: list[Path] = []
+    for pat in patterns:
+        if "*" in pat:
+            files.extend(sorted(ADDONS_ROOT.glob(pat)))
+        else:
+            p = ADDONS_ROOT / pat
+            if p.exists():
+                files.append(p)
+    return files
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
+    print("=== АУДИТ ОНОВЛЕНЬ СУСІДНІХ АДДОНІВ ТА АВТОНОМНИХ БД ===")
+    stale_specs: list[dict] = []
+
+    for spec in DB_SYNC_SPECS:
+        out_path = ADDON_DIR / spec["out"]
+        script_path = TOOLS_DIR / spec["script"]
+        src_files = _resolve_sync_sources(spec["sources"])
+
+        out_mtime = out_path.stat().st_mtime if out_path.exists() else 0.0
+        newer_addons: list[str] = []
+        max_src_mtime = 0.0
+        for sf in src_files:
+            mt = sf.stat().st_mtime
+            if mt > max_src_mtime:
+                max_src_mtime = mt
+            if mt > out_mtime:
+                addon_name = sf.relative_to(ADDONS_ROOT).parts[0]
+                if addon_name not in newer_addons:
+                    newer_addons.append(addon_name)
+
+        script_newer = script_path.exists() and script_path.stat().st_mtime > out_mtime and not spec.get("check_only")
+        is_missing = not out_path.exists()
+        is_stale = is_missing or bool(newer_addons) or script_newer
+
+        out_dt = datetime.datetime.fromtimestamp(out_mtime).strftime("%Y-%m-%d %H:%M") if out_mtime else "MISSING"
+        if is_missing:
+            tag = "[MISSING]"
+            detail = "файл БД відсутній"
+        elif newer_addons or script_newer:
+            tag = "[STALE]  "
+            reasons = list(newer_addons)
+            if script_newer:
+                reasons.append(spec["script"])
+            detail = "новіші: " + ", ".join(reasons)
+        else:
+            tag = "[FRESH]  "
+            src_dt = datetime.datetime.fromtimestamp(max_src_mtime).strftime("%Y-%m-%d %H:%M") if max_src_mtime else "-"
+            detail = f"джерела до {src_dt}"
+
+        web_note = " (також foreverchanges.pro з --web)" if spec.get("web") else ""
+        print(f"  {tag} {spec['out']:24s} (збірка: {out_dt}) -> {detail}{web_note}")
+        if is_stale or args.all:
+            stale_specs.append(spec)
+
+    # Upstream metadata snapshot for quick visibility
+    att_file = ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua"
+    if att_file.exists():
+        head = "\n".join(att_file.read_text(encoding="utf-8", errors="ignore").splitlines()[:35])
+        m_meta = re.search(r"ns\.ATT_META\s*=\s*\{([^\}]+)\}", head)
+        if m_meta:
+            print(f"  [DonData] {m_meta.group(1).strip()}")
+
+    sync_script = TOOLS_DIR / "sync_forever_db.py"
+    if sync_script.exists() and not args.apply:
+        res_cook = subprocess.run([sys.executable, str(sync_script)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        last_line = (res_cook.stdout or "").strip().splitlines()[-1:] or [""]
+        print(f"  [Mealbook] {last_line[0]}")
+
+    if args.apply:
+        ran_any = False
+        for spec in stale_specs:
+            if spec.get("web") and not args.web:
+                print(f"\n[SKIP] {spec['out']} потребує мережі (foreverchanges.pro) — додай --web для перезбірки.")
+                continue
+            print(f"\n[RUN] python tools/{spec['script']} ...")
+            proc = subprocess.run([sys.executable, str(TOOLS_DIR / spec["script"])], check=False)
+            if proc.returncode != 0:
+                print(f"[ПОМИЛКА] {spec['script']} завершився з кодом {proc.returncode}")
+                return proc.returncode
+            ran_any = True
+        if args.web and not any(s.get("web") for s in stale_specs):
+            for spec in DB_SYNC_SPECS:
+                if spec.get("web"):
+                    print(f"\n[RUN --web] python tools/{spec['script']} ...")
+                    proc = subprocess.run([sys.executable, str(TOOLS_DIR / spec["script"])], check=False)
+                    if proc.returncode != 0:
+                        return proc.returncode
+                    ran_any = True
+        if ran_any or args.all:
+            print()
+            return cmd_validate(args)
+        print("\n[OK] Усі локальні БД актуальні, перезбірка не знадобилась.")
+        return 0
+
+    local_stale = [s for s in stale_specs if (not s.get("web") or args.web) and not s.get("check_only")]
+    if local_stale:
+        print("\nПідказка: запусти з --apply (або --apply --web для PreBis/ProfCalc), щоб перезібрати застарілі БД та прогнати validate.")
+        if args.strict:
+            return 2
+    return 0
+
+
+def _parse_pkgmeta(pkgmeta_path: Path) -> tuple[str, set[str]]:
+    """Parse package-as name and ignore entries from .pkgmeta without external YAML deps."""
+    package_as = ADDON_DIR.name
+    ignores: set[str] = set()
+    if not pkgmeta_path.exists():
+        return package_as, ignores
+
+    in_ignore = False
+    for raw in pkgmeta_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("package-as:"):
+            package_as = line.split(":", 1)[1].strip() or package_as
+            in_ignore = False
+            continue
+        if line == "ignore:":
+            in_ignore = True
+            continue
+        if in_ignore and line.startswith("-"):
+            entry = line[1:].strip().strip("/").strip("'\"")
+            if entry:
+                ignores.add(entry)
+        elif not raw.startswith((" ", "\t", "-")):
+            in_ignore = False
+    return package_as, ignores
+
+
+def cmd_package(args: argparse.Namespace) -> int:
+    """Валідувати аддон і зібрати чистий CurseForge ZIP у dist/."""
+    rc = cmd_validate(args)
+    if rc != 0:
+        print("Збірку зупинено: validate виявив помилки.", file=sys.stderr)
+        return rc
+
+    toc_path = ADDON_DIR / "MykolaCompanion.toc"
+    toc_text = toc_path.read_text(encoding="utf-8", errors="replace")
+    m_ver = re.search(r"^##\s*Version:\s*(.+)$", toc_text, re.MULTILINE)
+    version = m_ver.group(1).strip() if m_ver else "0.0.0"
+
+    package_as, pkg_ignores = _parse_pkgmeta(ADDON_DIR / ".pkgmeta")
+    skip_names = pkg_ignores | {".pkgmeta", ".gitignore", ".git", "dist", "__pycache__", ".DS_Store", "Thumbs.db"}
+    skip_suffixes = {".pyc", ".pyo", ".bak"}
+
+    files_to_pack: list[tuple[Path, str]] = []
+    raw_bytes = 0
+    for root, dirs, files in os.walk(ADDON_DIR):
+        rel_root = Path(root).relative_to(ADDON_DIR)
+        # Prune ignored directories early
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in skip_names and (rel_root / d).as_posix() not in skip_names
+        )
+        for fname in sorted(files):
+            fpath = Path(root) / fname
+            rel_posix = (rel_root / fname).as_posix() if rel_root != Path(".") else fname
+            if (
+                fname in skip_names
+                or rel_posix in skip_names
+                or fpath.suffix.lower() in skip_suffixes
+            ):
+                continue
+            files_to_pack.append((fpath, f"{package_as}/{rel_posix}"))
+            raw_bytes += fpath.stat().st_size
+
+    out_dir = ADDON_DIR / "dist"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_zip = out_dir / f"{package_as}-{version}.zip"
+
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for fpath, arcname in files_to_pack:
+            zf.write(fpath, arcname)
+
+    zip_bytes = out_zip.stat().st_size
+    print(
+        f"\nPACKAGED OK: {out_zip}\n"
+        f"  Root folder: {package_as}/\n"
+        f"  Files: {len(files_to_pack)} | Uncompressed: {raw_bytes:,} B | ZIP: {zip_bytes:,} B"
+    )
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="MykolaCompanion CLI Toolbox")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("status", help="Показати статус активного персонажа зі SavedVariables")
+    sub.add_parser("audit", help="Аудит сумок і банку за правилами WoW Forever")
+    lp = sub.add_parser("lookup", help="Пошук ID або назви у локальних базах WoW Forever")
+    lp.add_argument("query", help="ID або назва квесту/предмета/рецепта")
+    sub.add_parser("validate", help="Валідація .toc, синтаксису Lua, GEMINI.md та інваріантів")
+    sp = sub.add_parser("sync", help="Перевірка оновлень сусідніх аддонів і перезбірка застарілих БД")
+    sp.add_argument("--apply", action="store_true", help="Автоматично перезібрати застарілі локальні БД і запустити validate")
+    sp.add_argument("--web", action="store_true", help="Також перевірити/перезібрати БД з foreverchanges.pro (PreBisDB, ProfLevelingDB)")
+    sp.add_argument("--all", action="store_true", help="У поєднанні з --apply примусово перезібрати всі БД")
+    sp.add_argument("--strict", action="store_true", help="Повернути код 2, якщо є застарілі БД")
+    sub.add_parser("package", help="Запустити validate і запакувати CurseForge ZIP у dist/")
+
+    args = parser.parse_args()
+    dispatch = {
+        "status": cmd_status,
+        "audit": cmd_audit,
+        "lookup": cmd_lookup,
+        "validate": cmd_validate,
+        "sync": cmd_sync,
+        "package": cmd_package,
+    }
+    return dispatch[args.command](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

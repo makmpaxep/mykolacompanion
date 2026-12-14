@@ -1,0 +1,496 @@
+-- Core\BisEngine.lua: Standalone WoW Forever Level-60 Pre-Raid BiS Engine
+local _, ns = ...
+
+local CLASS_TREE_TO_BIS = {
+    PRIEST  = { [1] = "PRIEST_HOLY",    [2] = "PRIEST_HOLY",     [3] = "PRIEST_SHADOW" },
+    WARRIOR = { [1] = "WARRIOR_DPS",    [2] = "WARRIOR_DPS",     [3] = "WARRIOR_TANK" },
+    PALADIN = { [1] = "PALADIN_HOLY",   [2] = "PALADIN_TANK",    [3] = "PALADIN_RET" },
+    HUNTER  = { [1] = "HUNTER_PVE",     [2] = "HUNTER_PVE",      [3] = "HUNTER_PVE" },
+    ROGUE   = { [1] = "ROGUE_ASSASSIN", [2] = "ROGUE_COMBAT",    [3] = "ROGUE_COMBAT" },
+    SHAMAN  = { [1] = "SHAMAN_ELE",     [2] = "SHAMAN_ENH",      [3] = "SHAMAN_RESTO" },
+    MAGE    = { [1] = "MAGE_ARCANE",    [2] = "MAGE_FIRE",       [3] = "MAGE_FROST" },
+    WARLOCK = { [1] = "WARLOCK_PVE",    [2] = "WARLOCK_PVE",     [3] = "WARLOCK_PVE" },
+    DRUID   = { [1] = "DRUID_BALANCE",  [2] = "DRUID_FERAL",     [3] = "DRUID_RESTO" },
+}
+
+local SRC_COLORS = {
+    drop   = { 0.45, 0.80, 1.00 },
+    vendor = { 1.00, 0.78, 0.25 },
+    quest  = { 0.38, 0.92, 0.55 },
+    craft  = { 0.82, 0.68, 1.00 },
+    world  = { 0.92, 0.62, 0.38 },
+}
+
+local QUALITY_HEX = {
+    [2] = "1eff00",
+    [3] = "0070dd",
+    [4] = "a335ee",
+    [5] = "ff8000",
+}
+
+local reverseItemIndex = nil
+local specLookupCache  = nil
+
+local function GetPlayerFactionShort()
+    local f = UnitFactionGroup and UnitFactionGroup("player")
+    if f == "Alliance" then return "A" end
+    if f == "Horde" then return "H" end
+    return nil
+end
+
+local function EnsureSpecLookup()
+    if specLookupCache then return specLookupCache end
+    specLookupCache = {}
+    for _, sp in ipairs(ns.PREBIS_SPECS or {}) do
+        specLookupCache[sp.key] = sp
+    end
+    return specLookupCache
+end
+
+local function EnsureReverseIndex()
+    if reverseItemIndex then return reverseItemIndex end
+    reverseItemIndex = {}
+    local catalog = ns.PREBIS_ITEMS or {}
+    for specKey, slots in pairs(ns.PREBIS_LISTS or {}) do
+        for slotKey, list in pairs(slots) do
+            for _, ref in ipairs(list) do
+                local item = catalog[ref.u]
+                if item and item.id then
+                    local bucket = reverseItemIndex[item.id]
+                    if not bucket then
+                        bucket = {}
+                        reverseItemIndex[item.id] = bucket
+                    end
+                    table.insert(bucket, {
+                        specKey = specKey,
+                        slotKey = slotKey,
+                        uid     = ref.u,
+                        rank    = ref.r or 99,
+                        panel   = ref.p and true or false,
+                        side    = item.side or "",
+                        unconf  = item.unconf and true or false,
+                    })
+                end
+            end
+        end
+    end
+    return reverseItemIndex
+end
+
+function ns.GetBisSpecsForClass(classFile)
+    local out = {}
+    for _, sp in ipairs(ns.PREBIS_SPECS or {}) do
+        if sp.classFile == classFile then
+            table.insert(out, sp)
+        end
+    end
+    return out
+end
+
+function ns.GetBisSpecInfo(specKey)
+    local map = EnsureSpecLookup()
+    return map[specKey]
+end
+
+function ns.GetBisSpecTitle(specOrKey)
+    local info = (type(specOrKey) == "table") and specOrKey or ns.GetBisSpecInfo(specOrKey)
+    if not info then return tostring(specOrKey or "?") end
+    return ns.L(info.titleKey)
+end
+
+function ns.GetBisSlotLabel(slotKey)
+    return ns.L("BIS_SLOT_" .. tostring(slotKey))
+end
+
+local function DetectPlayerDefaultBisSpec(classFile)
+    local playerCls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or "PRIEST"
+    classFile = classFile or playerCls
+
+    if classFile == playerCls then
+        -- 1. Check live spent talent tabs first (exact current spec!)
+        local bestTree, bestPts = nil, 0
+        local liveTabs = MykolaCharacterData and MykolaCharacterData.talents and MykolaCharacterData.talents.tabs
+        if type(liveTabs) ~= "table" and ns.ReadTalents then
+            local t = ns.ReadTalents()
+            liveTabs = t and t.tabs
+        end
+        if type(liveTabs) == "table" then
+            for idx, tab in ipairs(liveTabs) do
+                local pts = tonumber(tab and tab.points) or 0
+                if pts > bestPts then
+                    bestPts = pts
+                    bestTree = idx
+                end
+            end
+        end
+        if bestTree and CLASS_TREE_TO_BIS[classFile] and CLASS_TREE_TO_BIS[classFile][bestTree] then
+            return CLASS_TREE_TO_BIS[classFile][bestTree]
+        end
+
+        -- 2. Fallback to selected TalentBuildsDB preset
+        if ns.GetSelectedBuildID and ns.PREBIS_BUILD_TO_SPEC then
+            local bID = ns.GetSelectedBuildID(classFile)
+            if bID and ns.PREBIS_BUILD_TO_SPEC[bID] then
+                return ns.PREBIS_BUILD_TO_SPEC[bID]
+            end
+        end
+    end
+
+    local list = ns.GetBisSpecsForClass(classFile)
+    return list[1] and list[1].key or "PRIEST_SHADOW"
+end
+
+function ns.GetSavedBisClassAndSpec()
+    local s = ns.EnsureSettings()
+    local cls = s.bisClass
+    if not cls or #(ns.GetBisSpecsForClass(cls)) == 0 then
+        cls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or "PRIEST"
+    end
+    local byCls = type(s.bisSpecByClass) == "table" and s.bisSpecByClass or nil
+    local specKey = byCls and byCls[cls] or nil
+    local valid = specKey and ns.GetBisSpecInfo(specKey)
+    if not (valid and valid.classFile == cls) then
+        specKey = DetectPlayerDefaultBisSpec(cls)
+    end
+    return cls, specKey, ns.GetBisSpecInfo(specKey)
+end
+
+function ns.SetSavedBisSelection(classFile, specKey)
+    local s = ns.EnsureSettings()
+    if type(s.bisSpecByClass) ~= "table" then
+        s.bisSpecByClass = {}
+    end
+    if classFile and #(ns.GetBisSpecsForClass(classFile)) > 0 then
+        s.bisClass = classFile
+    end
+    local curCls = s.bisClass or (ns.GetPlayerClassFile and ns.GetPlayerClassFile()) or "PRIEST"
+    if specKey then
+        local info = ns.GetBisSpecInfo(specKey)
+        if info then
+            s.bisClass = info.classFile
+            s.bisSpecByClass[info.classFile] = info.key
+        end
+    else
+        if not s.bisSpecByClass[curCls] then
+            s.bisSpecByClass[curCls] = DetectPlayerDefaultBisSpec(curCls)
+        end
+    end
+end
+
+function ns.ResetBisSelectionToMine()
+    local s = ns.EnsureSettings()
+    local playerCls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or "PRIEST"
+    s.bisClass = nil
+    if type(s.bisSpecByClass) == "table" then
+        s.bisSpecByClass[playerCls] = nil
+    end
+end
+
+function ns.IsBisCustomSelection()
+    local cls, specKey = ns.GetSavedBisClassAndSpec()
+    local playerCls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or "PRIEST"
+    if cls ~= playerCls then return true end
+    return specKey ~= DetectPlayerDefaultBisSpec(playerCls)
+end
+
+function ns.GetPlayerOwnedGearMap()
+    local owned = {}
+    -- 1. Equipped slots (1..18)
+    if GetInventoryItemID then
+        for slot = 1, 18 do
+            local iid = GetInventoryItemID("player", slot)
+            if iid and iid > 0 then
+                owned[iid] = "EQUIPPED"
+            end
+        end
+    end
+    -- 2. Bags (0..5 including ReagentBag)
+    if C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
+        for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or 5) do
+            local nSlots = C_Container.GetContainerNumSlots(bag) or 0
+            for slot = 1, nSlots do
+                local iid = C_Container.GetContainerItemID(bag, slot)
+                if iid and iid > 0 and not owned[iid] then
+                    owned[iid] = "BAG"
+                end
+            end
+        end
+    end
+    -- 3. Bank (live if open, otherwise cached SavedVariables bankItems)
+    local bankList = nil
+    if BankFrame and BankFrame:IsShown() and ns.ScanBankDetailed then
+        bankList = ns.ScanBankDetailed()
+    elseif MykolaCharacterData and type(MykolaCharacterData.bankItems) == "table" then
+        bankList = MykolaCharacterData.bankItems
+    end
+    if type(bankList) == "table" then
+        for _, it in ipairs(bankList) do
+            local iid = it and it.id
+            if iid and iid > 0 and not owned[iid] then
+                owned[iid] = "BANK"
+            end
+        end
+    end
+    return owned
+end
+
+local function FormatLocalizedSource(entry, lang)
+    if not entry then return "" end
+    local raw = (lang == "en") and (entry.sEn or entry.sRu or "") or (entry.sRu or entry.sEn or "")
+    if lang == "uk" and raw ~= "" then
+        raw = raw
+            :gsub("Мировой дроп / Аукцион", "Світовий дроп / Аукціон")
+            :gsub("Квест %(данж%):", "Квест (данж):")
+            :gsub("Пиратская Бухта %(Пикс%)", "Пір. Бухта (Пікс)")
+            :gsub("Пиратская Бухта", "Пір. Бухта")
+            :gsub("Реал", "Реалів")
+            :gsub("Портняжное дело", "Портняжка")
+            :gsub("Кузнечное дело", "Ковальство")
+            :gsub("Кожевничество", "Шкірництво")
+            :gsub("Инженерное дело", "Інженерія")
+            :gsub("Алхимия", "Алхімія")
+            :gsub("Наложение чар", "Інчант")
+            :gsub("Репутация:", "Репутація:")
+            :gsub("Нужна репутация", "Потрібна репутація")
+            :gsub("у фракции", "у фракції")
+            :gsub("Дружелюбие", "Дружелюбність")
+            :gsub("Уважение", "Повага")
+            :gsub("Почтение", "Шанування")
+            :gsub("Превознесение", "Піднесення")
+            :gsub("Задание:", "Квест:")
+            :gsub("Продавец:", "Продавець:")
+            :gsub("Требуется:", "Потрібно:")
+            :gsub("Тр:", "Потр:")
+            :gsub("Выкройка:", "Викрійка:")
+            :gsub("Чертёж:", "Креслення:")
+            :gsub("Чертёж в мире", "Креслення у світі")
+            :gsub("Терраса Создателя", "Тераса Творця")
+            :gsub("Храм Атал'Хаккар", "Храм Атал'Хаккар")
+            :gsub("Случайный суффикс", "Випадк. суфікс")
+            :gsub("Игра выбирает его", "Обирається грою")
+            :gsub("суфф%.", "суф.")
+            :gsub("Обычные противники", "Звичайні моби")
+            :gsub("убийств", "вбивств")
+            :gsub("убийства", "вбивства")
+            :gsub("из (%d+)", "з %1")
+            :gsub("с уровня", "з рівня")
+            :gsub("Альянс", "Альянс")
+            :gsub("Орда", "Орда")
+            :gsub("уровень", "рівень")
+    end
+    return raw
+end
+
+function ns.GetBisItemDisplay(uid, entry)
+    entry = entry or (ns.PREBIS_ITEMS and ns.PREBIS_ITEMS[uid])
+    if not entry then
+        return { name = tostring(uid), hex = "ffffff", icon = ns.ICON_FALLBACK, src = "" }
+    end
+    local lang = ns.GetLang and ns.GetLang() or "uk"
+    local hasSuffix = type(uid) == "string" and uid:find(":", 1, true) ~= nil
+    local meta = ns.GetItemMeta and ns.GetItemMeta(entry.id) or {}
+    local fallbackName = (lang == "en") and (entry.en or entry.ru) or (entry.ru or entry.en)
+    local dispName = hasSuffix and fallbackName or (meta.name or fallbackName)
+    if (not dispName or dispName == "") and C_Item and C_Item.RequestLoadItemDataByID then
+        pcall(C_Item.RequestLoadItemDataByID, entry.id)
+    end
+    local q = meta.quality or entry.q or 3
+    local hex = QUALITY_HEX[q] or "ffffff"
+    local icon = (meta.icon and meta.icon ~= ns.ICON_FALLBACK and meta.icon)
+        or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(entry.id))
+        or ns.ICON_FALLBACK
+    return {
+        id      = entry.id,
+        name    = dispName or ("#" .. tostring(entry.id)),
+        link    = meta.link,
+        hex     = hex,
+        q       = q,
+        icon    = icon,
+        src     = FormatLocalizedSource(entry, lang),
+        srcCol  = SRC_COLORS[entry.st or "drop"] or SRC_COLORS.drop,
+        srcType = entry.st or "drop",
+    }
+end
+
+function ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction)
+    local lists = ns.PREBIS_LISTS and ns.PREBIS_LISTS[specKey]
+    local rawList = lists and lists[slotKey] or {}
+    local catalog = ns.PREBIS_ITEMS or {}
+    local pSide = respectFaction and GetPlayerFactionShort() or nil
+    local out = {}
+    for _, ref in ipairs(rawList) do
+        local entry = catalog[ref.u]
+        if entry then
+            local sideOk = (not pSide) or (entry.side == nil) or (entry.side == "") or (entry.side == pSide)
+            local confOk = (not hideUnconf) or (not entry.unconf)
+            if sideOk and confOk then
+                table.insert(out, {
+                    uid   = ref.u,
+                    rank  = #out + 1,
+                    panel = ref.p and true or false,
+                    entry = entry,
+                })
+            end
+        end
+    end
+    return out
+end
+
+function ns.BuildBisRows(opts)
+    opts = opts or {}
+    local s = ns.EnsureSettings()
+    local cls, specKey, specInfo = ns.GetSavedBisClassAndSpec()
+    local hideUnconf = (s.bisHideUnconfirmed ~= false)
+    local respectFaction = (s.bisFilterFaction ~= false)
+    local slotFilter = opts.slotFilter or "ALL"
+    local collapsedSlots = opts.collapsedSlots or {}
+    local query = (opts.query or ""):lower()
+    local owned = ns.GetPlayerOwnedGearMap()
+
+    local rows = {}
+    local totalSlots = 0
+    local bisOwnedSlots = 0
+    local altOwnedSlots = 0
+
+    local catalog = ns.PREBIS_ITEMS or {}
+    for _, slotKey in ipairs(ns.PREBIS_SLOT_ORDER or {}) do
+        if slotFilter == "ALL" or slotFilter == slotKey then
+            local filtered = ns.GetFilteredSlotItems(specKey, slotKey, hideUnconf, respectFaction)
+            if #filtered > 0 then
+                totalSlots = totalSlots + 1
+                local topOwnedState = nil
+                local anyOwnedState = nil
+                for idx, rec in ipairs(filtered) do
+                    local st = owned[rec.entry.id]
+                    if st then
+                        if not anyOwnedState then anyOwnedState = st end
+                        if idx == 1 or rec.panel then
+                            topOwnedState = st
+                        end
+                    end
+                end
+                if topOwnedState then
+                    bisOwnedSlots = bisOwnedSlots + 1
+                elseif anyOwnedState then
+                    altOwnedSlots = altOwnedSlots + 1
+                end
+
+                local slotLabel = ns.GetBisSlotLabel(slotKey)
+                local maxShow = (slotFilter ~= "ALL" or s.bisShowAllAlts == true) and #filtered or math.min(3, #filtered)
+                local isCollapsed = (slotFilter == "ALL") and (collapsedSlots[slotKey] == true)
+
+                local matchedChildren = {}
+                local slotLabelMatch = (query == "") or slotLabel:lower():find(query, 1, true) ~= nil
+                for idx = 1, maxShow do
+                    local rec = filtered[idx]
+                    local disp = ns.GetBisItemDisplay(rec.uid, rec.entry)
+                    local hay = (
+                        (disp.name or "") .. " " ..
+                        (rec.entry.en or "") .. " " ..
+                        (rec.entry.ru or "") .. " " ..
+                        (disp.src or "") .. " " ..
+                        (rec.entry.sEn or "")
+                    ):lower()
+                    if slotLabelMatch or hay:find(query, 1, true) then
+                        table.insert(matchedChildren, {
+                            rowType   = "BIS_ITEM",
+                            slotKey   = slotKey,
+                            slotLabel = slotLabel,
+                            uid       = rec.uid,
+                            id        = rec.entry.id,
+                            link      = disp.link,
+                            rank      = rec.rank,
+                            isBis     = (rec.rank == 1 or (rec.rank == 2 and (slotKey == "FINGER" or slotKey == "TRINKET") and rec.panel)),
+                            panel     = rec.panel,
+                            easy      = rec.entry.easy and true or false,
+                            rare      = rec.entry.rare and true or false,
+                            unconf    = rec.entry.unconf and true or false,
+                            side      = rec.entry.side or "",
+                            name      = disp.name,
+                            hex       = disp.hex,
+                            icon      = disp.icon,
+                            src       = disp.src,
+                            srcCol    = disp.srcCol,
+                            srcType   = disp.srcType,
+                            owned     = owned[rec.entry.id],
+                            entry     = rec.entry,
+                            specKey   = specKey,
+                        })
+                    end
+                end
+
+                if #matchedChildren > 0 or slotLabelMatch then
+                    local topEntry = filtered[1].entry
+                    local topDisp = ns.GetBisItemDisplay(filtered[1].uid, topEntry)
+                    table.insert(rows, {
+                        rowType       = "BIS_SLOT",
+                        slotKey       = slotKey,
+                        slotLabel     = slotLabel,
+                        isCollapsed   = isCollapsed,
+                        totalAlts     = #filtered,
+                        shownAlts     = #matchedChildren,
+                        topOwnedState = topOwnedState,
+                        anyOwnedState = anyOwnedState,
+                        topName       = topDisp.name,
+                        topHex        = topDisp.hex,
+                        topIcon       = topDisp.icon,
+                        topID         = topEntry.id,
+                    })
+                    if not isCollapsed then
+                        for _, ch in ipairs(matchedChildren) do
+                            table.insert(rows, ch)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return rows, {
+        classFile     = cls,
+        specKey       = specKey,
+        specInfo      = specInfo,
+        totalSlots    = totalSlots,
+        bisOwnedSlots = bisOwnedSlots,
+        altOwnedSlots = altOwnedSlots,
+    }
+end
+
+function ns.GetItemBisMatches(itemID, classFile)
+    if type(itemID) ~= "number" or itemID <= 0 then return nil end
+    local idx = EnsureReverseIndex()
+    local raw = idx[itemID]
+    if not raw or #raw == 0 then return nil end
+
+    local s = ns.EnsureSettings()
+    local playerCls = classFile or (ns.GetPlayerClassFile and ns.GetPlayerClassFile()) or "PRIEST"
+    local pSide = (s.bisFilterFaction ~= false) and GetPlayerFactionShort() or nil
+    local hideUnconf = (s.bisHideUnconfirmed ~= false)
+
+    local bestBySpec = {}
+    for _, m in ipairs(raw) do
+        local info = ns.GetBisSpecInfo(m.specKey)
+        if info and info.classFile == playerCls then
+            local sideOk = (not pSide) or (m.side == "") or (m.side == pSide)
+            local confOk = (not hideUnconf) or (not m.unconf)
+            if sideOk and confOk then
+                local prev = bestBySpec[m.specKey]
+                if not prev or m.rank < prev.rank then
+                    bestBySpec[m.specKey] = m
+                end
+            end
+        end
+    end
+
+    local out = {}
+    for _, m in pairs(bestBySpec) do
+        if m.rank <= 4 then
+            table.insert(out, m)
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return tostring(a.specKey) < tostring(b.specKey)
+    end)
+    return (#out > 0) and out or nil
+end

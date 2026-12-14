@@ -1,0 +1,1489 @@
+-- UI/BagOverlays.lua: Border-Only Skill-Up Highlights + Top-Left Class/Spec Food Marker on Bags, Bank & Tooltips
+local _, ns = ...
+
+local DIFF = ns.DIFF
+local F_TIER = ns.FOOD_TIER
+local Q_TIER = ns.QUEST_TAIL_TIER
+local EDGE = 2
+local FRAMES_MAX = 13
+local BANK_SLOTS = 28
+local BAG_ADDON_PREFIXES = { "BagnonContainerItem", "BagnonItemSlot", "BagnonBankItem" }
+
+local hooksInstalled = false
+local hookedBankObjs = {}
+local tooltipHooked  = false
+local activeOverlays = {}
+local activeFoodCorners = {}
+local activeQuestCorners = {}
+local activeBagTints = {}
+local activeMerchantCorners = {}
+local activeShowQuest = true
+local activeShowRecipes = true
+local activeShowBagTint = true
+local bagTintCache = {}
+local merchantHooksInstalled = false
+local merchantRetryPending = false
+
+local function GetSlotItemID(bag, slot)
+    if type(bag) ~= "number" or type(slot) ~= "number" or slot <= 0 then
+        return nil
+    end
+    if C_Container and C_Container.GetContainerItemID then
+        local ok, id = pcall(C_Container.GetContainerItemID, bag, slot)
+        if ok and id then return id end
+    elseif GetContainerItemID then
+        local ok, id = pcall(GetContainerItemID, bag, slot)
+        if ok and id then return id end
+    end
+    return nil
+end
+
+local function SafeCallNum(obj, methodName)
+    local fn = obj and obj[methodName]
+    if type(fn) ~= "function" then return nil end
+    local ok, val = pcall(fn, obj)
+    if ok and type(val) == "number" then return val end
+    return nil
+end
+
+local function SafePosNum(obj, methodName)
+    local val = SafeCallNum(obj, methodName)
+    if val and val > 0 then return val end
+    return nil
+end
+
+local function PosField(obj, fieldName)
+    local val = obj and obj[fieldName]
+    if type(val) == "number" and val > 0 then return val end
+    return nil
+end
+
+local function ReadSlotNumber(btn)
+    if not btn then return nil end
+    return SafePosNum(btn, "GetSlotID")
+        or PosField(btn, "slotID")
+        or PosField(btn, "slotIndex")
+        or PosField(btn, "slot")
+        or SafePosNum(btn, "GetContainerSlotID")
+        or SafePosNum(btn, "GetSlot")
+        or SafePosNum(btn, "GetID")
+end
+
+local function ReadExplicitBag(btn)
+    if not btn then return nil end
+    local bag = SafeCallNum(btn, "GetBagID")
+        or (type(btn.bagID) == "number" and btn.bagID)
+        or (type(btn.bag) == "number" and btn.bag)
+        or (type(btn.containerID) == "number" and btn.containerID)
+        or SafeCallNum(btn, "GetBankTabID")
+        or (type(btn.bankTabID) == "number" and btn.bankTabID)
+        or SafeCallNum(btn, "GetBag")
+        or SafeCallNum(btn, "GetContainerID")
+    if type(bag) == "number" then
+        return bag
+    end
+    local parent = btn.GetParent and btn:GetParent()
+    if parent then
+        bag = SafeCallNum(parent, "GetBagID")
+            or (type(parent.bagID) == "number" and parent.bagID)
+            or (type(parent.bag) == "number" and parent.bag)
+            or SafeCallNum(parent, "GetBankTabID")
+            or (type(parent.bankTabID) == "number" and parent.bankTabID)
+        if type(bag) == "number" then
+            return bag
+        end
+        local bf = rawget(_G, "BankFrame")
+        local bsf = rawget(_G, "BankSlotsFrame")
+        local ui = rawget(_G, "UIParent")
+        if parent ~= bf and parent ~= bsf and parent ~= ui then
+            local pid = SafeCallNum(parent, "GetID")
+            if type(pid) == "number" and pid ~= 0 then
+                return pid
+            end
+        end
+    end
+    return nil
+end
+
+local function GetButtonBagAndSlot(btn, fallbackBag)
+    if not btn then return nil, nil end
+    local slot = ReadSlotNumber(btn)
+    local bag = ReadExplicitBag(btn)
+    if type(bag) ~= "number" and type(fallbackBag) == "number" then
+        bag = fallbackBag
+    end
+    if (not bag or not slot) and type(btn.GetSlotAndBagID) == "function" then
+        local ok, s, b = pcall(btn.GetSlotAndBagID, btn)
+        if ok then
+            if not slot and type(s) == "number" and s > 0 then slot = s end
+            if type(bag) ~= "number" and type(b) == "number" then bag = b end
+        end
+    end
+    return bag, slot
+end
+
+local function ResolveItemIDFromLocation(loc)
+    if not loc then return nil end
+    if type(loc.GetBagAndSlot) == "function" then
+        local okBS, b, s = pcall(loc.GetBagAndSlot, loc)
+        if okBS then
+            local id = GetSlotItemID(b, s)
+            if id then return id end
+        end
+    end
+    if C_Item and C_Item.GetItemID then
+        local okId, lid = pcall(C_Item.GetItemID, loc)
+        if okId and type(lid) == "number" and lid > 0 then
+            return lid
+        end
+    end
+    return nil
+end
+
+local function ResolveButtonItemID(btn, fallbackBag)
+    if not btn then return nil end
+
+    -- 1. Explicit per-button / parent bag + positive slot
+    local slot = ReadSlotNumber(btn)
+    local explicitBag = ReadExplicitBag(btn)
+    if type(explicitBag) == "number" and slot then
+        local itemID = GetSlotItemID(explicitBag, slot)
+        if itemID then return itemID end
+    end
+
+    -- 2. Modern 16001 ItemLocation (method or field)
+    if type(btn.GetItemLocation) == "function" then
+        local okLoc, loc = pcall(btn.GetItemLocation, btn)
+        if okLoc and loc then
+            local lid = ResolveItemIDFromLocation(loc)
+            if lid then return lid end
+        end
+    end
+    if btn.itemLocation then
+        local lid = ResolveItemIDFromLocation(btn.itemLocation)
+        if lid then return lid end
+    end
+
+    -- 3. Direct itemID / itemLink cached on the button
+    local directID = SafePosNum(btn, "GetItemID") or PosField(btn, "itemID")
+    if directID then
+        return directID
+    end
+    local link
+    if type(btn.GetItemLink) == "function" then
+        local okLink, retLink = pcall(btn.GetItemLink, btn)
+        if okLink and type(retLink) == "string" then
+            link = retLink
+        end
+    end
+    link = link
+        or (type(btn.itemLink) == "string" and btn.itemLink)
+        or (type(btn.link) == "string" and btn.link)
+    if type(link) == "string" then
+        local lid = tonumber(link:match("item:(%d+)"))
+        if lid and lid > 0 then return lid end
+    end
+
+    -- 4. Classic fallback (e.g. BankFrameItem1..28 -> bag -1)
+    local bag, finalSlot = GetButtonBagAndSlot(btn, fallbackBag)
+    return GetSlotItemID(bag, finalSlot)
+end
+
+local function MakeEdge(frame, p1, p2, w, h)
+    local t = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetColorTexture(1, 1, 1, 1)
+    t:SetPoint(p1, frame, p1, 0, 0)
+    t:SetPoint(p2, frame, p2, 0, 0)
+    if w then t:SetWidth(w) end
+    if h then t:SetHeight(h) end
+    return t
+end
+
+-- Border-ONLY overlay (NO corner square!)
+local function GetOrCreateOverlay(btn)
+    local o = btn._mykolaSkillBorder
+    if o then return o end
+
+    o = CreateFrame("Frame", nil, btn)
+    o:SetAllPoints(btn)
+    if o.SetFrameLevel and btn.GetFrameLevel then
+        o:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 14)
+    end
+    if o.EnableMouse then
+        o:EnableMouse(false)
+    end
+
+    o.edges = {
+        MakeEdge(o, "TOPLEFT",    "TOPRIGHT",    nil,  EDGE),
+        MakeEdge(o, "BOTTOMLEFT", "BOTTOMRIGHT", nil,  EDGE),
+        MakeEdge(o, "TOPLEFT",    "BOTTOMLEFT",  EDGE, nil),
+        MakeEdge(o, "TOPRIGHT",   "BOTTOMRIGHT", EDGE, nil),
+    }
+    o:Hide()
+    btn._mykolaSkillBorder = o
+    return o
+end
+
+local function ApplyBorderColor(overlay, color)
+    for _, edge in ipairs(overlay.edges) do
+        edge:SetColorTexture(color[1], color[2], color[3], color[4] or 0.95)
+    end
+end
+
+-- Shared corner-square factory: TOPLEFT = food/cooking, BOTTOMLEFT = quest tails (leaves TOPRIGHT for Leveldon, BOTTOMRIGHT for stack counts)
+local function GetOrCreateCornerMarker(btn, propName, point, offX, offY)
+    local c = btn[propName]
+    if c then return c end
+
+    c = CreateFrame("Frame", nil, btn)
+    c:SetSize(10, 10)
+    c:SetPoint(point, btn, point, offX, offY)
+    if c.SetFrameLevel and btn.GetFrameLevel then
+        c:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 15)
+    end
+    if c.EnableMouse then
+        c:EnableMouse(false)
+    end
+
+    local bg = c:CreateTexture(nil, "OVERLAY", nil, 6)
+    bg:SetAllPoints(c)
+    bg:SetColorTexture(0, 0, 0, 0.92)
+    c.bg = bg
+
+    local fill = c:CreateTexture(nil, "OVERLAY", nil, 7)
+    fill:SetSize(8, 8)
+    fill:SetPoint("CENTER", c, "CENTER", 0, 0)
+    fill:SetColorTexture(0.12, 0.90, 1.00, 1.00)
+    c.fill = fill
+
+    c:Hide()
+    btn[propName] = c
+    return c
+end
+
+local function GetOrCreateBagTint(btn)
+    local tex = btn._mykolaBagTint
+    if tex then return tex end
+
+    tex = btn:CreateTexture(nil, "ARTWORK", nil, 3)
+    tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    tex:Hide()
+    btn._mykolaBagTint = tex
+    return tex
+end
+
+local function GetBagTintColor(bag)
+    if type(bag) ~= "number" then return nil end
+    local cached = bagTintCache[bag]
+    if cached ~= nil then
+        return (cached ~= false) and cached or nil
+    end
+
+    local color = nil
+    local reagentBankID = (Enum and Enum.BagIndex and Enum.BagIndex.Reagentbank) or rawget(_G, "REAGENTBANK_CONTAINER")
+    local reagentBagID = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or ns.REAGENT_BAG or 5
+    if bag == reagentBagID or (type(reagentBankID) == "number" and bag == reagentBankID) then
+        color = ns.BAG_REAGENT_TINT
+    elseif bag >= 1 then
+        local getFree = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
+        local band = bit and bit.band
+        if getFree and band then
+            local ok, _, bagFamily = pcall(getFree, bag)
+            if ok and type(bagFamily) == "number" and bagFamily > 0 then
+                for _, entry in ipairs(ns.BAG_FAMILY_TINTS or {}) do
+                    if band(bagFamily, entry.mask) ~= 0 then
+                        color = entry.color
+                        break
+                    end
+                end
+                if not color and bag <= 4 and band(bagFamily, 0x7900) == 0 then
+                    color = ns.BAG_CUSTOM_TINT
+                end
+            end
+        end
+    end
+
+    bagTintCache[bag] = color or false
+    return color
+end
+
+local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
+    if not btn then return end
+    local existing = btn._mykolaSkillBorder
+    local existingFood = btn._mykolaFoodCorner
+    local existingQuest = btn._mykolaQuestCorner
+    local existingTint = btn._mykolaBagTint
+
+    if btn.IsShown and not btn:IsShown() then
+        if existing then existing:Hide() end
+        if existingFood then existingFood:Hide() end
+        if existingQuest then existingQuest:Hide() end
+        if existingTint then existingTint:Hide() end
+        return
+    end
+
+    -- 0. Specialty container slot tint (works on empty slots too & even if skill borders are disabled)
+    local shownTint = false
+    if activeShowBagTint and not btn.isBag and not btn.InventorySlotName then
+        local slotBag = ReadExplicitBag(btn)
+        if type(slotBag) ~= "number" and type(fallbackBag) == "number" then
+            slotBag = fallbackBag
+        end
+        local tColor = GetBagTintColor(slotBag)
+        if tColor then
+            local tex = GetOrCreateBagTint(btn)
+            tex:SetColorTexture(tColor[1], tColor[2], tColor[3], tColor[4] or 0.24)
+            tex:Show()
+            activeBagTints[tex] = true
+            shownTint = true
+        end
+    end
+    if not shownTint and existingTint then
+        existingTint:Hide()
+    end
+
+    if not enabled then
+        if existing then existing:Hide() end
+        if existingFood then existingFood:Hide() end
+        if existingQuest then existingQuest:Hide() end
+        return
+    end
+
+    local itemID = ResolveButtonItemID(btn, fallbackBag)
+    if not itemID then
+        if existing then existing:Hide() end
+        if existingFood then existingFood:Hide() end
+        if existingQuest then existingQuest:Hide() end
+        return
+    end
+
+    -- 1. Profession skill-up border
+    local shownSkill = false
+    if ns.IsCraftReagentItem(itemID) then
+        local profEval = ns.EvaluateItemSkillUp(itemID, profRanks)
+        local diff = (profEval and profEval.diff) or DIFF.NONE
+        local color = ns.DIFF_COLORS and ns.DIFF_COLORS[diff]
+        if color then
+            local o = GetOrCreateOverlay(btn)
+            ApplyBorderColor(o, color)
+            o:Show()
+            activeOverlays[o] = true
+            shownSkill = true
+        end
+    end
+    if not shownSkill and existing then
+        existing:Hide()
+    end
+
+    -- 2. Independent Top-Left square for class/spec-relevant food, cooking ingredients, OR unlearned useful recipes
+    local shownFood = false
+    if showFood and ns.EvaluateFoodForPlayer then
+        local foodEval = ns.EvaluateFoodForPlayer(itemID)
+        local fColor = foodEval and foodEval.tier and foodEval.tier > (F_TIER and F_TIER.NONE or 0)
+            and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[foodEval.tier]
+        if fColor then
+            local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", "TOPLEFT", 1, -1)
+            fc.fill:SetColorTexture(fColor[1], fColor[2], fColor[3], fColor[4] or 1.0)
+            fc:Show()
+            activeFoodCorners[fc] = true
+            shownFood = true
+        end
+    end
+    if not shownFood and activeShowRecipes and ns.EvaluateRecipeForPlayer then
+        local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+        local recipeClass = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+        if getInst and select(6, getInst(itemID)) == recipeClass then
+            local bag, finalSlot = GetButtonBagAndSlot(btn, fallbackBag)
+            local recEval = ns.EvaluateRecipeForPlayer(itemID, nil, nil, nil, bag, finalSlot)
+            local rColor = recEval and recEval.tier and recEval.tier > (F_TIER and F_TIER.NONE or 0)
+                and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[recEval.tier]
+            if rColor then
+                local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", "TOPLEFT", 1, -1)
+                fc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
+                fc:Show()
+                activeFoodCorners[fc] = true
+                shownFood = true
+            end
+        end
+    end
+    if not shownFood and existingFood then
+        existingFood:Hide()
+    end
+
+    -- 3. Independent Bottom-Left square for completed quest leftovers (Red) or forgotten quest items (Yellow)
+    local shownQuest = false
+    if activeShowQuest and ns.EvaluateQuestItem then
+        local qEval = ns.EvaluateQuestItem(itemID)
+        local qColor = qEval and qEval.tier and qEval.tier > (Q_TIER and Q_TIER.NONE or 0)
+            and ns.QUEST_TAIL_COLORS and ns.QUEST_TAIL_COLORS[qEval.tier]
+        if qColor then
+            local qc = GetOrCreateCornerMarker(btn, "_mykolaQuestCorner", "BOTTOMLEFT", 1, 1)
+            qc.fill:SetColorTexture(qColor[1], qColor[2], qColor[3], qColor[4] or 1.0)
+            qc:Show()
+            activeQuestCorners[qc] = true
+            shownQuest = true
+        end
+    end
+    if not shownQuest and existingQuest then
+        existingQuest:Hide()
+    end
+end
+
+local function ScanContainerFrame(fr, fallbackIdx, profRanks, enabled, showFood, fallbackBag, seen)
+    if not (fr and fr.IsShown and fr:IsShown()) then return false end
+
+    if type(fallbackBag) ~= "number" and fr ~= rawget(_G, "ContainerFrameCombinedBags") then
+        local frID = SafeCallNum(fr, "GetID")
+        if type(frID) == "number" then
+            fallbackBag = frID
+        end
+    end
+
+    local function Visit(btn)
+        if type(btn) == "table" and (not seen or not seen[btn]) then
+            if seen then seen[btn] = true end
+            UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
+            return true
+        end
+        return false
+    end
+
+    if type(fr.ForEachFrame) == "function" then
+        local visitedAny = false
+        pcall(fr.ForEachFrame, fr, function(btn)
+            if Visit(btn) then visitedAny = true end
+        end)
+        if visitedAny then return true end
+    end
+
+    if fr.EnumerateValidItems then
+        local ok, iter, state, init = pcall(fr.EnumerateValidItems, fr)
+        if ok and type(iter) == "function" then
+            local visitedAny = false
+            for a, b in iter, state, init do
+                local btn = (type(b) == "table" and b) or (type(a) == "table" and a)
+                if Visit(btn) then visitedAny = true end
+            end
+            if visitedAny then return true end
+        end
+    end
+
+    if type(fr.Items) == "table" then
+        local visitedAny = false
+        for _, btn in ipairs(fr.Items) do
+            if Visit(btn) then visitedAny = true end
+        end
+        if visitedAny then return true end
+    end
+
+    if fr.itemButtonPool and fr.itemButtonPool.EnumerateActive then
+        local ok, iter, state, init = pcall(fr.itemButtonPool.EnumerateActive, fr.itemButtonPool)
+        if ok and type(iter) == "function" then
+            local visitedAny = false
+            for a, b in iter, state, init do
+                local btn = (type(b) == "table" and b) or (type(a) == "table" and a)
+                if Visit(btn) then visitedAny = true end
+            end
+            if visitedAny then return true end
+        end
+    end
+
+    local bagID = fr.GetID and fr:GetID()
+    if type(bagID) ~= "number" or not fallbackIdx then return false end
+    local size = tonumber(fr.size)
+    if not size then
+        local getN = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+        size = getN and tonumber(getN(bagID)) or 0
+    end
+    local prefix = "ContainerFrame" .. fallbackIdx .. "Item"
+    for j = 1, size do
+        local btn = rawget(_G, prefix .. j)
+        if btn then
+            Visit(btn)
+        end
+    end
+    return true
+end
+
+local function IsNonSlotBankChrome(obj, name)
+    if obj.isBag or obj.InventorySlotName then return true end
+    if type(name) ~= "string" then return false end
+    if name:find("Close", 1, true) or name:find("Purchase", 1, true)
+        or name:find("Sort", 1, true) or name:find("Search", 1, true)
+        or name:find("Money", 1, true) then
+        return true
+    end
+    if name:match("^BankFrameBag%d+$") or name:match("Tab%d+$") or name:match("TabButton%d*$") then
+        return true
+    end
+    return false
+end
+
+local function IsLikelyBankItemButton(obj)
+    if not obj or not (obj.IsShown and obj:IsShown()) then return false end
+    local name = obj.GetName and obj:GetName()
+    if IsNonSlotBankChrome(obj, name) then return false end
+
+    local isBtn = (obj.IsObjectType and (obj:IsObjectType("Button") or obj:IsObjectType("CheckButton")))
+        or (type(obj.GetItemLocation) == "function")
+        or (obj.itemLocation ~= nil)
+        or (type(obj.GetBagID) == "function")
+        or (type(obj.GetItemID) == "function")
+    if not isBtn then return false end
+
+    local hasSlotCue = (type(obj.GetBagID) == "function")
+        or (type(obj.GetItemLocation) == "function")
+        or (obj.itemLocation ~= nil)
+        or (type(obj.GetBankTabID) == "function")
+        or (type(obj.GetItemID) == "function")
+        or (type(obj.itemID) == "number")
+        or (type(obj.slotID) == "number")
+        or (type(obj.slotIndex) == "number")
+        or (obj.icon ~= nil)
+        or (obj.Icon ~= nil)
+        or (obj.IconBorder ~= nil)
+        or (obj.Count ~= nil)
+        or (type(obj.UpdateTooltip) == "function")
+    if not hasSlotCue then return false end
+
+    local w = obj.GetWidth and obj:GetWidth() or 0
+    return w >= 16 and w <= 64
+end
+
+local function ScanBankChildren(frame, fallbackBag, profRanks, enabled, showFood, seen, depth)
+    if not frame or depth > 10 or seen[frame] then return end
+    seen[frame] = true
+    if frame.IsShown and not frame:IsShown() then return end
+
+    if frame.EnumerateValidItems or type(frame.Items) == "table" or frame.itemButtonPool or type(frame.ForEachFrame) == "function" then
+        ScanContainerFrame(frame, nil, profRanks, enabled, showFood, fallbackBag, seen)
+    end
+    if type(frame.GetFrames) == "function" then
+        local okF, frames = pcall(frame.GetFrames, frame)
+        if okF and type(frames) == "table" then
+            for _, child in ipairs(frames) do
+                if IsLikelyBankItemButton(child) and not seen[child] then
+                    seen[child] = true
+                    UpdateButton(child, fallbackBag, profRanks, enabled, showFood)
+                else
+                    ScanBankChildren(child, fallbackBag, profRanks, enabled, showFood, seen, depth + 1)
+                end
+            end
+        end
+    end
+
+    if type(frame.GetChildren) == "function" then
+        local n = frame.GetNumChildren and frame:GetNumChildren() or 0
+        if n > 0 then
+            for i = 1, n do
+                local child = select(i, frame:GetChildren())
+                if child then
+                    if IsLikelyBankItemButton(child) and not seen[child] then
+                        seen[child] = true
+                        UpdateButton(child, fallbackBag, profRanks, enabled, showFood)
+                    else
+                        ScanBankChildren(child, fallbackBag, profRanks, enabled, showFood, seen, depth + 1)
+                    end
+                end
+            end
+        end
+    end
+end
+
+function ns.DebugBankHierarchy()
+    local bf = rawget(_G, "BankFrame")
+    if not bf then
+        print("|cff00ccff[Mykola]|r BankFrame = nil")
+        return
+    end
+    local utilCount = 0
+    if type(rawget(_G, "ContainerFrameUtil_EnumerateContainerFrames")) == "function" then
+        local okU, iter, s, init = pcall(_G.ContainerFrameUtil_EnumerateContainerFrames)
+        if okU and type(iter) == "function" then
+            for _ in iter, s, init do utilCount = utilCount + 1 end
+        end
+    end
+    print(string.format("|cff00ccff[Mykola BankDebug]|r shown=%s children=%s BankPanel=%s BankSlots=%s Item1=%s utilFrames=%d",
+        tostring(bf:IsShown()), tostring(bf.GetNumChildren and bf:GetNumChildren() or 0),
+        tostring(bf.BankPanel ~= nil), tostring(rawget(_G, "BankSlotsFrame") ~= nil),
+        tostring(rawget(_G, "BankFrameItem1") ~= nil), utilCount))
+    local seen = {}
+    local found = 0
+    local function Probe(fr, d)
+        if not fr or d > 8 or seen[fr] or found >= 6 then return end
+        seen[fr] = true
+        if IsLikelyBankItemButton(fr) then
+            found = found + 1
+            local b, s = GetButtonBagAndSlot(fr, -1)
+            local iid = ResolveButtonItemID(fr, -1)
+            local p = fr.GetParent and fr:GetParent()
+            local pname = p and p.GetName and p:GetName() or "<anon>"
+            print(string.format("  btn#%d d=%d name=%s parent=%s bag=%s slot=%s id=%s getID=%s hasLoc=%s",
+                found, d, tostring(fr.GetName and fr:GetName() or "<anon>"), tostring(pname),
+                tostring(b), tostring(s), tostring(iid),
+                tostring(SafeCallNum(fr, "GetID")),
+                tostring(type(fr.GetItemLocation) == "function" or fr.itemLocation ~= nil)))
+            return
+        end
+        if type(fr.GetChildren) == "function" then
+            local n = fr.GetNumChildren and fr:GetNumChildren() or 0
+            for i = 1, n do
+                Probe(select(i, fr:GetChildren()), d + 1)
+            end
+        end
+    end
+    Probe(bf, 0)
+    if found == 0 then
+        local dumpSeen, dumped = {}, 0
+        local function DumpTree(fr, d)
+            if not fr or d > 6 or dumpSeen[fr] or dumped >= 24 then return end
+            dumpSeen[fr] = true
+            if fr.IsShown and not fr:IsShown() then return end
+            dumped = dumped + 1
+            local w = tonumber(fr.GetWidth and fr:GetWidth() or 0) or 0
+            local h = tonumber(fr.GetHeight and fr:GetHeight() or 0) or 0
+            print(string.format("  d=%d name=%s type=%s id=%s %.0fx%.0f enum=%s items=%s frames=%s",
+                d, tostring(fr.GetName and fr:GetName() or "<anon>"),
+                tostring(fr.GetObjectType and fr:GetObjectType() or "?"),
+                tostring(SafeCallNum(fr, "GetID")), w, h,
+                tostring(type(fr.EnumerateValidItems) == "function"),
+                tostring(type(fr.Items) == "table"),
+                tostring(type(fr.GetFrames) == "function" or type(fr.ForEachFrame) == "function")))
+            if type(fr.GetChildren) == "function" then
+                local n = fr.GetNumChildren and fr:GetNumChildren() or 0
+                for i = 1, math.min(n, 20) do
+                    DumpTree(select(i, fr:GetChildren()), d + 1)
+                end
+            end
+        end
+        DumpTree(bf, 0)
+    end
+end
+
+function ns.RefreshBagOverlays()
+    local settings = ns.EnsureSettings()
+    local enabled = settings.showBagOverlays ~= false
+    local showFood = enabled and (settings.showFoodMarkers ~= false)
+    activeShowQuest = enabled and (settings.showQuestMarkers ~= false)
+    activeShowRecipes = (settings.showRecipeMarkers ~= false)
+    activeShowBagTint = (settings.showSpecBagTint ~= false)
+    bagTintCache = {}
+
+    for o in pairs(activeOverlays) do
+        o:Hide()
+        activeOverlays[o] = nil
+    end
+    for fc in pairs(activeFoodCorners) do
+        fc:Hide()
+        activeFoodCorners[fc] = nil
+    end
+    for qc in pairs(activeQuestCorners) do
+        qc:Hide()
+        activeQuestCorners[qc] = nil
+    end
+    for tex in pairs(activeBagTints) do
+        tex:Hide()
+        activeBagTints[tex] = nil
+    end
+    if not enabled and not activeShowBagTint then
+        return
+    end
+
+    local maxFrames = math.max(FRAMES_MAX, tonumber(rawget(_G, "NUM_TOTAL_BAG_FRAMES")) or 0, tonumber(rawget(_G, "NUM_CONTAINER_FRAMES")) or 0)
+
+    -- Fast bailout: if no bag or bank window is currently visible, do zero work!
+    local combined = rawget(_G, "ContainerFrameCombinedBags")
+    local bankFrame = rawget(_G, "BankFrame")
+    local accountBank = rawget(_G, "AccountBankPanel")
+    local hasAddonBtns = rawget(_G, BAG_ADDON_PREFIXES[1] .. "1")
+        or rawget(_G, BAG_ADDON_PREFIXES[2] .. "1")
+        or rawget(_G, BAG_ADDON_PREFIXES[3] .. "1")
+    local anyOpen = (combined and combined:IsShown())
+        or (bankFrame and bankFrame:IsShown())
+        or (accountBank and accountBank:IsShown())
+        or hasAddonBtns
+    if not anyOpen then
+        for i = 1, maxFrames do
+            local fr = rawget(_G, "ContainerFrame" .. i)
+            if fr and fr:IsShown() then
+                anyOpen = true
+                break
+            end
+        end
+    end
+    if not anyOpen then
+        return
+    end
+
+    local profRanks = ns.GetProfRanksSnapshot()
+    local seenContainers = {}
+
+    if combined and combined:IsShown() then
+        seenContainers[combined] = true
+        ScanContainerFrame(combined, nil, profRanks, enabled, showFood)
+    end
+
+    local enumFrames = rawget(_G, "ContainerFrameUtil_EnumerateContainerFrames")
+    if type(enumFrames) == "function" then
+        local okE, iter, state, init = pcall(enumFrames)
+        if okE and type(iter) == "function" then
+            for a, b in iter, state, init do
+                local fr = (type(b) == "table" and b) or (type(a) == "table" and a)
+                if fr and fr.IsShown and fr:IsShown() and not seenContainers[fr] then
+                    seenContainers[fr] = true
+                    ScanContainerFrame(fr, nil, profRanks, enabled, showFood)
+                end
+            end
+        end
+    end
+
+    for i = 1, maxFrames do
+        local fr = rawget(_G, "ContainerFrame" .. i)
+        if fr and fr:IsShown() and not seenContainers[fr] then
+            seenContainers[fr] = true
+            ScanContainerFrame(fr, i, profRanks, enabled, showFood)
+        end
+    end
+
+    local mainBank = rawget(_G, "BANK_CONTAINER") or (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+    if bankFrame and bankFrame:IsShown() then
+        local seenBank = {}
+        for j = 1, 200 do
+            local btn = rawget(_G, "BankFrameItem" .. j)
+            if not btn and j > BANK_SLOTS then break end
+            if btn and not seenBank[btn] then
+                seenBank[btn] = true
+                UpdateButton(btn, mainBank, profRanks, enabled, showFood)
+            end
+        end
+        local bankSlots = rawget(_G, "BankSlotsFrame") or bankFrame.BankSlotsFrame
+        if bankSlots and bankSlots:IsShown() then
+            for j = 1, 200 do
+                local btn = bankSlots["Item" .. j]
+                if not btn and j > BANK_SLOTS then break end
+                if btn and not seenBank[btn] then
+                    seenBank[btn] = true
+                    UpdateButton(btn, mainBank, profRanks, enabled, showFood)
+                end
+            end
+        end
+        local bankPanel = bankFrame.BankPanel
+        if bankPanel and bankPanel:IsShown() then
+            ScanContainerFrame(bankPanel, nil, profRanks, enabled, showFood, mainBank, seenBank)
+        end
+        -- Catch-all recursive walk for 16001 unified / tabbed BankFrame children
+        ScanBankChildren(bankFrame, mainBank, profRanks, enabled, showFood, seenBank, 0)
+    end
+
+    if accountBank and accountBank:IsShown() then
+        ScanBankChildren(accountBank, mainBank, profRanks, enabled, showFood, {}, 0)
+    end
+
+    -- Support popular bag addons if installed
+    for _, prefix in ipairs(BAG_ADDON_PREFIXES) do
+        if rawget(_G, prefix .. "1") then
+            for j = 1, 240 do
+                local btn = rawget(_G, prefix .. j)
+                if not btn then break end
+                if btn:IsShown() then
+                    UpdateButton(btn, nil, profRanks, enabled, showFood)
+                end
+            end
+        end
+    end
+end
+
+-- Item Tooltip Enrichment: shows exact profession skill-up color, AH/Vendor verdict, and class/spec food match
+local function AppendFoodTooltip(tooltip, itemID)
+    if not (ns.EvaluateFoodForPlayer and ns.FormatFoodEffectsText) then return end
+    local foodEval = ns.EvaluateFoodForPlayer(itemID)
+    if not foodEval then return end
+
+    local effText = ns.FormatFoodEffectsText(foodEval.effects)
+    if effText == "" then return end
+
+    local labelKey = foodEval.isCooked and "TIP_FOOD_COOKED" or "TIP_FOOD_RAW"
+    local tierKey  = "TIP_FOOD_TIER_OTHER"
+    local r, g, b = 0.72, 0.72, 0.72
+
+    if foodEval.tier == F_TIER.PRIMARY then
+        tierKey = "TIP_FOOD_TIER_PRIMARY"
+        r, g, b = 0.20, 0.92, 1.00
+    elseif foodEval.tier == F_TIER.ALT_SPEC then
+        tierKey = "TIP_FOOD_TIER_ALT"
+        r, g, b = 0.82, 0.56, 1.00
+    elseif foodEval.tier == F_TIER.FEAST then
+        tierKey = "TIP_FOOD_TIER_FEAST"
+        r, g, b = 1.00, 0.80, 0.20
+    elseif foodEval.tier == F_TIER.SECONDARY then
+        tierKey = "TIP_FOOD_TIER_SECONDARY"
+        r, g, b = 0.62, 0.82, 0.98
+    end
+
+    tooltip:AddLine(ns.L("PREFIX") .. ns.L(labelKey, effText, ns.L(tierKey)), r, g, b, true)
+end
+
+local function CollectLiveTooltipLines(tooltip)
+    local tName = tooltip and tooltip.GetName and tooltip:GetName()
+    local num = tooltip and tooltip.NumLines and tooltip:NumLines() or 0
+    if not tName or num <= 0 then return nil end
+    local lines = {}
+    for i = 1, num do
+        local lf = rawget(_G, tName .. "TextLeft" .. i)
+        local rf = rawget(_G, tName .. "TextRight" .. i)
+        local lt = (lf and lf.GetText and lf:GetText()) or ""
+        local rt = (rf and rf.GetText and rf:GetText()) or ""
+        if lt ~= "" or rt ~= "" then
+            table.insert(lines, { lt, rt })
+        end
+    end
+    return (#lines > 0) and lines or nil
+end
+
+local function AppendRecipeTooltip(tooltip, itemID, itemLink)
+    if not (itemID and ns.EvaluateRecipeForPlayer) then return end
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if s and s.showRecipeMarkers == false then return end
+
+    local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local recipeClass = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    if not (getInst and select(6, getInst(itemLink or itemID)) == recipeClass) then return end
+
+    local tipLines = CollectLiveTooltipLines(tooltip)
+    local rEval = ns.EvaluateRecipeForPlayer(itemID, itemLink, nil, tipLines)
+    if not rEval then return end
+
+    local profStr = (rEval.profName and rEval.profName ~= "" and rEval.profName) or ns.L("TAB_PROFS")
+    if rEval.known then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_REC_KNOWN", profStr), 0.38, 0.86, 0.45, true)
+        return
+    end
+    if rEval.wrongArmor then
+        local armStr = (rEval.armorLocKey and ns.L(rEval.armorLocKey)) or "?"
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_REC_WRONG_ARMOR", profStr, armStr), 0.62, 0.62, 0.62, true)
+        return
+    end
+    if rEval.rawTier and rEval.rawTier > (F_TIER and F_TIER.NONE or 0) then
+        local tierKey = "TIP_REC_TIER_SECONDARY"
+        local r, g, b = 0.62, 0.82, 0.98
+        if rEval.rawTier == F_TIER.PRIMARY then
+            tierKey = "TIP_REC_TIER_PRIMARY"
+            r, g, b = 0.20, 0.92, 1.00
+        elseif rEval.rawTier == F_TIER.ALT_SPEC then
+            tierKey = "TIP_REC_TIER_ALT"
+            r, g, b = 0.82, 0.56, 1.00
+        elseif rEval.rawTier == F_TIER.FEAST then
+            tierKey = "TIP_REC_TIER_FEAST"
+            r, g, b = 1.00, 0.80, 0.20
+        end
+        if not rEval.ownProf then
+            r, g, b = 0.72, 0.72, 0.78
+        end
+        local statStr = (rEval.matchedStat and ns.L(rEval.matchedStat)) or ns.L("REC_EFF_UTILITY")
+        local msg = ns.L("TIP_REC_MATCH", profStr, ns.L(tierKey), statStr)
+        if not rEval.ownProf then
+            msg = msg .. "|cff999999" .. ns.L("TIP_REC_OTHER_PROF") .. "|r"
+        elseif rEval.reqSkill and rEval.reqSkill > (rEval.profRank or 0) then
+            msg = msg .. "|cffffaa44" .. ns.L("TIP_REC_NEED_SKILL", rEval.reqSkill, rEval.profRank or 0) .. "|r"
+        end
+        tooltip:AddLine(ns.L("PREFIX") .. msg, r, g, b, true)
+    end
+end
+
+local function AppendQuestTailTooltip(tooltip, itemID)
+    if not ns.EvaluateQuestItem then return end
+    local qEval = ns.EvaluateQuestItem(itemID)
+    if not (qEval and qEval.tier and qEval.tier > (Q_TIER and Q_TIER.NONE or 0)) then return end
+    local qName = qEval.questTitle or ("#" .. tostring(qEval.questID or 0))
+    if qEval.tier == Q_TIER.TAIL then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_QUEST_TAIL_LINE", qName, qEval.questID or 0), 1.00, 0.34, 0.28, true)
+    elseif (qEval.questLevel or 0) > 0 then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_QUEST_FORGOTTEN_LVL_LINE", qName, qEval.questID or 0, qEval.questLevel), 1.00, 0.80, 0.22, true)
+    else
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_QUEST_FORGOTTEN_LINE", qName, qEval.questID or 0), 1.00, 0.80, 0.22, true)
+    end
+end
+
+local function AppendForeverTooltip(tooltip, itemID)
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if s and s.showForeverTooltips == false then return end
+    local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[itemID]
+    if not fi then return end
+
+    local kind = fi.kind
+    if kind == "SECRET" or kind == "CURRENCY" or kind == "KEY" then
+        local tagKey = "FOREVER_TAG_" .. kind
+        tooltip:AddLine(ns.L("PREFIX") .. "|cffdd88ff[" .. ns.L(tagKey) .. "]|r " .. ns.L(fi.key), 0.96, 0.90, 0.72, true)
+    elseif kind == "CAMP" then
+        local pName = ns.L("PROF_NAME_" .. tostring(fi.prof or 0))
+        tooltip:AddLine(ns.L("PREFIX") .. "|cff66ddff[" .. ns.L("FOREVER_TAG_CAMP", pName) .. "]|r " .. ns.L(fi.key), 0.88, 0.96, 1.00, true)
+    elseif kind == "CAMP_BP" then
+        local pName = ns.L("PROF_NAME_" .. tostring(fi.prof or 0))
+        tooltip:AddLine(ns.L("PREFIX") .. "|cff66ddff[" .. ns.L("FOREVER_TAG_CAMP", pName) .. "]|r " .. ns.L("FI_CAMP_BLUEPRINT", pName, fi.skill or 140), 0.88, 0.96, 1.00, true)
+    elseif kind == "FAVOR" then
+        local pName = ns.L("PROF_NAME_" .. tostring(fi.prof or 0))
+        tooltip:AddLine(ns.L("PREFIX") .. "|cffffcc66[" .. ns.L("FOREVER_TAG_FAVOR") .. "]|r " .. ns.L("FI_FAVOR_RECIPE", pName, fi.skill or 1, fi.favor or 30), 0.96, 0.88, 0.65, true)
+    elseif kind == "STARTER" and fi.q then
+        local lang = ns.GetLang and ns.GetLang() or "en"
+        local qTitle = (lang ~= "en" and fi.ru and fi.ru ~= "" and fi.ru) or fi.en or ("#" .. tostring(fi.q))
+        local facTag = ""
+        local wrongFac = false
+        if fi.fac == "A" or fi.fac == "H" then
+            local facLabel = ns.L(fi.fac == "A" and "FI_FAC_A" or "FI_FAC_H")
+            local pFacFull = UnitFactionGroup and UnitFactionGroup("player")
+            local pFac = (pFacFull == "Alliance" and "A") or (pFacFull == "Horde" and "H") or nil
+            if pFac and fi.fac ~= pFac then
+                wrongFac = true
+                facTag = "|cffff4444" .. ns.L("FI_FAC_WRONG", facLabel) .. "|r "
+            else
+                local facCol = (fi.fac == "A") and "|cff44aaff" or "|cffff6644"
+                facTag = facCol .. ns.L("FI_FAC_ONLY", facLabel) .. "|r "
+            end
+        end
+        local done = ns.IsQuestDone and ns.IsQuestDone(fi.q)
+        if done then
+            tooltip:AddLine(ns.L("PREFIX") .. facTag .. "|cff66ee88[" .. ns.L("FOREVER_TAG_STARTER") .. "]|r " .. ns.L("FI_STARTER_DONE", qTitle, fi.q), 0.55, 0.92, 0.60, true)
+        else
+            local lvlPart = (fi.lvl and fi.lvl > 0) and (", " .. ns.L("TALENT_LVL_SHORT", tostring(fi.lvl))) or ""
+            local tagCol = wrongFac and "|cffff6666" or "|cff66ccff"
+            local r, g, b = wrongFac and 1.00 or 0.80, wrongFac and 0.45 or 0.92, wrongFac and 0.45 or 1.00
+            if fi.map and fi.x and fi.y then
+                local zName = ns.GetRouteZoneDisplayName and ns.GetRouteZoneDisplayName(fi.map) or ("#" .. tostring(fi.map))
+                local npcRow = fi.npc and fi.npc > 0 and ns.ROUTE_NPCS and ns.ROUTE_NPCS[fi.npc]
+                local npcName = (npcRow and ((lang == "en" and npcRow.en) or npcRow.ru or npcRow.en)) or zName
+                tooltip:AddLine(ns.L("PREFIX") .. facTag .. tagCol .. "[" .. ns.L("FOREVER_TAG_STARTER") .. "]|r " .. ns.L("FI_STARTER_TURNIN", qTitle, fi.q, lvlPart, npcName, zName, fi.x, fi.y), r, g, b, true)
+            else
+                tooltip:AddLine(ns.L("PREFIX") .. facTag .. tagCol .. "[" .. ns.L("FOREVER_TAG_STARTER") .. "]|r " .. ns.L("FI_STARTER_SIMPLE", qTitle, fi.q, lvlPart), r, g, b, true)
+            end
+        end
+    end
+end
+
+local function AppendBisTooltip(tooltip, itemID)
+    if not (itemID and ns.GetItemBisMatches) then return end
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if s and s.showBisTooltips == false then return end
+
+    local matches = ns.GetItemBisMatches(itemID)
+    if not (matches and #matches > 0) then return end
+
+    local parts = {}
+    local hasTop = false
+    for i = 1, math.min(3, #matches) do
+        local m = matches[i]
+        local spTitle = ns.GetBisSpecTitle and ns.GetBisSpecTitle(m.specKey) or m.specKey
+        local rankStr = (m.rank == 1 or m.panel) and "#1 BiS" or ("Alt #" .. tostring(math.max(1, (m.rank or 2) - 1)))
+        if m.rank == 1 or m.panel then hasTop = true end
+        table.insert(parts, string.format("%s (%s)", spTitle, rankStr))
+    end
+    local slotLbl = ns.GetBisSlotLabel and ns.GetBisSlotLabel(matches[1].slotKey) or matches[1].slotKey
+    local colR, colG, colB = hasTop and 0.32 or 0.55, hasTop and 0.95 or 0.82, hasTop and 0.55 or 1.00
+    tooltip:AddLine(string.format("%s|cffffd700[%s: %s]|r %s", ns.L("PREFIX"), ns.L("TAB_BIS"), slotLbl, table.concat(parts, ", ")), colR, colG, colB, true)
+end
+
+local GEAR_SKIP_EQUIPLOC = {
+    INVTYPE_BODY   = true,
+    INVTYPE_TABARD = true,
+    INVTYPE_BAG    = true,
+    INVTYPE_QUIVER = true,
+}
+
+local function IsTooltipItemBound(tooltip, bindType)
+    if bindType == 1 or bindType == 4 then
+        return true
+    end
+    local tName = tooltip and tooltip.GetName and tooltip:GetName()
+    if not tName then return false end
+    local soulStr  = _G.ITEM_SOULBOUND
+    local acctStr  = _G.ITEM_ACCOUNTBOUND
+    local bnetStr  = _G.ITEM_BNETACCOUNTBOUND
+    local questStr = _G.ITEM_BIND_QUEST
+    local num = tooltip.NumLines and tooltip:NumLines() or 0
+    for i = 2, math.min(num, 6) do
+        local fs = _G[tName .. "TextLeft" .. i]
+        local txt = fs and fs.GetText and fs:GetText()
+        if txt and txt ~= "" then
+            if (soulStr and txt == soulStr)
+                or (acctStr and txt == acctStr)
+                or (bnetStr and txt == bnetStr)
+                or (questStr and txt == questStr) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function GetDisenchantRangeInfo(itemLink, classID, quality, cutRate)
+    local probRoot = Auctionator and Auctionator.Constants and Auctionator.Constants.DisenchantingProbability
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (probRoot and api and api.GetAuctionPriceByItemID and itemLink) then return nil end
+    local byClass = probRoot[classID]
+    local entries = byClass and byClass[quality]
+    if not entries then return nil end
+
+    local getIlvl = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+    local ilvl = getIlvl and getIlvl(itemLink) or nil
+    if not ilvl or ilvl <= 0 then return nil end
+
+    local row = nil
+    for _, entry in ipairs(entries) do
+        if entry[1] and entry[2] and ilvl >= entry[1] and ilvl <= entry[2] then
+            row = entry
+            break
+        end
+    end
+    if not row then return nil end
+
+    local minNet, maxNet = nil, nil
+    local matPct = {}
+    local priceCache = {}
+    for idx = 3, #row, 3 do
+        local pct   = tonumber(row[idx]) or 0
+        local qty   = tonumber(row[idx + 1]) or 0
+        local matID = row[idx + 2]
+        if pct > 0 and qty > 0 and matID then
+            matPct[matID] = (matPct[matID] or 0) + pct
+            local unit = priceCache[matID]
+            if unit == nil then
+                local ok, val = pcall(api.GetAuctionPriceByItemID, "MykolaCompanion", matID)
+                unit = (ok and type(val) == "number" and val > 0) and val or 0
+                priceCache[matID] = unit
+            end
+            if unit > 0 then
+                local net = math.floor(unit * qty * (1 - cutRate))
+                if not minNet or net < minNet then minNet = net end
+                if not maxNet or net > maxNet then maxNet = net end
+            end
+        end
+    end
+
+    local topMatID, topPct = nil, 0
+    for matID, pct in pairs(matPct) do
+        if pct > topPct then
+            topPct = pct
+            topMatID = matID
+        end
+    end
+    if not (topMatID and topPct > 0 and minNet and maxNet) then return nil end
+
+    local getName = C_Item and C_Item.GetItemNameByID
+    local matName = getName and getName(topMatID) or nil
+    if (not matName or matName == "") and GetItemInfo then
+        matName = GetItemInfo(topMatID)
+    end
+    if not matName or matName == "" then
+        matName = "#" .. tostring(topMatID)
+    end
+
+    local rounded = math.floor(topPct + 0.5)
+    local pctStr = (math.abs(topPct - rounded) < 0.05)
+        and tostring(rounded)
+        or string.format("%.1f", topPct)
+
+    return {
+        minNet  = minNet,
+        maxNet  = maxNet,
+        pctStr  = pctStr,
+        matName = matName,
+    }
+end
+
+local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink)
+    if ns.EnsureSettings and ns.EnsureSettings().showGearTooltips == false then return end
+    local ref = itemLink or itemID
+    if not ref then return end
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not getInfo then return end
+    local _, infoLink, quality, _, _, _, _, _, equipLoc, _, sellPrice, classID, _, bindType = getInfo(ref)
+    if not quality or quality < 2 or quality > 4 then return end
+    local isWeapon = (classID == 2) or (Enum and Enum.ItemClass and classID == Enum.ItemClass.Weapon)
+    local isArmor  = (classID == 4) or (Enum and Enum.ItemClass and classID == Enum.ItemClass.Armor)
+    if not (isWeapon or isArmor) then return end
+    if equipLoc and GEAR_SKIP_EQUIPLOC[equipLoc] then return end
+
+    local settings = ns.EnsureSettings()
+    local cutRate  = settings.ahCutRate or 0.05
+    local vendVal  = tonumber(sellPrice) or 0
+    local isBound  = IsTooltipItemBound(tooltip, bindType)
+
+    local ranks    = ns.GetProfRanksSnapshot and ns.GetProfRanksSnapshot() or {}
+    local enchRank = ranks[ns.SKILL and ns.SKILL.ENCHANTING or 333] or 0
+
+    local deGross = 0
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if api then
+        local useLink = infoLink or itemLink
+        if useLink and api.GetDisenchantPriceByItemLink then
+            local ok, val = pcall(api.GetDisenchantPriceByItemLink, "MykolaCompanion", useLink)
+            if ok and type(val) == "number" and val > 0 then deGross = val end
+        end
+        if deGross == 0 and itemID and api.GetDisenchantPriceByItemID then
+            local ok, val = pcall(api.GetDisenchantPriceByItemID, "MykolaCompanion", itemID)
+            if ok and type(val) == "number" and val > 0 then deGross = val end
+        end
+    end
+    local deNet = (deGross > 0) and math.floor(deGross * (1 - cutRate)) or 0
+    if isBound and enchRank == 0 then
+        deNet = 0
+    end
+
+    local ahNet = 0
+    if not isBound and ns.GetLiveAHPrice and ns.EvaluateAuctionProfit then
+        local ahUnit = ns.GetLiveAHPrice(itemID, infoLink or itemLink)
+        if ahUnit and ahUnit > 0 then
+            local ahEv = ns.EvaluateAuctionProfit(itemID, 1, vendVal, ahUnit)
+            if ahEv and ahEv.hasPrice then
+                ahNet = math.max(0, (ahEv.afterCut or 0) - math.floor((ahEv.deposit or 0) * 0.5))
+            end
+        end
+    end
+
+    if deNet <= 0 and ahNet <= 0 then return end
+
+    local entries = {}
+    if deNet > 0 then
+        local txt = ns.L("TIP_GEAR_PART_DE", ns.FormatMoneyPlain(deNet))
+        if enchRank == 0 then txt = txt .. ns.L("TIP_GEAR_NO_ENCH") end
+        table.insert(entries, { kind = "DE", val = deNet, txt = txt })
+    end
+    if ahNet > 0 then
+        table.insert(entries, { kind = "AUCTION", val = ahNet, txt = ns.L("TIP_GEAR_PART_AH", ns.FormatMoneyPlain(ahNet)) })
+    end
+    if vendVal > 0 then
+        table.insert(entries, { kind = "VENDOR", val = vendVal, txt = ns.L("TIP_GEAR_PART_VENDOR", ns.FormatMoneyPlain(vendVal)) })
+    end
+    table.sort(entries, function(a, b) return a.val > b.val end)
+
+    local bestKind = entries[1] and entries[1].kind or "VENDOR"
+    local winKey, winHex
+    if bestKind == "DE" then
+        winKey, winHex = "TIP_GEAR_WIN_DE", "d966ff"
+    elseif bestKind == "AUCTION" then
+        winKey, winHex = "TIP_GEAR_WIN_AH", "44d4ff"
+    else
+        winKey, winHex = "TIP_GEAR_WIN_VENDOR", "ffaa22"
+    end
+
+    local parts = {}
+    for idx, e in ipairs(entries) do
+        local col = (idx == 1) and winHex or "a69d8c"
+        table.insert(parts, "|cff" .. col .. e.txt .. "|r")
+    end
+
+    tooltip:AddLine(
+        ns.L("PREFIX") .. "|cff" .. winHex .. ns.L(winKey) .. ":|r " .. table.concat(parts, " |cff6e6659/|r "),
+        1, 1, 1, true
+    )
+
+    if deNet > 0 then
+        local deInfo = GetDisenchantRangeInfo(infoLink or itemLink or itemID, classID, quality, cutRate)
+        if deInfo then
+            local subLine
+            if deInfo.maxNet > deInfo.minNet then
+                subLine = ns.L(
+                    "TIP_GEAR_DE_RANGE",
+                    ns.FormatMoneyPlain(deInfo.minNet),
+                    ns.FormatMoneyPlain(deInfo.maxNet),
+                    deInfo.pctStr,
+                    deInfo.matName
+                )
+            else
+                subLine = ns.L("TIP_GEAR_DE_SINGLE", deInfo.pctStr, deInfo.matName)
+            end
+            tooltip:AddLine(subLine, 0.72, 0.70, 0.64, true)
+        end
+    end
+end
+
+local function AppendItemTooltip(tooltip, itemID, itemLink)
+    if not (tooltip and itemID and ns.IsCraftReagentItem) then return end
+    local isReagent = ns.IsCraftReagentItem(itemID)
+    if isReagent then
+        local profRanks = ns.GetProfRanksSnapshot()
+        local profEval = ns.EvaluateItemSkillUp(itemID, profRanks)
+        if profEval then
+            if profEval.diff > DIFF.NONE and profEval.bestName then
+                local hex = ns.GetDiffHex(profEval.diff)
+                local diffTxt = "|cff" .. hex .. ns.L(ns.GetDiffLabelKey(profEval.diff)) .. "|r"
+                local line
+                if profEval.diff == DIFF.FUTURE then
+                    line = ns.L("TIP_SKILL_FUTURE", profEval.bestName, profEval.bestRank or 0, profEval.nextLearn or 1, profEval.maxGrey or 300)
+                else
+                    line = ns.L("TIP_SKILL_ACTIVE", profEval.bestName, profEval.bestRank or 0, diffTxt, profEval.maxGrey or 300)
+                end
+                tooltip:AddLine(ns.L("PREFIX") .. line, 0.92, 0.88, 0.78, true)
+
+                if profEval.matches and #profEval.matches > 1 then
+                    for _, m in ipairs(profEval.matches) do
+                        if m.line ~= profEval.bestLine then
+                            local h2 = ns.GetDiffHex(m.diff)
+                            local d2 = "|cff" .. h2 .. ns.L(ns.GetDiffLabelKey(m.diff)) .. "|r"
+                            tooltip:AddLine("  • " .. m.name .. " (" .. (m.rank or 0) .. "): " .. d2, 0.78, 0.75, 0.68, true)
+                            break
+                        end
+                    end
+                end
+            else
+                local meta = ns.GetItemMeta(itemID, itemLink)
+                local ahUnit = ns.GetLiveAHPrice(itemID, itemLink)
+                local ahEv = ns.EvaluateAuctionProfit(itemID, 1, meta.sellPrice or 0, ahUnit)
+                local verdict
+                if ahEv.profitable then
+                    verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. " (+" .. ns.FormatMoneyPlain(ahEv.netGain) .. ")|r"
+                elseif ns.IsProtectedTradeGood(itemID, profRanks) then
+                    verdict = "|cffffcc55" .. ns.L("TIP_PROTECTED_MAT") .. "|r"
+                else
+                    verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. "|r"
+                end
+
+                if profEval.outgrown and profEval.outgrownName then
+                    tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_SKILL_OUTGROWN", profEval.outgrownName, profEval.outgrownMax or 0, verdict), 0.78, 0.75, 0.68, true)
+                else
+                    tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_SKILL_OTHER_PROF", verdict), 0.78, 0.75, 0.68, true)
+                end
+            end
+        end
+    end
+
+    if ns.LIBRARY_BOOKS and ns.LIBRARY_BOOKS[itemID] then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("REASON_BOOK") .. " -> " .. ns.L("TAB_KEEP"), 1.00, 0.80, 0.32, true)
+    end
+    AppendGearDisenchantTooltip(tooltip, itemID, itemLink)
+    AppendFoodTooltip(tooltip, itemID)
+    AppendRecipeTooltip(tooltip, itemID, itemLink)
+    AppendQuestTailTooltip(tooltip, itemID)
+    AppendForeverTooltip(tooltip, itemID)
+    AppendBisTooltip(tooltip, itemID)
+end
+
+local function InitTooltipHook()
+    if tooltipHooked then return end
+    tooltipHooked = true
+
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+            if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+            local itemID = data and data.id
+            local link = data and data.hyperlink
+            if (not itemID or not link) and tooltip.GetItem then
+                local _, gLink, gID = tooltip:GetItem()
+                link = link or gLink
+                itemID = itemID or gID or (link and tonumber(link:match("item:(%d+)")))
+            end
+            if itemID then
+                AppendItemTooltip(tooltip, itemID, link)
+            end
+        end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        GameTooltip:HookScript("OnTooltipSetItem", function(self)
+            local _, link = self:GetItem()
+            local itemID = link and tonumber(link:match("item:(%d+)"))
+            if itemID then
+                AppendItemTooltip(self, itemID, link)
+            end
+        end)
+    end
+
+    if type(rawget(_G, "GameTooltip_SetDefaultAnchor")) == "function" then
+        hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip, parent)
+            if not (tooltip and tooltip.SetOwner and tooltip.SetAnchorType) then return end
+            local mode = ns.EnsureSettings().cursorTooltip
+            if mode == "RIGHT" then
+                tooltip:SetOwner(parent or UIParent, "ANCHOR_NONE")
+                tooltip:SetAnchorType("ANCHOR_CURSOR_RIGHT", 12, 12)
+            elseif mode == "LEFT" then
+                tooltip:SetOwner(parent or UIParent, "ANCHOR_NONE")
+                tooltip:SetAnchorType("ANCHOR_CURSOR_LEFT", -12, 12)
+            end
+        end)
+    end
+end
+
+local function TriggerOverlaySoon()
+    if ns.ScheduleOverlayRefresh then
+        ns.ScheduleOverlayRefresh(0.08)
+    else
+        ns.RefreshBagOverlays()
+    end
+end
+
+local function HookObjMethod(obj, methodName)
+    if not (obj and type(obj[methodName]) == "function") then return end
+    local key = tostring(obj) .. ":" .. methodName
+    if hookedBankObjs[key] then return end
+    hookedBankObjs[key] = true
+    hooksecurefunc(obj, methodName, TriggerOverlaySoon)
+end
+
+local function HookGlobalFn(fnName)
+    if type(rawget(_G, fnName)) ~= "function" or hookedBankObjs[fnName] then return end
+    hookedBankObjs[fnName] = true
+    hooksecurefunc(fnName, TriggerOverlaySoon)
+end
+
+function ns.EnsureBankOverlayHooks()
+    local bf = rawget(_G, "BankFrame")
+    if bf then
+        if bf.HookScript and not hookedBankObjs["bf:OnShow"] then
+            hookedBankObjs["bf:OnShow"] = true
+            bf:HookScript("OnShow", TriggerOverlaySoon)
+        end
+        for _, mName in ipairs({ "UpdateItems", "Update", "Refresh", "OnEvent" }) do
+            HookObjMethod(bf, mName)
+        end
+        local bp = bf.BankPanel
+        if bp then
+            if bp.HookScript and not hookedBankObjs["bp:OnShow"] then
+                hookedBankObjs["bp:OnShow"] = true
+                bp:HookScript("OnShow", TriggerOverlaySoon)
+            end
+            for _, mName in ipairs({ "RefreshAllItemsForSelectedTab", "GenerateItemSlotsForSelectedTab", "UpdateItems", "Update", "OnEvent" }) do
+                HookObjMethod(bp, mName)
+            end
+        end
+        local bs = bf.BankSlotsFrame or rawget(_G, "BankSlotsFrame")
+        if bs then
+            if bs.HookScript and not hookedBankObjs["bs:OnShow"] then
+                hookedBankObjs["bs:OnShow"] = true
+                bs:HookScript("OnShow", TriggerOverlaySoon)
+            end
+            for _, mName in ipairs({ "UpdateItems", "Update", "OnEvent" }) do
+                HookObjMethod(bs, mName)
+            end
+        end
+        local sb = bf.ScrollBox or (bp and bp.ScrollBox)
+        if sb then
+            HookObjMethod(sb, "Update")
+            HookObjMethod(sb, "FullUpdate")
+        end
+    end
+
+    for _, fnName in ipairs({ "BankFrameItemButton_Update", "BankFrame_Update", "BankFrame_OnShow", "ContainerFrame_Update" }) do
+        HookGlobalFn(fnName)
+    end
+end
+
+function ns.RefreshMerchantOverlays()
+    for rc in pairs(activeMerchantCorners) do
+        rc:Hide()
+        activeMerchantCorners[rc] = nil
+    end
+
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if s and s.showRecipeMarkers == false then return end
+
+    local mf = rawget(_G, "MerchantFrame")
+    if not (mf and mf.IsShown and mf:IsShown()) then return end
+    if (mf.selectedTab or 1) ~= 1 then return end
+    if not ns.EvaluateRecipeForPlayer then return end
+
+    local perPage = tonumber(rawget(_G, "MERCHANT_ITEMS_PER_PAGE")) or 10
+    local page = tonumber(mf.page) or 1
+    local getLink = rawget(_G, "GetMerchantItemLink")
+    local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local recipeClass = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+    local needsRetry = false
+
+    for i = 1, perPage do
+        local btn = rawget(_G, "MerchantItem" .. i .. "ItemButton")
+        if btn then
+            local slotIdx = ((page - 1) * perPage) + i
+            local link = getLink and getLink(slotIdx)
+            local itemID = link and tonumber(link:match("item:(%d+)"))
+            if itemID and getInst and select(6, getInst(link or itemID)) == recipeClass then
+                local rEval = ns.EvaluateRecipeForPlayer(itemID, link, slotIdx)
+                if rEval and rEval.pending then
+                    needsRetry = true
+                end
+                local rColor = rEval and rEval.tier and rEval.tier > (F_TIER and F_TIER.NONE or 0)
+                    and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[rEval.tier]
+                if rColor then
+                    local rc = GetOrCreateCornerMarker(btn, "_mykolaRecipeCorner", "TOPLEFT", 1, -1)
+                    rc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
+                    rc:Show()
+                    activeMerchantCorners[rc] = true
+                elseif btn._mykolaRecipeCorner then
+                    btn._mykolaRecipeCorner:Hide()
+                end
+            elseif btn._mykolaRecipeCorner then
+                btn._mykolaRecipeCorner:Hide()
+            end
+        end
+    end
+
+    if needsRetry and not merchantRetryPending and C_Timer and C_Timer.After then
+        merchantRetryPending = true
+        C_Timer.After(0.30, function()
+            merchantRetryPending = false
+            ns.RefreshMerchantOverlays()
+        end)
+    end
+end
+
+function ns.EnsureMerchantOverlayHooks()
+    if merchantHooksInstalled then return end
+    merchantHooksInstalled = true
+
+    local mf = rawget(_G, "MerchantFrame")
+    if mf and mf.HookScript then
+        mf:HookScript("OnShow", function()
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0.05, ns.RefreshMerchantOverlays)
+            else
+                ns.RefreshMerchantOverlays()
+            end
+        end)
+    end
+    for _, fnName in ipairs({ "MerchantFrame_Update", "MerchantFrame_UpdateMerchantInfo", "MerchantFrame_UpdateBuybackInfo" }) do
+        if type(rawget(_G, fnName)) == "function" then
+            hooksecurefunc(fnName, function()
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0.02, ns.RefreshMerchantOverlays)
+                else
+                    ns.RefreshMerchantOverlays()
+                end
+            end)
+        end
+    end
+end
+
+function ns.InitBagOverlays()
+    InitTooltipHook()
+    ns.EnsureBankOverlayHooks()
+    ns.EnsureMerchantOverlayHooks()
+    if hooksInstalled then return end
+    hooksInstalled = true
+
+    local TriggerSoon = TriggerOverlaySoon
+
+    local cMixin = rawget(_G, "ContainerFrameMixin")
+    if type(cMixin) == "table" and type(cMixin.UpdateItems) == "function" then
+        hooksecurefunc(cMixin, "UpdateItems", TriggerSoon)
+    end
+
+    local combined = rawget(_G, "ContainerFrameCombinedBags")
+    if combined and type(combined.UpdateItems) == "function" then
+        hooksecurefunc(combined, "UpdateItems", TriggerSoon)
+    end
+
+    for i = 1, FRAMES_MAX do
+        local fr = rawget(_G, "ContainerFrame" .. i)
+        if fr and type(fr.UpdateItems) == "function" then
+            hooksecurefunc(fr, "UpdateItems", TriggerSoon)
+        elseif fr and fr.HookScript then
+            fr:HookScript("OnShow", TriggerSoon)
+        end
+    end
+
+    for _, fnName in ipairs({ "ToggleBag", "OpenBag", "OpenAllBags", "ToggleAllBags" }) do
+        if type(rawget(_G, fnName)) == "function" then
+            hooksecurefunc(fnName, TriggerSoon)
+        end
+    end
+
+    if EventRegistry and EventRegistry.RegisterCallback then
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "ContainerFrame.OpenBag", TriggerSoon, ns)
+    end
+end

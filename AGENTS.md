@@ -1,0 +1,109 @@
+# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.0.0)
+
+> Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `Interface\AddOns\MykolaCompanion\`.
+> Note: Antigravity also loads `GEMINI.md` (which adds the `Коля` companion persona — always reply in the same language the user addressed you in). Both files stay strictly synchronized and are excluded from CurseForge release ZIPs via `.pkgmeta`.
+
+---
+
+## 1. Project Identity & Goals
+* **Name:** `MykolaCompanion` (`Version: 5.0.0`, `Interface: 16001`, All Rights Reserved)
+* **Target Client / Mode:** **World of Warcraft: Forever** (official Blizzard Classic+ mode on **`Interface 16001`** client engine).
+* **Dual Mission:**
+  1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + local dev CLI (`tools/mykola_cli.py`).
+  2. Clean, combat-safe, **100% standalone** multi-language (`UA / RU / EN`) public addon ready for **CurseForge** (`Auctionator` is the only recommended optional companion).
+
+---
+
+## 2. Mandatory Commands (Run Before Answering or After Code Edits)
+
+Run from the `MykolaCompanion\` repository root:
+
+```powershell
+# 1. Inspect fresh character state from SavedVariables (bags, bank, gear, professions, v2 talents, quests, outdated action bars)
+python tools/mykola_cli.py status
+
+# 2. Offline bag/bank audit using Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
+python tools/mykola_cli.py audit
+
+# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
+python tools/mykola_cli.py lookup "<query_or_ID>"
+
+# 4. MANDATORY validator after ANY .lua / .toc / DB / doc edit
+python tools/mykola_cli.py validate
+
+# 5. Check whether neighbor WoW Forever addons (DonData, OpenMap, Mealbook, AtlasLootClassic, Dropdon, etc.) updated vs standalone Data/*.lua
+#    Run this at the start of a new session if neighbor addons may have updated, or pass --apply (--web to also refresh foreverchanges.pro DBs) to rebuild stale DBs + run validate automatically!
+python tools/mykola_cli.py sync
+python tools/mykola_cli.py sync --apply --web
+
+# 6. Validate and build clean CurseForge release ZIP into dist/
+python tools/mykola_cli.py package
+
+# Individual DB builders (if you need to rebuild a single database manually):
+
+# Rebuild Data/RecipesDB.lua (478 REAGENT_SKILLS + 48 fillers + 174 FOOD_EFFECTS) from AtlasLootClassic + Mealbook + ForeverFishing
+python tools/build_recipes_db.py
+
+# Rebuild Data/QuestItemsDB.lua (3093 item links, 2857 quests, incl. Extra_Quests/EXTRA_REPEATABLE) from DonData + Spoken ruRU
+python tools/build_quest_db.py
+
+# Verify CookingDB & ProfessionsDB coverage against Mealbook/Recipes_Forever.lua (132 recipes)
+python tools/sync_forever_db.py
+
+# Rebuild Data/QuestRouteDB.lua (55 zones, 33 dungeons, 67 flights, 23 transports, 1654 NPCs, 4772 ends, 5154 spots)
+python tools/build_route_db.py
+
+# Rebuild Data/ForeverItemsDB.lua (601 standalone Forever secrets, camp utilities, keys, currencies & custom item-starts)
+python tools/build_forever_items_db.py
+
+# Rebuild Data/PreBisDB.lua (21 WoW Forever specs, 861 standalone Level 60 Pre-Raid BiS items from ForeverChanges)
+python tools/build_bis_db.py
+
+# Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 134 reagents/vendors, 149 steps, ForeverChanges + AtlasLootClassic)
+python tools/build_prof_calc_db.py
+```
+
+---
+
+## 3. Critical WoW Forever (`16001`) Server & Client Facts (DO NOT HALLUCINATE VANILLA LIMITS)
+
+1. **Quest Log Capacity = `40` Quests (NOT Classic's `20`!):**
+   * Seeing `20` active quests means **20/40** (half empty, 20 slots free). Never advise dumping quests thinking `20` is full.
+2. **Localized Client (`ruRU`) vs English Neighbor Addons:**
+   * The player's UI language in-game is Russian (`ruRU`), while `DonData`, `Leveldon*`, `OpenXP`, and `ForeverDungeonJournal` are English.
+   * Use `..\SpokenQuestsAudioShared_ruRU\generated\{title_table.lua, text_table.lua, npc_name_lookups.lua}` (or `mykola_cli.py lookup`) as the exact `ruRU <-> questID/npcID` bridge (and `OpenXP_ruRU\Names.lua` / `OpenXPCharDB` for build-time route names and discovered flight bootstrap).
+3. **`DonData` Start vs Turn-In Coordinates (DO NOT CONFUSE):**
+   * `DonData\Data\ATT_Quests.lua` (`ns.ATT_QUESTS[qID]`) stores **quest GIVER / START (`s=`)** coordinates.
+   * `DonData\Data\Extra_Quests.lua` (`ns.QUEST_ENDS[qID] = { mapID, x, y, npcID }`) + `Quest_Texts.lua` (`e=`) store **TURN-IN** coordinates. Always check `QUEST_ENDS` before guiding a player to turn in a completed quest.
+4. **Surface Map Pin Traps (`Questdon`):**
+   * `Questdon` plots flat `[X, Y]` pins from `ATT_QUESTS` without Z-axis / underground awareness or live escort state (`Доступно: только по данным, не подтверждено`). For missing NPCs, check `Quest_Texts.lua`, `DonData\Data\Spawns.lua`, `..\OpenMap\Data\Forever\CaveMinimap.lua`, and per-character caches in `WTF\Account\...\SavedVariables\{Questdon.lua, DonData.lua}`.
+5. **WoW Forever Transport Network & New Instances (Source: `..\OpenMap\Data\Forever\{Places.lua,FlightData.lua}` & `..\DonData\Data\Services.lua`):**
+   * **DO NOT give Vanilla-only travel routes!** WoW Forever adds direct sea/air connections:
+     * **Boats:** `Powderfuse Port (Riverglades) <-> Steamwheedle Port (Tanaris)`, `Stormwind <-> Auberdine`, `Menethil Harbor -> Southshore -> Auberdine` loop, plus Classic `Menethil <-> Theramore`, `Booty Bay <-> Ratchet`, `Feathermoon <-> Forgotten Coast`.
+     * **Airships (`Skyborne`):** `Alterac Mountains <-> Zephras Isle`, `Mulgore <-> Zephras Isle` (plus Horde `Orgrimmar / Undercity / Grom'gol` zeppelins).
+     * **New Flight Masters:** `Farholde Keep` (A) & `Rog'mar` (H) in Riverglades; `Tainted Foothills` & `Summit of Eternity` (Neutral) in Mount Hyjal.
+     * **Forever Dungeons (`Places.lua`):** `The Hall of Thanes` (13-20), `Ruins of Lordaeron` (15-22), `Excavation Site: Wetlands` (26-33), `City of Dalaran` (28-35), `The Drowned City` (35-42), `Krol'dok Stronghold` (40-47), `Alcaz Prison` (48-55), `Blackmaw Hold` (55-60), `Shaper's Terrace` (58-60).
+6. **Client Engine (`16001`) API Surface:**
+   * **Talents:** Modern `C_Traits`, `C_ClassTalents`, `PlayerSpellsFrame.TalentsFrame` (`Blizzard_PlayerSpells`), NOT Classic `GetTalentInfo`. Talent `v2` strings live in `Data/TalentBuildsDB.lua` (30 curated 51-pt builds across all 9 classes).
+   * **Professions:** `GetProfessions()` / `GetProfessionInfo()` (fallback `GetSkillLineInfo`, `MealbookChar`) + live `C_TradeSkillUI` caching (`MykolaCharacterData.liveProfMats`).
+   * **Containers & Bank UI:** `C_Container` everywhere; WoW Forever adds **`ReagentBag` (`bagID = 5`)**, which MUST remain strictly disjoint from `ns.GetBankBagIDs()` in `Init.lua`. `UI/BagOverlays.lua` inspects modern `16001` unified `BankFrame` / `BankPanel` / `AccountBankPanel` hierarchies via `EnsureBankOverlayHooks` + recursive `ScanBankChildren` (diagnose with `/mykola bankdebug`).
+   * **Auction Prices:** `Auctionator.API.v1` wrapped in `pcall`; profit logic in `Core/Classifier.lua` accounts for 5% AH cut + `C_AuctionHouse.CalculateCommodityDeposit` risk.
+   * **Tooltips & Menus:** `TooltipDataProcessor.AddTooltipPostCall` + `hooksecurefunc` (including `GameTooltip_SetDefaultAnchor` cursor tracking via `cursorTooltip` / `/mykola cursor`, `LIBRARY_BOOKS` turn-in hints, **`ForeverItemsDB` encyclopedia hints via `AppendForeverTooltip` / `/mykola forever` + red wrong-faction starter warnings**, **`EvaluateRecipeForPlayer` / `RefreshMerchantOverlays` / `AppendRecipeTooltip` spec-aware recipe markers on `MerchantFrame`, Bags, Bank & Tooltips**, and Gear Disenchant range+`%` vs Auction vs Vendor verdicts via `Auctionator.API.v1.GetDisenchantPriceByItemLink`); use custom `BackdropTemplate` popups (NEVER Blizzard `UIDropDownMenu`, to prevent taint).
+   * **Combat Lockdown:** Defer `SaveSnapshot`, UI rebuilds, and bar spell/macro upgrades whenever `InCombatLockdown()` is true until `PLAYER_REGEN_ENABLED`.
+
+---
+
+## 4. Coding & Safety Invariants (Checked by `validate`)
+
+1. **Architecture:** **34** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` and `ns.MINIMAP_ICON`). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`660x610` / `640x594` inset) uses **2 semantic rows**: Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `SETTINGS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), with `SETTINGS` (`UI\SettingsPanel.lua` hosting live Language/Font switchers, overlays/tooltip toggles, Auctionator thresholds & cheatsheet), `PROFS` 1-300 calculator + `Auctionator.API.v1.CreateShoppingList` export (`/mykolaprofs`), `ROUTE` map-pin toggle (`/mykola pin`), `BIS` pre-raid tracker (`/mykolabis`), and `FitCheckboxHitRect`.
+2. **Forbidden `FRIZQT__.TTF` Unicode Glyphs:** NEVER put `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` (`U+25B6/BA/BC/C0, U+2605, U+2713, U+2715, U+2794`) inside `.lua` strings — WoW `16001` cyrillic font renders them as `[]` boxes! Use ASCII (`v`, `>`, `X`, `[+]`) or built-in textures (`Interface\RaidFrame\ReadyCheck-Ready`, `Interface\Buttons\UI-SortArrow`).
+3. **Reagent, Food & Quest Safety:**
+   * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `250-300+` Raid Food (`raidFood = true`, 13 critical items) **NEVER** classify as `VENDOR`.
+   * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Left = 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
+   * **`Core/QuestEngine.lua` Guardrails:** Keys (`classID == 13` or `"ключ"`/`key`), repeatable quests (`qm.rep`), active log quests, craft reagents, `FOOD_EFFECTS`, library books, and gear/sellable consumables are NEVER placed in `TAILS`; items in `TAILS` are **never** auto-vendored.
+   * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
+   * Bank transfers are strictly one-way into verified empty slots (never swap).
+4. **Locale & Build Parity:**
+   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`740`** keys).
+   * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
+5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.
