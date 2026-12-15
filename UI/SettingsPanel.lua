@@ -61,7 +61,7 @@ end
 
 function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     local pane = CreateFrame("Frame", nil, inset, "BackdropTemplate")
-    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     pane:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 42)
     pane:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",

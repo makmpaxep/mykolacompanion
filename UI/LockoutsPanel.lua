@@ -416,7 +416,7 @@ end
 
 function ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     local bar = CreateFrame("Frame", nil, inset)
-    bar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    bar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     bar:SetSize(632, 24)
     bar:Hide()
     f.lockoutsBar = bar
@@ -475,7 +475,7 @@ function ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     f.lockResetText = resetTxt
 
     local pane = CreateFrame("Frame", nil, inset, "BackdropTemplate")
-    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -150)
+    pane:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -172)
     pane:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 42)
     pane:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8X8",
@@ -491,13 +491,13 @@ function ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     f.lockoutsPane = pane
 
     local hdrBar = CreateHeaderStrip(pane)
-    hdrBar:SetPoint("TOPLEFT", pane, "TOPLEFT", 5, -5)
-    hdrBar:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -22, -5)
+    hdrBar:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -6)
+    hdrBar:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -21, -6)
     pane.hdrBar = hdrBar
 
     local sf = CreateFrame("ScrollFrame", "MykolaLockoutsScrollFrame", pane)
-    sf:SetPoint("TOPLEFT", pane, "TOPLEFT", 5, -33)
-    sf:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -22, 5)
+    sf:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -34)
+    sf:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -21, 6)
     pane.scrollFrame = sf
 
     local sc = CreateFrame("Frame", nil, sf)
@@ -642,8 +642,8 @@ function ns.RefreshLockoutsPane(f)
     if viewMode == "DUNGEONS" then
         pane.hdrBar:Hide()
         pane.scrollFrame:ClearAllPoints()
-        pane.scrollFrame:SetPoint("TOPLEFT", pane, "TOPLEFT", 5, -5)
-        pane.scrollFrame:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -22, 5)
+        pane.scrollFrame:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -6)
+        pane.scrollFrame:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -21, 6)
 
         local blocks = {
             { title = ns.L("LOCK_CONT_EK"),  cols = ns.GetRealDungeonColumns and ns.GetRealDungeonColumns("EK") or {} },
@@ -687,8 +687,8 @@ function ns.RefreshLockoutsPane(f)
     pane.contHdrs[2]:Hide()
     pane.hdrBar:Show()
     pane.scrollFrame:ClearAllPoints()
-    pane.scrollFrame:SetPoint("TOPLEFT", pane, "TOPLEFT", 5, -33)
-    pane.scrollFrame:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -22, 5)
+    pane.scrollFrame:SetPoint("TOPLEFT", pane, "TOPLEFT", 6, -34)
+    pane.scrollFrame:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -21, 6)
 
     local cols = ns.GetLockoutColumns and ns.GetLockoutColumns(viewMode, phaseMode, chars) or {}
     local colCount = math.min(MAX_COLS, math.max(1, #cols))

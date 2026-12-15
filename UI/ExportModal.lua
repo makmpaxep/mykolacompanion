@@ -181,8 +181,8 @@ local function CreateExportModal()
     box:SetBackdropBorderColor(0.45, 0.34, 0.18, 0.75)
 
     local sf = CreateFrame("ScrollFrame", "MykolaExportScrollFrame", box)
-    sf:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -6)
-    sf:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -22, 6)
+    sf:SetPoint("TOPLEFT", box, "TOPLEFT", 6, -6)
+    sf:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -21, 6)
     f.scrollFrame = sf
 
     local eb = CreateFrame("EditBox", nil, sf)

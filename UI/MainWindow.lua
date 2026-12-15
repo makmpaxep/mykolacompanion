@@ -64,31 +64,31 @@ function ns.ApplyForeverWash(frame)
     end
 end
 
-local TAB_ICONS = {
-    ITEMS    = "Interface\\Icons\\INV_Misc_Bag_10",
-    TAILS    = "Interface\\Icons\\INV_Misc_Note_01",
-    PROFS    = "Interface\\Icons\\Trade_BlackSmithing",
-    LOCKOUTS = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-    ROUTE    = "Interface\\Icons\\INV_Misc_Map_01",
-    BARS     = "Interface\\Icons\\Spell_Nature_Lightning",
-    BUILDS   = "Interface\\Icons\\INV_Misc_Book_09",
-    BIS      = "Interface\\Icons\\INV_Helmet_66",
+local TAB_BANNERS = {
+    ITEMS    = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabItems",
+    TAILS    = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabTails",
+    PROFS    = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabProfs",
+    LOCKOUTS = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabLockouts",
+    ROUTE    = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabRoute",
+    BARS     = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabBars",
+    BUILDS   = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabBuilds",
+    BIS      = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\Tabs\\TabBis",
 }
 
 local function ApplyTabCardVisual(btn, isActive)
     if not (btn and btn.SetBackdropColor) then return end
     if isActive then
-        btn:SetBackdropColor(0.20, 0.15, 0.08, 0.97)
-        btn:SetBackdropBorderColor(0.92, 0.72, 0.26, 1.00)
-        if btn.ring then btn.ring:SetColorTexture(0.98, 0.78, 0.26, 1.00) end
-        if btn.plaque then btn.plaque:SetColorTexture(0.28, 0.20, 0.08, 0.98) end
-        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.88, 0.68, 0.24, 0.92) end
+        btn:SetBackdropColor(0.18, 0.13, 0.06, 1.00)
+        btn:SetBackdropBorderColor(0.96, 0.76, 0.28, 1.00)
+        if btn.art then btn.art:SetVertexColor(1.00, 1.00, 1.00, 1.00) end
+        if btn.plaque then btn.plaque:SetColorTexture(0.18, 0.13, 0.05, 0.84) end
+        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.94, 0.74, 0.28, 0.95) end
     else
-        btn:SetBackdropColor(0.12, 0.10, 0.08, 0.94)
-        btn:SetBackdropBorderColor(0.40, 0.31, 0.19, 0.90)
-        if btn.ring then btn.ring:SetColorTexture(0.48, 0.37, 0.22, 0.95) end
-        if btn.plaque then btn.plaque:SetColorTexture(0.08, 0.07, 0.06, 0.95) end
-        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.32, 0.25, 0.15, 0.75) end
+        btn:SetBackdropColor(0.08, 0.06, 0.05, 1.00)
+        btn:SetBackdropBorderColor(0.42, 0.33, 0.20, 0.92)
+        if btn.art then btn.art:SetVertexColor(0.76, 0.74, 0.72, 1.00) end
+        if btn.plaque then btn.plaque:SetColorTexture(0.05, 0.04, 0.03, 0.78) end
+        if btn.plaqueTop then btn.plaqueTop:SetColorTexture(0.42, 0.33, 0.20, 0.75) end
     end
 end
 
@@ -96,80 +96,120 @@ function ns.AttachForeverScrollBar(parent, scrollFrame, scrollChild, stepPx)
     local step = stepPx or 38
     scrollFrame:EnableMouseWheel(true)
 
-    local bar
-    if ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar then
-        local okB, minimal = pcall(CreateFrame, "EventFrame", nil, parent, "MinimalScrollBar")
-        if okB and minimal then
-            minimal:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 6, -2)
-            minimal:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 6, 2)
-            local okInit = pcall(ScrollUtil.InitScrollFrameWithScrollBar, scrollFrame, minimal)
-            if okInit then
-                bar = minimal
-                if scrollFrame.SetPanExtent then
-                    pcall(scrollFrame.SetPanExtent, scrollFrame, step)
-                end
-            else
-                minimal:Hide()
-            end
-        end
+    local rail = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    rail:SetWidth(10)
+    rail:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -6, -6)
+    rail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -6, 6)
+    rail:SetBackdrop({
+        bgFile   = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+    })
+    rail:SetBackdropColor(0.04, 0.03, 0.02, 0.92)
+    rail:SetBackdropBorderColor(0.36, 0.28, 0.17, 0.80)
+
+    local thumb = CreateFrame("Button", nil, rail)
+    thumb:SetWidth(8)
+    thumb:SetPoint("TOP", rail, "TOP", 0, -2)
+
+    local thumbTex = thumb:CreateTexture(nil, "ARTWORK")
+    thumbTex:SetAllPoints()
+    thumbTex:SetColorTexture(0.74, 0.54, 0.20, 0.95)
+
+    local thumbHL = thumb:CreateTexture(nil, "HIGHLIGHT")
+    thumbHL:SetAllPoints()
+    thumbHL:SetColorTexture(0.94, 0.74, 0.30, 1.00)
+    thumbHL:SetBlendMode("ADD")
+
+    local function GetScrollMetrics()
+        local viewH  = scrollFrame:GetHeight() or 0
+        local childH = (scrollChild and scrollChild.GetHeight and scrollChild:GetHeight()) or 0
+        local range  = math.max(0, (scrollFrame.GetVerticalScrollRange and scrollFrame:GetVerticalScrollRange()) or (childH - viewH) or 0)
+        return viewH, childH, range
     end
 
-    if not bar then
-        local s = CreateFrame("Slider", nil, parent)
-        s:SetOrientation("VERTICAL")
-        s:SetWidth(8)
-        s:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 6, -2)
-        s:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 6, 2)
-        local track = s:CreateTexture(nil, "BACKGROUND")
-        track:SetAllPoints(s)
-        track:SetColorTexture(0, 0, 0, 0.55)
-        s:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
-        local thumb = s:GetThumbTexture()
-        if thumb then
-            thumb:SetSize(8, 34)
-            thumb:SetVertexColor(0.72, 0.45, 0.16, 1)
+    local function UpdateThumb()
+        local trackH = math.max(16, (rail:GetHeight() or 16) - 4)
+        local viewH, childH, range = GetScrollMetrics()
+        local fits = (range <= 0.5) and (viewH <= 0 or childH <= viewH + 0.5)
+        if fits then
+            if (scrollFrame:GetVerticalScroll() or 0) > 0 then
+                scrollFrame:SetVerticalScroll(0)
+            end
+            thumb:SetHeight(trackH)
+            thumb:ClearAllPoints()
+            thumb:SetPoint("TOP", rail, "TOP", 0, -2)
+            thumbTex:SetColorTexture(0.22, 0.18, 0.13, 0.55)
+            thumbHL:SetAlpha(0.20)
+        else
+            local ratio = (childH > 0 and viewH > 0) and (viewH / childH) or 0.5
+            local tH = math.max(26, math.min(trackH - 4, math.floor(trackH * ratio + 0.5)))
+            local travel = math.max(1, trackH - tH)
+            local curOff = math.max(0, math.min(range, scrollFrame:GetVerticalScroll() or 0))
+            local yTop = math.floor((curOff / range) * travel + 0.5)
+            thumb:SetHeight(tH)
+            thumb:ClearAllPoints()
+            thumb:SetPoint("TOP", rail, "TOP", 0, -(2 + yTop))
+            thumbTex:SetColorTexture(0.74, 0.54, 0.20, 0.95)
+            thumbHL:SetAlpha(1.00)
         end
-        s:SetMinMaxValues(0, 1)
-        s:SetValue(0)
-        s:SetScript("OnValueChanged", function(_, value)
-            if math.abs((scrollFrame:GetVerticalScroll() or 0) - value) > 0.5 then
-                scrollFrame:SetVerticalScroll(value)
-            end
-        end)
-        scrollFrame:HookScript("OnScrollRangeChanged", function(self, _, range)
-            range = math.max(0, range or 0)
-            s:SetMinMaxValues(0, range)
-            s:SetValue(math.min(self:GetVerticalScroll() or 0, range))
-        end)
-        scrollFrame:HookScript("OnVerticalScroll", function(_, offset)
-            if math.abs(s:GetValue() - offset) > 0.5 then
-                s:SetValue(offset)
-            end
-        end)
-        scrollFrame:SetScript("OnMouseWheel", function(_, delta)
-            local _, maxVal = s:GetMinMaxValues()
-            s:SetValue(math.max(0, math.min(maxVal or 0, s:GetValue() - delta * step)))
-        end)
-        bar = s
+        rail:Show()
     end
+
+    local dragStartY, dragStartScroll = nil, 0
+    thumb:SetScript("OnMouseDown", function(_, btn)
+        if btn ~= "LeftButton" then return end
+        local _, _, range = GetScrollMetrics()
+        if range <= 0.5 then return end
+        local _, cy = GetCursorPosition()
+        local scale = rail:GetEffectiveScale() or 1
+        dragStartY = cy / scale
+        dragStartScroll = scrollFrame:GetVerticalScroll() or 0
+        rail:SetScript("OnUpdate", function()
+            if not dragStartY then return end
+            local _, _, curRange = GetScrollMetrics()
+            if curRange <= 0.5 then return end
+            local _, ncy = GetCursorPosition()
+            local curY = ncy / (rail:GetEffectiveScale() or 1)
+            local trackH = math.max(16, (rail:GetHeight() or 16) - 4)
+            local travel = math.max(1, trackH - (thumb:GetHeight() or 26))
+            local nxt = dragStartScroll + ((dragStartY - curY) / travel) * curRange
+            scrollFrame:SetVerticalScroll(math.max(0, math.min(curRange, nxt)))
+        end)
+    end)
+    thumb:SetScript("OnMouseUp", function()
+        dragStartY = nil
+        rail:SetScript("OnUpdate", nil)
+    end)
+
+    rail:SetScript("OnMouseDown", function(_, btn)
+        if btn ~= "LeftButton" then return end
+        local _, _, range = GetScrollMetrics()
+        if range <= 0.5 then return end
+        local _, cy = GetCursorPosition()
+        local curY = cy / (rail:GetEffectiveScale() or 1)
+        local top = (rail:GetTop() or 0) - 2
+        local trackH = math.max(16, (rail:GetHeight() or 16) - 4)
+        local frac = math.max(0, math.min(1, (top - curY) / trackH))
+        scrollFrame:SetVerticalScroll(frac * range)
+    end)
+
+    scrollFrame:SetScript("OnMouseWheel", function(_, delta)
+        local _, _, range = GetScrollMetrics()
+        if range <= 0.5 then return end
+        local cur = scrollFrame:GetVerticalScroll() or 0
+        scrollFrame:SetVerticalScroll(math.max(0, math.min(range, cur - delta * step)))
+    end)
 
     local function RefreshScroll()
         if scrollFrame.UpdateScrollChildRect then
             scrollFrame:UpdateScrollChildRect()
         end
-        local viewH  = scrollFrame:GetHeight() or 0
-        local childH = (scrollChild and scrollChild.GetHeight and scrollChild:GetHeight()) or 0
-        local range  = (scrollFrame.GetVerticalScrollRange and scrollFrame:GetVerticalScrollRange()) or 0
-        local fits   = (range <= 0.5) and (viewH <= 0 or childH <= viewH + 0.5)
-        if fits and (scrollFrame:GetVerticalScroll() or 0) > 0 then
-            scrollFrame:SetVerticalScroll(0)
-        end
-        if bar.SetShown then
-            bar:SetShown(not fits)
-        end
+        UpdateThumb()
     end
 
     scrollFrame:HookScript("OnScrollRangeChanged", RefreshScroll)
+    scrollFrame:HookScript("OnVerticalScroll", UpdateThumb)
     scrollFrame:HookScript("OnSizeChanged", function(_, w)
         if w and w > 0 and scrollChild and scrollChild.SetWidth then
             scrollChild:SetWidth(w)
@@ -179,7 +219,8 @@ function ns.AttachForeverScrollBar(parent, scrollFrame, scrollChild, stepPx)
     if parent and parent.HookScript then
         parent:HookScript("OnShow", RefreshScroll)
     end
-    return bar, RefreshScroll
+    UpdateThumb()
+    return rail, RefreshScroll
 end
 
 local function HideOverrideMenu()
@@ -1991,7 +2032,7 @@ end
 local function CreateShellFrame()
     local okT, f = pcall(CreateFrame, "Frame", "MykolaMainFrame", UIParent, "ButtonFrameTemplate")
     if okT and f then
-        f:SetSize(668, 682)
+        f:SetSize(674, 712)
         f:SetPoint("CENTER", 0, 20)
         if f.SetTitle then f:SetTitle("Mykola Companion") end
         if f.SetPortraitToAsset then f:SetPortraitToAsset(ns.MINIMAP_ICON) end
@@ -2007,8 +2048,8 @@ local function CreateShellFrame()
             f.Inset = inset
         end
         inset:ClearAllPoints()
-        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -76)
-        inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 38)
+        inset:SetPoint("TOPLEFT", f, "TOPLEFT", 13, -76)
+        inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -13, 45)
         ns.ApplyForeverWash(f)
 
         local close = f.CloseButton or f.closeButton or (f.TitleContainer and f.TitleContainer.CloseButton)
@@ -2040,7 +2081,7 @@ local function CreateShellFrame()
     end
 
     f = CreateFrame("Frame", "MykolaMainFrame", UIParent, "BackdropTemplate")
-    f:SetSize(668, 682)
+    f:SetSize(674, 712)
     f:SetPoint("CENTER", 0, 20)
     f:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -2064,8 +2105,8 @@ local function CreateShellFrame()
     close:SetScript("OnClick", function() HideOverrideMenu() f:Hide() end)
 
     local inset = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -76)
-    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 38)
+    inset:SetPoint("TOPLEFT", f, "TOPLEFT", 13, -76)
+    inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -13, 45)
     inset:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -2142,7 +2183,7 @@ end
 
 local function CreateProfsControls(f, inset, SetBtnTooltip)
     local profsBar = CreateFrame("Frame", nil, inset)
-    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     profsBar:SetSize(632, 24)
     profsBar:Hide()
     f.profsBar = profsBar
@@ -2261,17 +2302,17 @@ function ns.CreateMainFrame()
         table.insert(UISpecialFrames, "MykolaMainFrame")
     end
 
-    -- Header Info Lines
+    -- Header Info Lines (vertically centered 10px top / 10px bottom between title bar & Inset; right-aligned at -21px)
     local profText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    profText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -29)
-    profText:SetPoint("RIGHT", f, "TOPRIGHT", -16, 0)
+    profText:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -34)
+    profText:SetPoint("RIGHT", f, "TOPRIGHT", -21, 0)
     profText:SetJustifyH("LEFT")
     profText:SetWordWrap(false)
     f.profText = profText
 
     local profHit = CreateFrame("Frame", nil, f)
-    profHit:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -27)
-    profHit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -14, -27)
+    profHit:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -32)
+    profHit:SetPoint("TOPRIGHT", f, "TOPRIGHT", -21, -32)
     profHit:SetHeight(18)
     profHit:EnableMouse(true)
     profHit:SetScript("OnEnter", function(self)
@@ -2287,29 +2328,29 @@ function ns.CreateMainFrame()
     profHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local goldText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    goldText:SetPoint("TOPRIGHT", f, "TOPRIGHT", -16, -51)
+    goldText:SetPoint("TOPRIGHT", f, "TOPRIGHT", -21, -54)
     goldText:SetJustifyH("RIGHT")
     goldText:SetWordWrap(false)
     f.goldText = goldText
 
     local stateText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    stateText:SetPoint("TOPLEFT", f, "TOPLEFT", 66, -51)
+    stateText:SetPoint("TOPLEFT", f, "TOPLEFT", 68, -54)
     stateText:SetPoint("RIGHT", goldText, "LEFT", -10, 0)
     stateText:SetJustifyH("LEFT")
     stateText:SetWordWrap(false)
     f.stateText = stateText
 
-    -- 2-Row Illustrated Medallion Cards inside Inset (Row 1: Items, Tails, Profs, Lockouts; Row 2: Route, Bars, Builds, Pre-BiS)
+    -- 2-Row Wide Illustrated Banner Cards inside Inset (152x58, 8px rhythm: Row 1 -8..-66, Row 2 -74..-132)
     f.tabs = {}
     local tabRows = {
         { "ITEMS", "TAILS", "PROFS", "LOCKOUTS" },
         { "ROUTE", "BARS",  "BUILDS", "BIS" },
     }
     for rIdx, rowKeys in ipairs(tabRows) do
-        local yOff = (rIdx == 1) and -8 or -64
+        local yOff = (rIdx == 1) and -8 or -74
         for cIdx, k in ipairs(rowKeys) do
             local tb = CreateFrame("Button", nil, inset, "BackdropTemplate")
-            tb:SetSize(152, 50)
+            tb:SetSize(152, 58)
             tb:SetPoint("TOPLEFT", inset, "TOPLEFT", 8 + (cIdx - 1) * 160, yOff)
             tb:SetBackdrop({
                 bgFile   = "Interface\\Buttons\\WHITE8X8",
@@ -2317,45 +2358,31 @@ function ns.CreateMainFrame()
                 edgeSize = 1,
             })
 
+            local art = tb:CreateTexture(nil, "ARTWORK", nil, 0)
+            art:SetPoint("TOPLEFT", tb, "TOPLEFT", 1, -1)
+            art:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -1, 1)
+            art:SetTexture(TAB_BANNERS[k] or ns.ICON_FALLBACK)
+            art:SetTexCoord(0.0, 1.0, 0.05, 0.796)
+            tb.art = art
+
             local hl = tb:CreateTexture(nil, "HIGHLIGHT")
             hl:SetPoint("TOPLEFT", 1, -1)
             hl:SetPoint("BOTTOMRIGHT", -1, 1)
-            hl:SetColorTexture(1.0, 0.86, 0.45, 0.12)
+            hl:SetColorTexture(1.0, 0.88, 0.50, 0.14)
             hl:SetBlendMode("ADD")
-
-            local ring = tb:CreateTexture(nil, "ARTWORK", nil, 0)
-            ring:SetSize(32, 32)
-            ring:SetPoint("TOP", tb, "TOP", 0, -2)
-            ring:SetColorTexture(0.48, 0.37, 0.22, 0.95)
-            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, ring) end
-            tb.ring = ring
-
-            local iconBg = tb:CreateTexture(nil, "ARTWORK", nil, 1)
-            iconBg:SetSize(28, 28)
-            iconBg:SetPoint("CENTER", ring, "CENTER", 0, 0)
-            iconBg:SetColorTexture(0.05, 0.04, 0.03, 1.0)
-            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, iconBg) end
-
-            local icon = tb:CreateTexture(nil, "ARTWORK", nil, 2)
-            icon:SetSize(28, 28)
-            icon:SetPoint("CENTER", ring, "CENTER", 0, 0)
-            icon:SetTexture(TAB_ICONS[k] or ns.ICON_FALLBACK)
-            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            if ns.ApplyRoundMask then ns.ApplyRoundMask(tb, icon) end
-            tb.icon = icon
 
             local plaque = tb:CreateTexture(nil, "ARTWORK", nil, 1)
             plaque:SetPoint("BOTTOMLEFT", tb, "BOTTOMLEFT", 1, 1)
             plaque:SetPoint("BOTTOMRIGHT", tb, "BOTTOMRIGHT", -1, 1)
-            plaque:SetHeight(18)
-            plaque:SetColorTexture(0.08, 0.07, 0.06, 0.95)
+            plaque:SetHeight(19)
+            plaque:SetColorTexture(0.05, 0.04, 0.03, 0.78)
             tb.plaque = plaque
 
             local plaqueTop = tb:CreateTexture(nil, "ARTWORK", nil, 2)
             plaqueTop:SetPoint("TOPLEFT", plaque, "TOPLEFT", 0, 0)
             plaqueTop:SetPoint("TOPRIGHT", plaque, "TOPRIGHT", 0, 0)
             plaqueTop:SetHeight(1)
-            plaqueTop:SetColorTexture(0.32, 0.25, 0.15, 0.75)
+            plaqueTop:SetColorTexture(0.42, 0.33, 0.20, 0.75)
             tb.plaqueTop = plaqueTop
 
             local tfs = tb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -2363,6 +2390,8 @@ function ns.CreateMainFrame()
             tfs:SetPoint("RIGHT", plaque, "RIGHT", -4, 0)
             tfs:SetJustifyH("CENTER")
             tfs:SetWordWrap(false)
+            tfs:SetShadowOffset(1, -1)
+            tfs:SetShadowColor(0, 0, 0, 0.95)
             if tb.SetFontString then tb:SetFontString(tfs) end
             tb:SetText(ns.L("TAB_" .. (k == "ITEMS" and "ITEMS_MENU" or k)) or k)
             if ns.ApplyFont then ns.ApplyFont(tfs, "SMALL") end
@@ -2406,7 +2435,7 @@ function ns.CreateMainFrame()
     -- Select-All Checkbox + Search + Compact Toggles + Override Pill
     local cbAll = CreateFrame("CheckButton", "MykolaCbSelectAll", inset, "UICheckButtonTemplate")
     cbAll:SetSize(20, 20)
-    cbAll:SetPoint("TOPLEFT", inset, "TOPLEFT", 14, -125)
+    cbAll:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -142)
     cbAll:SetScript("OnClick", function(self)
         local wantChecked = self:GetChecked() and true or false
         for _, it in ipairs(f.visibleList or currentBuckets[activeTab] or {}) do
@@ -2502,7 +2531,7 @@ function ns.CreateMainFrame()
     f.cbQuestMarkers = cbQuest
 
     local bClearOvr = ns.CreateFlatButton(inset, 84, 20, "RED")
-    bClearOvr:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -125)
+    bClearOvr:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -142)
     bClearOvr:SetScript("OnClick", function()
         HideOverrideMenu()
         ns.ClearAllOverrides()
@@ -2541,7 +2570,7 @@ function ns.CreateMainFrame()
     f.cbBarDownranks = cbBarDown
 
     local bClearIgn = ns.CreateFlatButton(inset, 84, 20, "RED")
-    bClearIgn:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -125)
+    bClearIgn:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -8, -142)
     bClearIgn:SetScript("OnClick", function()
         HideOverrideMenu()
         if ns.ResetIgnoredBarSlots then ns.ResetIgnoredBarSlots() end
@@ -2552,7 +2581,7 @@ function ns.CreateMainFrame()
 
     -- Builds Tab Strip (reuses the same filter strip cleanly!)
     local buildsBar = CreateFrame("Frame", nil, inset)
-    buildsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    buildsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     buildsBar:SetSize(632, 24)
     buildsBar:Hide()
     f.buildsBar = buildsBar
@@ -2639,7 +2668,7 @@ function ns.CreateMainFrame()
     f.cbTalentOverlays = cbTOv
 
     local bisBar = CreateFrame("Frame", nil, inset)
-    bisBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    bisBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     bisBar:SetSize(632, 24)
     bisBar:Hide()
     f.bisBar = bisBar
@@ -2758,7 +2787,7 @@ function ns.CreateMainFrame()
 
     -- Route Tab Strip (reuses the same filter strip cleanly!)
     local routeBar = CreateFrame("Frame", nil, inset)
-    routeBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -122)
+    routeBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
     routeBar:SetSize(632, 24)
     routeBar:Hide()
     f.routeBar = routeBar
@@ -2877,7 +2906,7 @@ function ns.CreateMainFrame()
 
     -- Scrollable List Container
     local listBox = CreateFrame("Frame", nil, inset, "BackdropTemplate")
-    listBox:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -150)
+    listBox:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -172)
     listBox:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 42)
     listBox:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
@@ -2892,8 +2921,8 @@ function ns.CreateMainFrame()
     f.listBox = listBox
 
     local scrollFrame = CreateFrame("ScrollFrame", "MykolaScrollFrame", listBox)
-    scrollFrame:SetPoint("TOPLEFT", listBox, "TOPLEFT", 5, -5)
-    scrollFrame:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -22, 5)
+    scrollFrame:SetPoint("TOPLEFT", listBox, "TOPLEFT", 6, -6)
+    scrollFrame:SetPoint("BOTTOMRIGHT", listBox, "BOTTOMRIGHT", -21, 6)
 
     local scrollChild = CreateFrame("Frame", nil, scrollFrame)
     scrollChild:SetSize(605, ROW_H)
@@ -2904,7 +2933,7 @@ function ns.CreateMainFrame()
     f.refreshScroll = refreshScroll
 
     local emptyText = scrollChild:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    emptyText:SetPoint("CENTER", listBox, "CENTER", -8, 0)
+    emptyText:SetPoint("CENTER", scrollFrame, "CENTER", 0, 0)
     f.emptyText = emptyText
 
     -- Contextual Strictly One-Way Action Buttons
@@ -3134,9 +3163,9 @@ function ns.CreateMainFrame()
         ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     end
 
-    -- Bottom Footer Strip (exact 18px rails aligned with Inset buttons & cards!)
-    local bSettings = ns.CreateFlatButton(f, 106, 22, "DEFAULT")
-    bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 18, 8)
+    -- Bottom Footer Strip (exact 8px visible gap around 24px buttons aligned with 21px inner rails!)
+    local bSettings = ns.CreateFlatButton(f, 106, 24, "DEFAULT")
+    bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 21, 13)
     bSettings:SetScript("OnClick", function()
         HideOverrideMenu()
         if activeTab == "SETTINGS" then
@@ -3151,8 +3180,8 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bSettings, nil, "TIP_SETTINGS_BTN")
     f.btnSettings = bSettings
 
-    local bReload = ns.CreateFlatButton(f, 134, 22, "GOLD")
-    bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -18, 8)
+    local bReload = ns.CreateFlatButton(f, 134, 24, "GOLD")
+    bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -21, 13)
     bReload:SetScript("OnClick", function()
         HideOverrideMenu()
         ns.SaveSnapshot("RELOAD")
@@ -3162,15 +3191,15 @@ function ns.CreateMainFrame()
     SetBtnTooltip(bReload, nil, "TIP_RELOAD")
     f.btnReload = bReload
 
-    local bAI = ns.CreateFlatButton(f, 118, 22, "BLUE")
+    local bAI = ns.CreateFlatButton(f, 118, 24, "BLUE")
     bAI:SetPoint("RIGHT", bReload, "LEFT", -6, 0)
     bAI:SetScript("OnClick", function() HideOverrideMenu() ns.ShowExportModal() end)
     SetBtnTooltip(bAI, nil, "TIP_AI_EXPORT")
     f.btnAI = bAI
 
     local summaryText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    summaryText:SetPoint("LEFT", bSettings, "RIGHT", 8, 0)
-    summaryText:SetPoint("RIGHT", bAI, "LEFT", -8, 0)
+    summaryText:SetPoint("LEFT", bSettings, "RIGHT", 10, 0)
+    summaryText:SetPoint("RIGHT", bAI, "LEFT", -10, 0)
     summaryText:SetJustifyH("LEFT")
     summaryText:SetWordWrap(false)
     f.summaryText = summaryText

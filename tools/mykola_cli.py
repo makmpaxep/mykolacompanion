@@ -1029,6 +1029,23 @@ def cmd_validate(_args: argparse.Namespace) -> int:
                         if len(hdr) < 18 or hdr[2] != 2 or hdr[16] != 32:
                             errors.append(f"Іконка {tga_f.name} має бути 32-bit uncompressed RGBA TGA (type=2, bpp=32)")
 
+    # 5e. Verify 8 wide tab banner TGA textures in Media/Textures/Tabs/
+    tab_tgas = [
+        "TabItems.tga", "TabTails.tga", "TabProfs.tga", "TabLockouts.tga",
+        "TabRoute.tga", "TabBars.tga", "TabBuilds.tga", "TabBis.tga",
+    ]
+    tabs_dir = ADDON_DIR / "Media" / "Textures" / "Tabs"
+    for fname in tab_tgas:
+        tp = tabs_dir / fname
+        if not tp.exists():
+            errors.append(f"Відсутній банер вкладки: Media/Textures/Tabs/{fname}")
+        else:
+            hdr = tp.read_bytes()[:18]
+            w = int.from_bytes(hdr[12:14], "little") if len(hdr) >= 18 else 0
+            h = int.from_bytes(hdr[14:16], "little") if len(hdr) >= 18 else 0
+            if len(hdr) < 18 or hdr[2] != 2 or hdr[16] != 32 or w != 256 or h != 128:
+                errors.append(f"Банер {fname} має бути 256x128 32-bit uncompressed RGBA TGA (type=2, bpp=32)")
+
     if errors:
         print("\n[ПОМИЛКИ ВАЛІДАЦІЇ]:")
         for err in errors:
