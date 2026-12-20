@@ -32,7 +32,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py package
   ```
-* **Перевірка оновлень сусідніх аддонів і актуалізація автономних БД** (запускай на старті нового чату при сумнівах у свіжості даних або коли гравець оновив аддони; перевіряє `[FRESH]`/`[STALE]` проти `DonData`, `OpenMap`, `Mealbook`, `AtlasLootClassic`, `ForeverFishing`, `Dropdon`, `FDJ`, `Spoken`, `Camelot`, а з `--apply` / `--apply --web` автоматично перезбирає застарілі БД та запускає `validate`):
+* **Перевірка оновлень сусідніх аддонів і актуалізація автономних БД (maintainer-only: потрібні локально встановлені сусідні аддони в `Interface\AddOns\`):** перевіряє `[FRESH]`/`[STALE]`/`[NO SRC]` проти `DonData`, `OpenMap`, `Mealbook`, `AtlasLootClassic`, `ForeverFishing`, `Dropdon`, `FDJ`, `Spoken`, `Camelot`, а з `--apply` / `--apply --web` автоматично перезбирає застарілі БД та запускає `validate`:
   ```powershell
   python tools/mykola_cli.py sync
   python tools/mykola_cli.py sync --apply --web

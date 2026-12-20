@@ -258,7 +258,7 @@ def cmd_status(_args: argparse.Namespace) -> int:
     else:
         cr = data.get("cookingRank", 0)
         cm = data.get("cookingMax", 0)
-        print(f"Професії : Кулінарія {cr}/{cm} (повні профи оновляться після перезапуску з v3.0)")
+        print(f"Професії : Кулінарія {cr}/{cm} (повні професії оновляться після /reload у грі)")
 
     # Talents
     talents = data.get("talents") or {}
@@ -1239,7 +1239,8 @@ def cmd_sync(args: argparse.Namespace) -> int:
             print(f"  [DonData] {m_meta.group(1).strip()}")
 
     sync_script = TOOLS_DIR / "sync_forever_db.py"
-    if sync_script.exists() and not args.apply:
+    mealbook_src = ADDONS_ROOT / "Mealbook" / "Recipes_Forever.lua"
+    if sync_script.exists() and mealbook_src.exists() and not args.apply:
         res_cook = subprocess.run([sys.executable, str(sync_script)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         last_line = (res_cook.stdout or "").strip().splitlines()[-1:] or [""]
         print(f"  [Mealbook] {last_line[0]}")
@@ -1368,7 +1369,7 @@ def main() -> int:
     sub.add_parser("audit", help="Аудит сумок і банку за правилами WoW Forever")
     lp = sub.add_parser("lookup", help="Пошук ID або назви у локальних базах WoW Forever")
     lp.add_argument("query", help="ID або назва квесту/предмета/рецепта")
-    sub.add_parser("validate", help="Валідація .toc, синтаксису Lua, GEMINI.md та інваріантів")
+    sub.add_parser("validate", help="Валідація .toc, синтаксису Lua, локалізацій, БД та інваріантів")
     sp = sub.add_parser("sync", help="Перевірка оновлень сусідніх аддонів і перезбірка застарілих БД")
     sp.add_argument("--apply", action="store_true", help="Автоматично перезібрати застарілі локальні БД і запустити validate")
     sp.add_argument("--web", action="store_true", help="Також перевірити/перезібрати БД з foreverchanges.pro (PreBisDB, ProfLevelingDB)")
