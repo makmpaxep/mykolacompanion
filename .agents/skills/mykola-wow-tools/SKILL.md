@@ -24,32 +24,36 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **34** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`766`**, **30** білдів талантів на 51 очко, `PreBisDB` `22`/`1,120` / `ProfLevelingDB` `134` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `601`, інваріанти безпеки):
+* **Валідатор аддона** (`.toc` з **38** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`876`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,178` / `ProfLevelingDB` `117`/`151` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
+  ```
+* **Збірка релізного архіву CurseForge** (проганяє `validate` і пакує чистий ZIP у `dist/`):
+  ```powershell
+  python tools/mykola_cli.py package
   ```
 * **Перевірка оновлень сусідніх аддонів і актуалізація автономних БД** (запускай на старті нового чату при сумнівах у свіжості даних або коли гравець оновив аддони; перевіряє `[FRESH]`/`[STALE]` проти `DonData`, `OpenMap`, `Mealbook`, `AtlasLootClassic`, `ForeverFishing`, `Dropdon`, `FDJ`, `Spoken`, `Camelot`, а з `--apply` / `--apply --web` автоматично перезбирає застарілі БД та запускає `validate`):
   ```powershell
   python tools/mykola_cli.py sync
   python tools/mykola_cli.py sync --apply --web
   ```
-* **Перегенерація `Data/RecipesDB.lua` (`478` `REAGENT_SKILLS` + `48` філерів + `174` `FOOD_EFFECTS`)** із `AtlasLootClassic`, `Mealbook` і `ForeverFishing`:
+* **Перегенерація `Data/RecipesDB.lua` (`478` `REAGENT_SKILLS` + `48` філерів + `174` `FOOD_EFFECTS` + `FOOD_SKILL`)** із `AtlasLootClassic`, `Mealbook` і `ForeverFishing`:
   ```powershell
   python tools/build_recipes_db.py
   ```
-* **Перегенерація `Data/QuestItemsDB.lua` (`3,093` `QUEST_ITEM_LINKS`, `2,857` `QUEST_META`)** із `DonData` (`ATT_Quests` + `Extra_Quests` + `Item_Starts`) та `SpokenQuestsAudioShared_ruRU`:
+* **Перегенерація `Data/QuestItemsDB.lua` (`3,095` `QUEST_ITEM_LINKS`, `2,864` `QUEST_META`)** із `DonData` (`ATT_Quests` + `Extra_Quests` + `Item_Starts`) та `SpokenQuestsAudioShared_ruRU`:
   ```powershell
   python tools/build_quest_db.py
   ```
-* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,654` НПС, `4,772` точок здачі, `5,154` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
+* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,661` НПС, `4,804` точок здачі, `5,171` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
   ```powershell
   python tools/build_route_db.py
   ```
-* **Перегенерація `Data/ForeverItemsDB.lua` (`601` записів: секрети, табір `Camping 101`, креслення, `Merchant Favor`, кастомні стартери)** із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro`:
+* **Перегенерація `Data/ForeverItemsDB.lua` (`602` записів: секрети, табір `Camping 101`, креслення, `Merchant Favor`, кастомні стартери)** із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro`:
   ```powershell
   python tools/build_forever_items_db.py
   ```
-* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,120` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `134` рес., `149` кроків):**
+* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,178` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `117` рес., `151` крок):**
   ```powershell
   python tools/build_bis_db.py
   python tools/build_prof_calc_db.py
@@ -101,7 +105,7 @@ description: >-
 ## 4. Залізні інваріанти безпеки аддона
 1. **Рейд-їжа Forever 250–300+ (`raidFood = true`):** `12184`, `6362`, `4603`, `12202`, `12203`, `3712`, `3404`, `3730`, `5471`, `12223`, `12207`, `7974`, `12037` — ЗАВЖДИ захищені.
 2. **Інчант / Тканина / Цінні ресурси:** Жодних `ENCHANTING_DB` (окрім `247786` при скілі >= 100), `TAILORING_CLOTH_DB`, `PROTECTED_CRAFT_MATS` або `ALWAYS_AUCTION_DB` не можна класифікувати як `VENDOR`.
-3. **Квестові речі, хвости й `QuestEngine.lua`:** квестові предмети (`classID == 12`) і речі з `sellPrice == 0` ніколи не продаються вендору, навіть через ручний override; ключі (`classID == 13` або `ключ`/`key`), повторювані квести (`qm.rep`), активні квести в журналі, реагенти проф і їжа ніколи не потрапляють у `TAILS`.
+3. **Квестові речі, хвости й `QuestEngine.lua`:** квестові предмети (`classID == 12`) і речі з `sellPrice == 0` ніколи не продаються вендору, навіть через ручний override; ключі (`classID == 13` або `ключ`/`key`), багаторазові T0.5/призовні інструменти (`REUSABLE_QUEST_TOOLS`: `22115`, `21986`, `22056`), повторювані квести (`qm.rep`), активні квести в журналі, реагенти проф і їжа ніколи не потрапляють у `TAILS`.
 4. **Buyback-ліміт:** максимум `12` позицій за клік (`Actions.lua`), односторонні перекладання (без свопів) і розділені `Bag 5` (`ReagentBag`) та Банк (`Init.lua`).
 5. **Гліфи `FRIZQT__.TTF`:** жодних `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` у `.lua` файлах (вилітають як квадрати; ловляться через `validate`).
 

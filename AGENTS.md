@@ -41,25 +41,25 @@ python tools/mykola_cli.py package
 
 # Individual DB builders (if you need to rebuild a single database manually):
 
-# Rebuild Data/RecipesDB.lua (478 REAGENT_SKILLS + 48 fillers + 174 FOOD_EFFECTS) from AtlasLootClassic + Mealbook + ForeverFishing
+# Rebuild Data/RecipesDB.lua (478 REAGENT_SKILLS + 48 fillers + 174 FOOD_EFFECTS + FOOD_SKILL) from AtlasLootClassic + Mealbook + ForeverFishing
 python tools/build_recipes_db.py
 
-# Rebuild Data/QuestItemsDB.lua (3093 item links, 2857 quests, incl. Extra_Quests/EXTRA_REPEATABLE) from DonData + Spoken ruRU
+# Rebuild Data/QuestItemsDB.lua (3095 item links, 2864 quests, incl. Extra_Quests/EXTRA_REPEATABLE) from DonData + Spoken ruRU
 python tools/build_quest_db.py
 
 # Verify CookingDB & ProfessionsDB coverage against Mealbook/Recipes_Forever.lua (132 recipes)
 python tools/sync_forever_db.py
 
-# Rebuild Data/QuestRouteDB.lua (55 zones, 35 dungeons, 67 flights, 23 transports, 1654 NPCs, 4772 ends, 5154 spots)
+# Rebuild Data/QuestRouteDB.lua (55 zones, 35 dungeons, 67 flights, 23 transports, 1661 NPCs, 4804 ends, 5171 spots)
 python tools/build_route_db.py
 
-# Rebuild Data/ForeverItemsDB.lua (601 standalone Forever secrets, camp utilities, keys, currencies & custom item-starts)
+# Rebuild Data/ForeverItemsDB.lua (602 standalone Forever secrets, camp utilities, keys, currencies & custom item-starts)
 python tools/build_forever_items_db.py
 
-# Rebuild Data/PreBisDB.lua (22 WoW Forever specs, 1120 standalone Level 60 Pre-Raid + Phase 1 Raids/T1 BiS items from ForeverChanges & FDJ)
+# Rebuild Data/PreBisDB.lua (22 WoW Forever specs, 1178 standalone Level 60 Pre-Raid + Phase 1 Raids/T1 BiS items from ForeverChanges & FDJ)
 python tools/build_bis_db.py
 
-# Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 134 reagents/vendors, 149 steps, ForeverChanges + AtlasLootClassic)
+# Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 117 reagents/vendors, 151 steps, ForeverChanges + AtlasLootClassic)
 python tools/build_prof_calc_db.py
 ```
 
@@ -84,9 +84,9 @@ python tools/build_prof_calc_db.py
      * **New Flight Masters:** `Farholde Keep` (A) & `Rog'mar` (H) in Riverglades; `Tainted Foothills` & `Summit of Eternity` (Neutral) in Mount Hyjal.
      * **Forever Dungeons (`Places.lua`):** `The Hall of Thanes` (13-20), `Ruins of Lordaeron` (15-22), `Excavation Site: Wetlands` (26-33), `City of Dalaran` (28-35), `The Drowned City` (35-42), `Krol'dok Stronghold` (40-47), `Alcaz Prison` (48-55), `Blackmaw Hold` (55-60), `Shaper's Terrace` (58-60).
 6. **Client Engine (`16001`) API Surface:**
-   * **Talents:** Modern `C_Traits`, `C_ClassTalents`, `PlayerSpellsFrame.TalentsFrame` (`Blizzard_PlayerSpells`), NOT Classic `GetTalentInfo`. Talent `v2` strings live in `Data/TalentBuildsDB.lua` (30 curated 51-pt builds across all 9 classes).
+   * **Talents:** Modern `C_Traits`, `C_ClassTalents`, `PlayerSpellsFrame.TalentsFrame` (`Blizzard_PlayerSpells`), NOT Classic `GetTalentInfo`. Talent `v2` strings live in `Data/TalentBuildsDB.lua` (32 curated 51-pt builds across all 9 classes).
    * **Professions:** `GetProfessions()` / `GetProfessionInfo()` (fallback `GetSkillLineInfo`, `MealbookChar`) + live `C_TradeSkillUI` caching (`MykolaCharacterData.liveProfMats`).
-   * **Containers & Bank UI:** `C_Container` everywhere; WoW Forever adds **`ReagentBag` (`bagID = 5`)**, which MUST remain strictly disjoint from `ns.GetBankBagIDs()` in `Init.lua`. `UI/BagOverlays.lua` inspects modern `16001` unified `BankFrame` / `BankPanel` / `AccountBankPanel` hierarchies via `EnsureBankOverlayHooks` + recursive `ScanBankChildren` (diagnose with `/mykola bankdebug`).
+   * **Containers & Bank UI:** `C_Container` everywhere; WoW Forever adds **`ReagentBag` (`bagID = 5`)**, which MUST remain strictly disjoint from `ns.GetBankBagIDs()` in `Init.lua`. `UI/BagOverlays.lua` inspects modern `16001` unified `BankFrame` / `BankPanel` / `AccountBankPanel` hierarchies via `EnsureBankOverlayHooks` + recursive `ScanBankChildren` (diagnose with `/mykola bankdebug`), plus hooks `CharacterFrame` paperdoll slots for Dual-Spec Best-Owned Gear Markers (`Core/GearEngine.lua`).
    * **Auction Prices:** `Auctionator.API.v1` wrapped in `pcall`; profit logic in `Core/Classifier.lua` accounts for 5% AH cut + `C_AuctionHouse.CalculateCommodityDeposit` risk.
    * **Tooltips & Menus:** `TooltipDataProcessor.AddTooltipPostCall` + `hooksecurefunc` (including `GameTooltip_SetDefaultAnchor` cursor tracking via `cursorTooltip` / `/mykola cursor`, `LIBRARY_BOOKS` turn-in hints, **`ForeverItemsDB` encyclopedia hints via `AppendForeverTooltip` / `/mykola forever` + red wrong-faction starter warnings**, **`EvaluateRecipeForPlayer` / `RefreshMerchantOverlays` / `AppendRecipeTooltip` spec-aware recipe markers on `MerchantFrame`, Bags, Bank & Tooltips**, and Gear Disenchant range+`%` vs Auction vs Vendor verdicts via `Auctionator.API.v1.GetDisenchantPriceByItemLink`); use custom `BackdropTemplate` popups (NEVER Blizzard `UIDropDownMenu`, to prevent taint).
    * **Combat Lockdown:** Defer `SaveSnapshot`, UI rebuilds, and bar spell/macro upgrades whenever `InCombatLockdown()` is true until `PLAYER_REGEN_ENABLED`.
@@ -95,15 +95,15 @@ python tools/build_prof_calc_db.py
 
 ## 4. Coding & Safety Invariants (Checked by `validate`)
 
-1. **Architecture:** **36** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` / `ns.MINIMAP_ICON`, `Media\Textures\Tabs\Tab*.tga` 256x128 32-bit RGBA banners, and `MykolaAccountData` account-wide SavedVariables). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`674x712` / `648x591` inset, `8px` visible symmetry everywhere) uses FDJ-inspired flat bronze buttons (`ns.CreateFlatButton`), always-visible bronze scrollbars (`AttachForeverScrollBar`), and **2 semantic rows** of wide illustrated banner cards (`152x58`, semi-transparent bottom plaque): Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `LOCKOUTS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), plus an aligned `21px`-rail footer button for `SETTINGS` (`UI\SettingsPanel.lua`: Language/Font switchers, overlays/tooltip toggles, specialty bag tint, Auctionator thresholds & cheatsheet). `LOCKOUTS` (`Core\LockoutEngine.lua` + `UI\LockoutsPanel.lua`, `/mykolacd`) tracks account-wide Raid Lockouts (P1/P2/P3/All dropdown), 12 Undermine Real dungeons split across Eastern Kingdoms & Kalimdor, Craft CDs (Mooncloth 95h, Transmute 23-47h, Salt Shaker 71h, Snowmaster 9000 23h + TradeSkillUI cooldown caching), and Weekly Quests. `PROFS` (`1-300` + `Auctionator.API.v1.CreateShoppingList` export `/mykolaprofs`), `ROUTE` (`/mykola pin`), `BIS` (`/mykolabis`), and `FitCheckboxHitRect`.
+1. **Architecture:** **38** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` / `ns.MINIMAP_ICON`, `Media\Textures\Tabs\Tab*.tga` 256x128 32-bit RGBA banners, and `MykolaAccountData` account-wide SavedVariables). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`674x712` / `648x591` inset, `8px` visible symmetry everywhere) uses FDJ-inspired flat bronze buttons (`ns.CreateFlatButton`), always-visible bronze scrollbars (`AttachForeverScrollBar`), and **2 semantic rows** of wide illustrated banner cards (`152x58`, semi-transparent bottom plaque): Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `LOCKOUTS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), plus aligned `21px`-rail footer buttons for `SETTINGS` (`UI\SettingsPanel.lua`: Language/Font switchers, `rememberLastTab`, overlays/tooltip toggles, Gear Off-Spec selector, specialty bag tint, Auctionator thresholds & selectable GitHub link) and `[?]` FAQ (`UI\FaqPanel.lua`, `/mykolafaq`: visual color legend with slot previews, nuances FAQ & controls cheatsheet). `Core\GearEngine.lua` evaluates best owned gear per slot across Character/Bags/Bank for Active Spec (Cyan) and Dual Spec / Off-Spec (Violet) + gold-rimmed future upgrades, backed by suffix-exact BiS matching (`DoesItemMatchBisUid` / `ownedByName` in `BisEngine.lua`). `LOCKOUTS` (`Core\LockoutEngine.lua` + `UI\LockoutsPanel.lua`, `/mykolacd`) tracks account-wide Raid Lockouts (P1/P2/P3/All dropdown), 12 Undermine Real dungeons split across Eastern Kingdoms & Kalimdor, Craft CDs (Mooncloth 95h, Transmute 23-47h, Salt Shaker 71h, Snowmaster 9000 23h + TradeSkillUI cooldown caching), and Weekly Quests. `PROFS` (`1-300` + `Auctionator.API.v1.CreateShoppingList` export `/mykolaprofs`), `ROUTE` (`/mykola pin`), `BIS` (`/mykolabis`), and `FitCheckboxHitRect`.
 2. **Forbidden `FRIZQT__.TTF` Unicode Glyphs:** NEVER put `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` (`U+25B6/BA/BC/C0, U+2605, U+2713, U+2715, U+2794`) inside `.lua` strings — WoW `16001` cyrillic font renders them as `[]` boxes! Use ASCII (`v`, `>`, `X`, `[+]`) or built-in textures (`Interface\RaidFrame\ReadyCheck-Ready`, `Interface\Buttons\UI-SortArrow`).
 3. **Reagent, Food & Quest Safety:**
    * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `250-300+` Raid Food (`raidFood = true`, 13 critical items) **NEVER** classify as `VENDOR`.
-   * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Left = 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
-   * **`Core/QuestEngine.lua` Guardrails:** Keys (`classID == 13` or `"ключ"`/`key`), repeatable quests (`qm.rep`), active log quests, craft reagents, `FOOD_EFFECTS`, library books, and gear/sellable consumables are NEVER placed in `TAILS`; items in `TAILS` are **never** auto-vendored.
+   * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Left = level-aware (`ns.FOOD_SKILL` / `GetMinFoodSkillForLevel`) 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
+   * **`Core/QuestEngine.lua` Guardrails:** Keys (`classID == 13` or `"ключ"`/`key`), reusable summon/T0.5 quest tools (`REUSABLE_QUEST_TOOLS`: `22115`, `21986`, `22056`), repeatable quests (`qm.rep`), active log quests, craft reagents, `FOOD_EFFECTS`, library books, and gear/sellable consumables are NEVER placed in `TAILS`; items in `TAILS` are **never** auto-vendored.
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
    * Bank transfers are strictly one-way into verified empty slots (never swap).
 4. **Locale & Build Parity:**
-   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`821`** keys).
+   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`876`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
 5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.

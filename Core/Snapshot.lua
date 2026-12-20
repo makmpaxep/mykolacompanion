@@ -325,7 +325,7 @@ local function DescribeSpecialItem(itemID, itemName, playerFacShort)
     end
 
     if ns.GetItemBisMatches then
-        local ok, matches = pcall(ns.GetItemBisMatches, itemID)
+        local ok, matches = pcall(ns.GetItemBisMatches, itemID, nil, itemName)
         if ok and type(matches) == "table" and #matches > 0 then
             local m = matches[1]
             local spTitle = ns.GetBisSpecTitle and ns.GetBisSpecTitle(m.specKey) or m.specKey

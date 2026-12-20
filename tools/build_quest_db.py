@@ -243,6 +243,7 @@ def main() -> int:
     # Multi-step companion tools issued by an earlier quest but still required by a downstream active quest
     companion_links = {
         10444: [3451, 3449],  # Standard Issue Flare Gun -> still needed to summon Pilot Xiggs for Arcane Runes (3449)
+        22115: [8929, 8930, 8945, 8960, 8977, 8994, 8995, 8996, 9032],  # Extra-Dimensional Ghost Revealer -> T0.5 Anthion & Bodley visibility through end of chain
     }
     for iid, extra_qids in companion_links.items():
         cur = merged_links.setdefault(iid, [])

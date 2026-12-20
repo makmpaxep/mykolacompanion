@@ -443,6 +443,8 @@ def _eval_quest_offline(
     my_fac: str | None,
     loc: dict[str, str],
 ) -> tuple[str | None, str]:
+    if item_id in (22115, 21986, 22056):
+        return None, ""
     if item_id in dbs.get("FOOD_EFFECTS", {}) or item_id in dbs.get("VENDOR_FILLERS", {}):
         return None, ""
     low = item_name.lower()

@@ -66,6 +66,13 @@ ns.QUEST_TAIL_COLORS = {
     [ns.QUEST_TAIL_TIER.TAIL]      = { 1.00, 0.22, 0.18, 1.00 }, -- Bright Red
 }
 
+-- Top-Left mini-square colors for Dual-Spec Best-Owned Gear Markers
+ns.GEAR_SPEC_COLORS = {
+    ACTIVE     = { 0.12, 0.90, 1.00, 1.00 }, -- Bright Cyan (Active Spec best)
+    OFF        = { 0.78, 0.45, 1.00, 1.00 }, -- Violet (Off-Spec best)
+    FUTURE_RIM = { 1.00, 0.80, 0.18, 1.00 }, -- Gold 1px rim for future upgrades (reqLvl > playerLvl)
+}
+
 ns.REAGENT_BAG = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
 
 -- Subtle inner-slot background tints for specialty containers (ReagentBag & profession/ammo bags)
@@ -168,6 +175,10 @@ ns.DEFAULT_SETTINGS = {
     showRecipeMarkers   = true,
     recipeOnlyOwnProfs  = true,
     showProfListSpecMarks = true,
+    rememberLastTab     = true,
+    lastTab             = "VENDOR",
+    showGearSpecMarkers = true,
+    gearOffSpec         = "AUTO", -- "AUTO" | "OFF" | specKey
     showQuestMarkers    = true,
     showBarOverlays     = true,
     showTalentOverlays  = true,

@@ -496,7 +496,11 @@ local function SyncUndermineRealsForChar(rec, dayStart)
 end
 
 local function IdentifyCurrentRealDungeon(bossHint)
-    local instName, _, _, _, _, _, _, instanceID = GetInstanceInfo and GetInstanceInfo() or nil
+    local instName, instanceID
+    if GetInstanceInfo then
+        local nm, _, _, _, _, _, _, iid = GetInstanceInfo()
+        instName, instanceID = nm, iid
+    end
     local subZone = GetSubZoneText and GetSubZoneText() or ""
     local target  = (UnitName and UnitName("target")) or ""
     local hay = ns.Utf8Lower and ns.Utf8Lower(string.format("%s %s %s %s", instName or "", subZone or "", target or "", bossHint or ""))

@@ -29,6 +29,7 @@ Core\ProfCalcEngine.lua
 Core\QuestEngine.lua
 Core\RouteEngine.lua
 Core\BisEngine.lua
+Core\GearEngine.lua
 Core\LockoutEngine.lua
 Core\Scanner.lua
 Core\Snapshot.lua
@@ -38,6 +39,7 @@ Core\SpellRanks.lua
 Core\TalentAdvisor.lua
 UI\ExportModal.lua
 UI\SettingsPanel.lua
+UI\FaqPanel.lua
 UI\LockoutsPanel.lua
 UI\MainWindow.lua
 UI\MinimapButton.lua

@@ -291,6 +291,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
             if ns.InvalidateFoodProfileCache then ns.InvalidateFoodProfileCache() end
             if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
+            if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
             ns.ScheduleTalentOverlayRefresh(0.15)
             ns.ScheduleOverlayRefresh(0.18)
         end
@@ -302,6 +303,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         or event == "PLAYER_LEVEL_UP" then
         if ns.InvalidateFoodProfileCache then ns.InvalidateFoodProfileCache() end
         if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
+        if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
         ns.ScheduleTalentOverlayRefresh(0.10)
         if event ~= "TRAIT_NODE_CHANGED" then
             ns.ScheduleOverlayRefresh(0.18)
@@ -352,8 +354,9 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "BANKFRAME_OPENED" or event == "MERCHANT_SHOW" or event == "AUCTION_HOUSE_SHOW" then
-        if event == "BANKFRAME_OPENED" and ns.EnsureBankOverlayHooks then
-            ns.EnsureBankOverlayHooks()
+        if event == "BANKFRAME_OPENED" then
+            if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
+            if ns.EnsureBankOverlayHooks then ns.EnsureBankOverlayHooks() end
         elseif event == "MERCHANT_SHOW" and ns.EnsureMerchantOverlayHooks then
             ns.EnsureMerchantOverlayHooks()
         end
@@ -373,12 +376,16 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" or event == "BANK_TABS_CHANGED" then
+        if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
         ns.ScheduleOverlayRefresh(0.08)
         ns.ScheduleRefresh(0.30, event)
         return
     end
 
     if event == "BANKFRAME_CLOSED" or event == "MERCHANT_CLOSED" then
+        if event == "BANKFRAME_CLOSED" and ns.InvalidateGearEvalCache then
+            ns.InvalidateGearEvalCache()
+        end
         ns.ScheduleRefresh(0.15, event)
         return
     end
@@ -411,6 +418,15 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         return
     end
 
+    if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+        if ns.InvalidateGearEvalCache then
+            ns.InvalidateGearEvalCache()
+        end
+        if event == "PLAYER_EQUIPMENT_CHANGED" then
+            ns.ScheduleOverlayRefresh(0.05)
+        end
+    end
+
     -- Debounced lightweight refresh for bag/bank/skill changes
     ns.ScheduleRefresh(0.40, event)
 end)
@@ -440,9 +456,19 @@ SlashCmdList["MYKOLA"] = function(msg)
             ns.ShowMainFrameTab("LOCKOUTS")
             return
         end
+    elseif cmd == "faq" or cmd == "help" or cmd == "?" or cmd == "довідка" or cmd == "справка" or cmd == "цвета" or cmd == "кольори" then
+        if ns.ShowMainFrameTab then
+            ns.ShowMainFrameTab("FAQ")
+            return
+        end
     elseif cmd == "bankdebug" then
         if ns.DebugBankHierarchy then
             ns.DebugBankHierarchy()
+            return
+        end
+    elseif cmd == "geardebug" then
+        if ns.DebugGearEval then
+            ns.DebugGearEval()
             return
         end
     elseif cmd == "cursor" or cmd == "tooltip" or cmd == "курсор" or cmd:match("^cursor%s+") or cmd:match("^tooltip%s+") or cmd:match("^курсор%s+") then
@@ -620,6 +646,17 @@ SLASH_MYKOLACD3 = "/локи"
 SlashCmdList["MYKOLACD"] = function()
     if ns.ShowMainFrameTab then
         ns.ShowMainFrameTab("LOCKOUTS")
+    else
+        ns.ToggleMainFrame()
+    end
+end
+
+SLASH_MYKOLAFAQ1 = "/mykolafaq"
+SLASH_MYKOLAFAQ2 = "/справка"
+SLASH_MYKOLAFAQ3 = "/довідка"
+SlashCmdList["MYKOLAFAQ"] = function()
+    if ns.ShowMainFrameTab then
+        ns.ShowMainFrameTab("FAQ")
     else
         ns.ToggleMainFrame()
     end

@@ -38,6 +38,29 @@ local function GetPlayerFactionShort()
     return nil
 end
 
+local function NormalizeBisItemName(nameOrLink)
+    if type(nameOrLink) ~= "string" or nameOrLink == "" then return nil end
+    local s = nameOrLink:match("%[(.-)%]") or nameOrLink
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$") or ""
+    if s == "" then return nil end
+    s = ns.Utf8Lower and ns.Utf8Lower(s) or string.lower(s)
+    s = s:gsub("ё", "е")
+    return s
+end
+
+function ns.DoesItemMatchBisUid(uid, itemNameOrLink)
+    if type(uid) ~= "string" or not uid:find(":", 1, true) then
+        return true
+    end
+    local entry = ns.PREBIS_ITEMS and ns.PREBIS_ITEMS[uid]
+    if not entry then return false end
+    local norm = NormalizeBisItemName(itemNameOrLink)
+    if not norm then return false end
+    if entry.ru and NormalizeBisItemName(entry.ru) == norm then return true end
+    if entry.en and NormalizeBisItemName(entry.en) == norm then return true end
+    return false
+end
+
 local function EnsureSpecLookup()
     if specLookupCache then return specLookupCache end
     specLookupCache = {}
@@ -116,8 +139,8 @@ local function DetectPlayerDefaultBisSpec(classFile)
         -- 1. Check live spent talent tabs first (exact current spec!)
         local bestTree, bestPts = nil, 0
         local liveTabs = MykolaCharacterData and MykolaCharacterData.talents and MykolaCharacterData.talents.tabs
-        if type(liveTabs) ~= "table" and ns.ReadTalents then
-            local t = ns.ReadTalents()
+        if type(liveTabs) ~= "table" and ns.ScanTalents then
+            local t = ns.ScanTalents()
             liveTabs = t and t.tabs
         end
         if type(liveTabs) == "table" then
@@ -215,12 +238,28 @@ end
 
 function ns.GetPlayerOwnedGearMap()
     local owned = {}
+    local ownedByName = {}
+    local function RecordOwned(iid, nameOrLink, state)
+        if not (iid and iid > 0) then return end
+        if not owned[iid] then
+            owned[iid] = state
+        end
+        local norm = NormalizeBisItemName(nameOrLink)
+        if norm then
+            ownedByName[iid] = ownedByName[iid] or {}
+            if not ownedByName[iid][norm] then
+                ownedByName[iid][norm] = state
+            end
+        end
+    end
+
     -- 1. Equipped slots (1..18)
     if GetInventoryItemID then
         for slot = 1, 18 do
             local iid = GetInventoryItemID("player", slot)
             if iid and iid > 0 then
-                owned[iid] = "EQUIPPED"
+                local link = GetInventoryItemLink and GetInventoryItemLink("player", slot) or nil
+                RecordOwned(iid, link, "EQUIPPED")
             end
         end
     end
@@ -230,8 +269,9 @@ function ns.GetPlayerOwnedGearMap()
             local nSlots = C_Container.GetContainerNumSlots(bag) or 0
             for slot = 1, nSlots do
                 local iid = C_Container.GetContainerItemID(bag, slot)
-                if iid and iid > 0 and not owned[iid] then
-                    owned[iid] = "BAG"
+                if iid and iid > 0 then
+                    local link = C_Container.GetContainerItemLink and C_Container.GetContainerItemLink(bag, slot) or nil
+                    RecordOwned(iid, link, "BAG")
                 end
             end
         end
@@ -246,12 +286,12 @@ function ns.GetPlayerOwnedGearMap()
     if type(bankList) == "table" then
         for _, it in ipairs(bankList) do
             local iid = it and it.id
-            if iid and iid > 0 and not owned[iid] then
-                owned[iid] = "BANK"
+            if iid and iid > 0 then
+                RecordOwned(iid, it.link or it.name, "BANK")
             end
         end
     end
-    return owned
+    return owned, ownedByName
 end
 
 local function FormatLocalizedSource(entry, lang)
@@ -379,7 +419,19 @@ function ns.BuildBisRows(opts)
     local slotFilter = opts.slotFilter or "ALL"
     local collapsedSlots = opts.collapsedSlots or {}
     local query = (opts.query or ""):lower()
-    local owned = ns.GetPlayerOwnedGearMap()
+    local owned, ownedByName = ns.GetPlayerOwnedGearMap()
+    local function GetOwnedState(rec)
+        local iid = rec and rec.entry and rec.entry.id
+        if not iid then return nil end
+        if rec.uid and rec.uid:find(":", 1, true) then
+            local byN = ownedByName[iid]
+            if not byN then return nil end
+            local nRu = rec.entry.ru and NormalizeBisItemName(rec.entry.ru)
+            local nEn = rec.entry.en and NormalizeBisItemName(rec.entry.en)
+            return (nRu and byN[nRu]) or (nEn and byN[nEn]) or nil
+        end
+        return owned[iid]
+    end
 
     local rows = {}
     local totalSlots = 0
@@ -395,7 +447,7 @@ function ns.BuildBisRows(opts)
                 local topOwnedState = nil
                 local anyOwnedState = nil
                 for idx, rec in ipairs(filtered) do
-                    local st = owned[rec.entry.id]
+                    local st = GetOwnedState(rec)
                     if st then
                         if not anyOwnedState then anyOwnedState = st end
                         if idx == 1 or rec.panel then
@@ -446,7 +498,7 @@ function ns.BuildBisRows(opts)
                             src       = disp.src,
                             srcCol    = disp.srcCol,
                             srcType   = disp.srcType,
-                            owned     = owned[rec.entry.id],
+                            owned     = GetOwnedState(rec),
                             entry     = rec.entry,
                             specKey   = specKey,
                             phase     = phase,
@@ -495,7 +547,7 @@ function ns.BuildBisRows(opts)
     }
 end
 
-function ns.GetItemBisMatches(itemID, classFile)
+function ns.GetItemBisMatches(itemID, classFile, itemNameOrLink)
     if type(itemID) ~= "number" or itemID <= 0 then return nil end
     local idx = EnsureReverseIndex()
     local raw = idx[itemID]
@@ -512,7 +564,8 @@ function ns.GetItemBisMatches(itemID, classFile)
         if info and info.classFile == playerCls then
             local sideOk = (not pSide) or (m.side == "") or (m.side == pSide)
             local confOk = (not hideUnconf) or (not m.unconf)
-            if sideOk and confOk then
+            local uidOk  = ns.DoesItemMatchBisUid(m.uid, itemNameOrLink)
+            if sideOk and confOk and uidOk then
                 local prev = bestBySpec[m.specKey]
                 local better = (not prev)
                     or (m.rank < prev.rank)

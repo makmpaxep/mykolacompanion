@@ -200,10 +200,12 @@ def compress_exact(recipes: list[tuple[int, int, int, int]]) -> tuple[int, int, 
 def parse_sources() -> tuple[
     dict[int, dict[int, list[tuple[int, int, int, int]]]],
     dict[int, set[str]],
+    dict[int, dict[str, int]],
     set[int],
 ]:
     by_item: dict[int, dict[int, list[tuple[int, int, int, int]]]] = defaultdict(lambda: defaultdict(list))
     food_effects: dict[int, set[str]] = defaultdict(set)
+    food_skill: dict[int, dict[str, int]] = defaultdict(dict)
     cooked_foods: set[int] = set()
 
     # 1. AtlasLootClassic PROFESSION_DATA.CLASSIC (all non-cooking profs)
@@ -270,14 +272,23 @@ def parse_sources() -> tuple[
             if cooked_id == 286152:  # Plated Armorfish
                 effs.add("armor")
             if effs:
+                rec_skill = int(lm.group(1)) if lm else 1
+                if ym and int(ym.group(1)) >= 275 and rec_skill < 250:
+                    rec_skill = 250
                 cooked_foods.add(cooked_id)
                 food_effects[cooked_id].update(effs)
+                for eff in effs:
+                    if rec_skill > food_skill[cooked_id].get(eff, 0):
+                        food_skill[cooked_id][eff] = rec_skill
                 if rm:
                     rnums = [int(x) for x in re.findall(r"\d+", rm.group(1))]
                     for i in range(0, len(rnums), 2):
                         rid = rnums[i]
                         if rid not in VENDOR_FILLERS and rid not in NON_FOOD_CRAFT_REAGS:
                             food_effects[rid].update(effs)
+                            for eff in effs:
+                                if rec_skill > food_skill[rid].get(eff, 0):
+                                    food_skill[rid][eff] = rec_skill
 
         if not (lm and ym and gm and rm):
             continue
@@ -333,12 +344,13 @@ def parse_sources() -> tuple[
                     by_item[raw_id][line].extend(by_item[ref_id][line])
 
     print(f"Parsed AtlasLootClassic non-cooking: {al_count}, Mealbook Forever cooking: {mb_count}, Food effect items: {len(food_effects)}")
-    return by_item, food_effects, cooked_foods
+    return by_item, food_effects, food_skill, cooked_foods
 
 
 def emit_lua(
     by_item: dict[int, dict[int, list[tuple[int, int, int, int]]]],
     food_effects: dict[int, set[str]],
+    food_skill: dict[int, dict[str, int]],
     cooked_foods: set[int],
 ) -> None:
     lines_out: list[str] = [
@@ -413,10 +425,24 @@ def emit_lua(
     lines_out.append("}")
     lines_out.append("")
 
+    # Minimum recipe skill tier per food item/effect (Mealbook Forever)
+    lines_out.append("-- Minimum cooking skill tier per food item/effect (Mealbook Forever)")
+    lines_out.append("ns.FOOD_SKILL = {")
+    for iid in sorted(food_skill.keys()):
+        eff_map = food_skill[iid]
+        vals = set(eff_map.values())
+        if len(vals) == 1:
+            lines_out.append(f"    [{iid}] = {next(iter(vals))},")
+        else:
+            pairs = ", ".join(f"{e}={eff_map[e]}" for e in sorted(eff_map.keys()))
+            lines_out.append(f"    [{iid}] = {{ {pairs} }},")
+    lines_out.append("}")
+    lines_out.append("")
+
     OUT_LUA_PATH.write_text("\n".join(lines_out), encoding="utf-8")
     print(f"Wrote {OUT_LUA_PATH} ({item_count} reagents, {pair_count} profession entries, {len(food_effects)} food items, {OUT_LUA_PATH.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":
-    data, f_effects, c_foods = parse_sources()
-    emit_lua(data, f_effects, c_foods)
+    data, f_effects, f_skill, c_foods = parse_sources()
+    emit_lua(data, f_effects, f_skill, c_foods)

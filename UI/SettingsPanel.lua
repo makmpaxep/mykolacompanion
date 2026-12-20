@@ -16,6 +16,7 @@ local FONT_OPTIONS = {
 local CURSOR_ORDER = { "RIGHT", "LEFT", "OFF" }
 local AH_MIN_STEPS = { 500, 1000, 2500, 5000 }
 local AH_RATIO_STEPS = { 1.25, 1.50, 2.00 }
+local GITHUB_URL = "https://github.com/makmpaxep/mykolacompanion"
 
 local function FitCheckHitRect(cb)
     if not (cb and cb.text and cb.text.GetStringWidth) then return end
@@ -185,23 +186,34 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
                 ns.EnsureSettings().routeSetWaypoint = on
                 if (not on) and ns.ClearRouteWaypoint then ns.ClearRouteWaypoint() end
             end, SetBtnTooltip, "TIP_ROUTE_PIN"),
-        MakeToggle(pane, 322, -233, "SET_CB_PROF_SPEC_MARKS",
+        MakeToggle(pane, 14, -226, "SET_CB_GEAR_SPEC_MARKS",
+            function() return ns.EnsureSettings().showGearSpecMarkers ~= false end,
+            function(on)
+                ns.EnsureSettings().showGearSpecMarkers = on
+                if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
+                if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+            end, SetBtnTooltip, "SET_TIP_GEAR_SPEC_MARKS"),
+        MakeToggle(pane, 322, -226, "SET_CB_PROF_SPEC_MARKS",
             function() return ns.EnsureSettings().showProfListSpecMarks ~= false end,
             function(on)
                 ns.EnsureSettings().showProfListSpecMarks = on
                 if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
             end, SetBtnTooltip, "SET_TIP_PROF_SPEC_MARKS"),
+        MakeToggle(pane, 14, -249, "SET_CB_REMEMBER_TAB",
+            function() return ns.EnsureSettings().rememberLastTab ~= false end,
+            function(on) ns.EnsureSettings().rememberLastTab = on end,
+            SetBtnTooltip, "SET_TIP_REMEMBER_TAB"),
     }
 
     local lblCursor = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -236)
+    lblCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -281)
     lblCursor:SetWidth(138)
     lblCursor:SetJustifyH("LEFT")
     lblCursor:SetTextColor(0.86, 0.80, 0.68)
     pane.lblCursor = lblCursor
 
     local bCursor = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -232)
+    bCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -277)
     bCursor:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.cursorTooltip = NextStep(CURSOR_ORDER, s.cursorTooltip or "RIGHT")
@@ -210,15 +222,35 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     SetBtnTooltip(bCursor, nil, "SET_TIP_CURSOR")
     pane.btnCursor = bCursor
 
+    local lblGearOffspec = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lblGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -281)
+    lblGearOffspec:SetWidth(134)
+    lblGearOffspec:SetJustifyH("LEFT")
+    lblGearOffspec:SetTextColor(0.86, 0.80, 0.68)
+    pane.lblGearOffspec = lblGearOffspec
+
+    local bGearOffspec = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
+    bGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -277)
+    bGearOffspec:SetScript("OnClick", function()
+        local s = ns.EnsureSettings()
+        local opts = ns.GetGearSpecOptionsForPlayer and ns.GetGearSpecOptionsForPlayer() or { "AUTO", "OFF" }
+        s.gearOffSpec = NextStep(opts, s.gearOffSpec or "AUTO")
+        if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
+        if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(bGearOffspec, nil, "SET_TIP_GEAR_OFFSPEC")
+    pane.btnGearOffspec = bGearOffspec
+
     local lblAhMin = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -265)
+    lblAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -311)
     lblAhMin:SetWidth(138)
     lblAhMin:SetJustifyH("LEFT")
     lblAhMin:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhMin = lblAhMin
 
     local bAhMin = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -261)
+    bAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -307)
     bAhMin:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.ahMinProfitCopper = NextStep(AH_MIN_STEPS, s.ahMinProfitCopper or 500)
@@ -228,14 +260,14 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.btnAhMin = bAhMin
 
     local lblAhRatio = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -265)
+    lblAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -311)
     lblAhRatio:SetWidth(134)
     lblAhRatio:SetJustifyH("LEFT")
     lblAhRatio:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhRatio = lblAhRatio
 
     local bAhRatio = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -261)
+    bAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -307)
     bAhRatio:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.ahMinVendorRatio = NextStep(AH_RATIO_STEPS, s.ahMinVendorRatio or 1.25, 0.05)
@@ -244,42 +276,41 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     SetBtnTooltip(bAhRatio, nil, "SET_TIP_AH_RATIO")
     pane.btnAhRatio = bAhRatio
 
-    -- Cheatsheet Card (Controls + Slash Commands)
-    local cheatBox = CreateFrame("Frame", nil, pane, "BackdropTemplate")
-    cheatBox:SetPoint("TOPLEFT", pane, "TOPLEFT", 12, -293)
-    cheatBox:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -12, 10)
-    cheatBox:SetBackdrop({
+    -- Selectable GitHub Project Link (full CLI version, bug tracker, updates & support)
+    local lblGithub = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lblGithub:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 12, 12)
+    lblGithub:SetWidth(246)
+    lblGithub:SetJustifyH("LEFT")
+    lblGithub:SetTextColor(0.94, 0.78, 0.36)
+    pane.lblGithub = lblGithub
+
+    local ebGithub = CreateFrame("EditBox", nil, pane, "BackdropTemplate")
+    ebGithub:SetPoint("LEFT", lblGithub, "RIGHT", 6, 0)
+    ebGithub:SetPoint("RIGHT", pane, "RIGHT", -12, 0)
+    ebGithub:SetHeight(20)
+    ebGithub:SetBackdrop({
         bgFile   = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        tile     = true,
-        tileSize = 8,
-        edgeSize = 10,
-        insets   = { left = 3, right = 3, top = 3, bottom = 3 },
+        edgeFile = "Interface\\Buttons\\WHITE8x8",
+        edgeSize = 1,
     })
-    cheatBox:SetBackdropColor(0.03, 0.03, 0.02, 0.72)
-    cheatBox:SetBackdropBorderColor(0.38, 0.30, 0.16, 0.60)
-    pane.cheatBox = cheatBox
-
-    local cheatHdr = cheatBox:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    cheatHdr:SetPoint("TOPLEFT", cheatBox, "TOPLEFT", 10, -8)
-    cheatHdr:SetTextColor(1.0, 0.84, 0.36)
-    pane.cheatHdr = cheatHdr
-
-    local cheatLeft = cheatBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cheatLeft:SetPoint("TOPLEFT", cheatBox, "TOPLEFT", 10, -28)
-    cheatLeft:SetWidth(290)
-    cheatLeft:SetJustifyH("LEFT")
-    cheatLeft:SetJustifyV("TOP")
-    cheatLeft:SetTextColor(0.84, 0.88, 0.94)
-    pane.cheatLeft = cheatLeft
-
-    local cheatRight = cheatBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cheatRight:SetPoint("TOPLEFT", cheatBox, "TOPLEFT", 312, -28)
-    cheatRight:SetWidth(286)
-    cheatRight:SetJustifyH("LEFT")
-    cheatRight:SetJustifyV("TOP")
-    cheatRight:SetTextColor(0.88, 0.84, 0.72)
-    pane.cheatRight = cheatRight
+    ebGithub:SetBackdropColor(0.03, 0.03, 0.02, 0.92)
+    ebGithub:SetBackdropBorderColor(0.45, 0.35, 0.22, 0.90)
+    ebGithub:SetFontObject("GameFontHighlightSmall")
+    ebGithub:SetTextColor(0.45, 0.85, 1.00)
+    ebGithub:SetTextInsets(6, 6, 0, 0)
+    ebGithub:SetAutoFocus(false)
+    ebGithub:SetText(GITHUB_URL)
+    ebGithub:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    ebGithub:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+    ebGithub:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    ebGithub:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then
+            self:SetText(GITHUB_URL)
+            self:HighlightText()
+        end
+    end)
+    SetBtnTooltip(ebGithub, "GitHub", "SET_TIP_GITHUB")
+    pane.ebGithub = ebGithub
 
     -- Bottom Action Buttons for SETTINGS tab
     local bReset = ns.CreateFlatButton(inset, 312, 26, "RED")
@@ -292,6 +323,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         end
         s.lang = keepLang
         if ns.SetMinimapButtonShown then ns.SetMinimapButtonShown(true) end
+        if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
         if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
         if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
         if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
@@ -317,15 +349,12 @@ end
 function ns.ApplySettingsFonts(f)
     local p = f and f.settingsPane
     if not (p and ns.ApplyFont) then return end
-    for _, fs in ipairs({ p.lblLang, p.lblFont, p.secUI, p.lblCursor, p.lblAhMin, p.lblAhRatio, p.cheatHdr }) do
-        ns.ApplyFont(fs, "SMALL")
-    end
-    for _, fs in ipairs({ p.cheatLeft, p.cheatRight }) do
-        ns.ApplyFont(fs, "SMALL")
+    for _, fs in ipairs({ p.lblLang, p.lblFont, p.secUI, p.lblCursor, p.lblGearOffspec, p.lblAhMin, p.lblAhRatio, p.lblGithub, p.ebGithub }) do
+        if fs then ns.ApplyFont(fs, "SMALL") end
     end
     for _, b in pairs(p.langChoiceBtns or {}) do ns.ApplyFont(b, "TAB") end
     for _, b in pairs(p.fontChoiceBtns or {}) do ns.ApplyFont(b, "TAB") end
-    for _, b in ipairs({ p.btnCursor, p.btnAhMin, p.btnAhRatio, f.btnSetReset, f.btnSetClearOvr }) do
+    for _, b in ipairs({ p.btnCursor, p.btnGearOffspec, p.btnAhMin, p.btnAhRatio, f.btnSetReset, f.btnSetClearOvr }) do
         if b then ns.ApplyFont(b, "TAB") end
     end
     for _, cb in ipairs(p.toggles or {}) do
@@ -373,15 +402,28 @@ function ns.RefreshSettingsPane(f, ovrCount)
     local cKey = (cMode == "LEFT" and "SET_CURSOR_LEFT") or (cMode == "OFF" and "SET_CURSOR_OFF") or "SET_CURSOR_RIGHT"
     p.btnCursor:SetText(ns.L(cKey))
 
+    p.lblGearOffspec:SetText(ns.L("SET_GEAR_OFFSPEC_LBL"))
+    local gMode = s.gearOffSpec or "AUTO"
+    local gText
+    if gMode == "AUTO" then
+        gText = ns.L("SET_GEAR_OFFSPEC_AUTO")
+    elseif gMode == "OFF" then
+        gText = ns.L("SET_GEAR_OFFSPEC_OFF")
+    else
+        gText = ns.GetBisSpecTitle and ns.GetBisSpecTitle(gMode) or gMode
+    end
+    p.btnGearOffspec:SetText(gText)
+
     p.lblAhMin:SetText(ns.L("SET_AH_MIN_LBL"))
     p.btnAhMin:SetText(ns.FormatMoneyPlain(s.ahMinProfitCopper or 500))
 
     p.lblAhRatio:SetText(ns.L("SET_AH_RATIO_LBL"))
     p.btnAhRatio:SetText(string.format("%.2fx", tonumber(s.ahMinVendorRatio) or 1.25))
 
-    p.cheatHdr:SetText(ns.L("SET_CHEATSHEET_HDR"))
-    p.cheatLeft:SetText(ns.L("SET_CHEATSHEET_LEFT"))
-    p.cheatRight:SetText(ns.L("SET_CHEATSHEET_RIGHT"))
+    p.lblGithub:SetText(ns.L("SET_GITHUB_LBL"))
+    if p.ebGithub and p.ebGithub:GetText() ~= GITHUB_URL then
+        p.ebGithub:SetText(GITHUB_URL)
+    end
 
     if f.btnSetReset then f.btnSetReset:SetText(ns.L("SET_BTN_RESET")) end
     if f.btnSetClearOvr then

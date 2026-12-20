@@ -15,14 +15,36 @@ local tooltipHooked  = false
 local activeOverlays = {}
 local activeFoodCorners = {}
 local activeQuestCorners = {}
+local activeGearCorners = {}
 local activeBagTints = {}
 local activeMerchantCorners = {}
 local activeShowQuest = true
 local activeShowRecipes = true
 local activeShowBagTint = true
+local activeShowGear = true
 local bagTintCache = {}
 local merchantHooksInstalled = false
 local merchantRetryPending = false
+
+local PAPERDOLL_SLOTS = {
+    { btn = "CharacterHeadSlot",          id = 1 },
+    { btn = "CharacterNeckSlot",          id = 2 },
+    { btn = "CharacterShoulderSlot",      id = 3 },
+    { btn = "CharacterBackSlot",          id = 15 },
+    { btn = "CharacterChestSlot",         id = 5 },
+    { btn = "CharacterWristSlot",         id = 9 },
+    { btn = "CharacterHandsSlot",         id = 10 },
+    { btn = "CharacterWaistSlot",         id = 6 },
+    { btn = "CharacterLegsSlot",          id = 7 },
+    { btn = "CharacterFeetSlot",          id = 8 },
+    { btn = "CharacterFinger0Slot",       id = 11 },
+    { btn = "CharacterFinger1Slot",       id = 12 },
+    { btn = "CharacterTrinket0Slot",      id = 13 },
+    { btn = "CharacterTrinket1Slot",      id = 14 },
+    { btn = "CharacterMainHandSlot",      id = 16 },
+    { btn = "CharacterSecondaryHandSlot", id = 17 },
+    { btn = "CharacterRangedSlot",        id = 18 },
+}
 
 local function GetSlotItemID(bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" or slot <= 0 then
@@ -62,11 +84,11 @@ local function ReadSlotNumber(btn)
     if not btn then return nil end
     return SafePosNum(btn, "GetSlotID")
         or PosField(btn, "slotID")
-        or PosField(btn, "slotIndex")
-        or PosField(btn, "slot")
         or SafePosNum(btn, "GetContainerSlotID")
         or SafePosNum(btn, "GetSlot")
         or SafePosNum(btn, "GetID")
+        or PosField(btn, "slotIndex")
+        or PosField(btn, "slot")
 end
 
 local function ReadExplicitBag(btn)
@@ -105,19 +127,57 @@ local function ReadExplicitBag(btn)
     return nil
 end
 
+local function ReadBagAndSlotFromLocation(loc)
+    if not (loc and type(loc.GetBagAndSlot) == "function") then
+        return nil, nil
+    end
+    local ok, b, s = pcall(loc.GetBagAndSlot, loc)
+    if ok and type(b) == "number" and type(s) == "number" and s > 0 then
+        return b, s
+    end
+    return nil, nil
+end
+
 local function GetButtonBagAndSlot(btn, fallbackBag)
     if not btn then return nil, nil end
+
+    -- 1. Authoritative ItemLocation on 16001 Combined Bags & BankPanel
+    if type(btn.GetItemLocation) == "function" then
+        local okLoc, loc = pcall(btn.GetItemLocation, btn)
+        if okLoc and loc then
+            local lb, ls = ReadBagAndSlotFromLocation(loc)
+            if lb ~= nil and ls ~= nil then
+                return lb, ls
+            end
+        end
+    end
+    if btn.itemLocation then
+        local lb, ls = ReadBagAndSlotFromLocation(btn.itemLocation)
+        if lb ~= nil and ls ~= nil then
+            return lb, ls
+        end
+    end
+
+    -- 2. Blizzard ContainerFrameItemButtonMixin GetSlotAndBagID
+    if type(btn.GetSlotAndBagID) == "function" then
+        local ok, s, b = pcall(btn.GetSlotAndBagID, btn)
+        if ok and type(b) == "number" and type(s) == "number" and s > 0 then
+            return b, s
+        end
+    end
+
+    -- 3. Combined Bags native GetBagID + GetID (matches PawnBags)
+    local bagID = SafeCallNum(btn, "GetBagID")
+    local idSlot = SafePosNum(btn, "GetID")
+    if type(bagID) == "number" and idSlot then
+        return bagID, idSlot
+    end
+
+    -- 4. Classic / Bagnon / Bank fallback
     local slot = ReadSlotNumber(btn)
     local bag = ReadExplicitBag(btn)
     if type(bag) ~= "number" and type(fallbackBag) == "number" then
         bag = fallbackBag
-    end
-    if (not bag or not slot) and type(btn.GetSlotAndBagID) == "function" then
-        local ok, s, b = pcall(btn.GetSlotAndBagID, btn)
-        if ok then
-            if not slot and type(s) == "number" and s > 0 then slot = s end
-            if type(bag) ~= "number" and type(b) == "number" then bag = b end
-        end
     end
     return bag, slot
 end
@@ -261,6 +321,56 @@ local function GetOrCreateCornerMarker(btn, propName, point, offX, offY)
     return c
 end
 
+local function CreateGearSquare(parent, offX)
+    local sq = CreateFrame("Frame", nil, parent)
+    sq:SetSize(9, 9)
+    sq:SetPoint("TOPLEFT", parent, "TOPLEFT", offX, 0)
+    if sq.EnableMouse then sq:EnableMouse(false) end
+
+    local bg = sq:CreateTexture(nil, "OVERLAY", nil, 6)
+    bg:SetAllPoints(sq)
+    bg:SetColorTexture(0, 0, 0, 0.92)
+    sq.bg = bg
+
+    local fill = sq:CreateTexture(nil, "OVERLAY", nil, 7)
+    fill:SetSize(7, 7)
+    fill:SetPoint("CENTER", sq, "CENTER", 0, 0)
+    sq.fill = fill
+
+    sq:Hide()
+    return sq
+end
+
+local function GetOrCreateGearMarker(btn)
+    local gc = btn._mykolaGearCorner
+    if gc then return gc end
+
+    gc = CreateFrame("Frame", nil, btn)
+    gc:SetSize(20, 10)
+    gc:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    if gc.SetFrameLevel and btn.GetFrameLevel then
+        gc:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 15)
+    end
+    if gc.EnableMouse then gc:EnableMouse(false) end
+
+    gc.c1 = CreateGearSquare(gc, 0)
+    gc.c2 = CreateGearSquare(gc, 10)
+    gc:Hide()
+    btn._mykolaGearCorner = gc
+    return gc
+end
+
+local function ApplyGearSquare(sq, color, isFuture)
+    local rim = isFuture and ns.GEAR_SPEC_COLORS and ns.GEAR_SPEC_COLORS.FUTURE_RIM
+    if rim then
+        sq.bg:SetColorTexture(rim[1], rim[2], rim[3], 0.98)
+    else
+        sq.bg:SetColorTexture(0, 0, 0, 0.92)
+    end
+    sq.fill:SetColorTexture(color[1], color[2], color[3], color[4] or 1.00)
+    sq:Show()
+end
+
 local function GetOrCreateBagTint(btn)
     local tex = btn._mykolaBagTint
     if tex then return tex end
@@ -308,24 +418,26 @@ local function GetBagTintColor(bag)
     return color
 end
 
-local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
+local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equipSlot)
     if not btn then return end
     local existing = btn._mykolaSkillBorder
     local existingFood = btn._mykolaFoodCorner
     local existingQuest = btn._mykolaQuestCorner
+    local existingGear = btn._mykolaGearCorner
     local existingTint = btn._mykolaBagTint
 
     if btn.IsShown and not btn:IsShown() then
         if existing then existing:Hide() end
         if existingFood then existingFood:Hide() end
         if existingQuest then existingQuest:Hide() end
+        if existingGear then existingGear:Hide() end
         if existingTint then existingTint:Hide() end
         return
     end
 
     -- 0. Specialty container slot tint (works on empty slots too & even if skill borders are disabled)
     local shownTint = false
-    if activeShowBagTint and not btn.isBag and not btn.InventorySlotName then
+    if activeShowBagTint and not equipSlot and not btn.isBag and not btn.InventorySlotName then
         local slotBag = ReadExplicitBag(btn)
         if type(slotBag) ~= "number" and type(fallbackBag) == "number" then
             slotBag = fallbackBag
@@ -343,24 +455,32 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
         existingTint:Hide()
     end
 
-    if not enabled then
+    if not enabled and not activeShowGear then
         if existing then existing:Hide() end
         if existingFood then existingFood:Hide() end
         if existingQuest then existingQuest:Hide() end
+        if existingGear then existingGear:Hide() end
         return
     end
 
-    local itemID = ResolveButtonItemID(btn, fallbackBag)
+    local itemID
+    if equipSlot and GetInventoryItemID then
+        local okId, eqId = pcall(GetInventoryItemID, "player", equipSlot)
+        if okId then itemID = eqId end
+    else
+        itemID = ResolveButtonItemID(btn, fallbackBag)
+    end
     if not itemID then
         if existing then existing:Hide() end
         if existingFood then existingFood:Hide() end
         if existingQuest then existingQuest:Hide() end
+        if existingGear then existingGear:Hide() end
         return
     end
 
     -- 1. Profession skill-up border
     local shownSkill = false
-    if ns.IsCraftReagentItem(itemID) then
+    if enabled and not equipSlot and ns.IsCraftReagentItem(itemID) then
         local profEval = ns.EvaluateItemSkillUp(itemID, profRanks)
         local diff = (profEval and profEval.diff) or DIFF.NONE
         local color = ns.DIFF_COLORS and ns.DIFF_COLORS[diff]
@@ -378,7 +498,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
 
     -- 2. Independent Top-Left square for class/spec-relevant food, cooking ingredients, OR unlearned useful recipes
     local shownFood = false
-    if showFood and ns.EvaluateFoodForPlayer then
+    if enabled and not equipSlot and showFood and ns.EvaluateFoodForPlayer then
         local foodEval = ns.EvaluateFoodForPlayer(itemID)
         local fColor = foodEval and foodEval.tier and foodEval.tier > (F_TIER and F_TIER.NONE or 0)
             and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[foodEval.tier]
@@ -390,7 +510,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
             shownFood = true
         end
     end
-    if not shownFood and activeShowRecipes and ns.EvaluateRecipeForPlayer then
+    if enabled and not equipSlot and not shownFood and activeShowRecipes and ns.EvaluateRecipeForPlayer then
         local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
         local recipeClass = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
         if getInst and select(6, getInst(itemID)) == recipeClass then
@@ -413,7 +533,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
 
     -- 3. Independent Bottom-Left square for completed quest leftovers (Red) or forgotten quest items (Yellow)
     local shownQuest = false
-    if activeShowQuest and ns.EvaluateQuestItem then
+    if enabled and not equipSlot and activeShowQuest and ns.EvaluateQuestItem then
         local qEval = ns.EvaluateQuestItem(itemID)
         local qColor = qEval and qEval.tier and qEval.tier > (Q_TIER and Q_TIER.NONE or 0)
             and ns.QUEST_TAIL_COLORS and ns.QUEST_TAIL_COLORS[qEval.tier]
@@ -427,6 +547,36 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood)
     end
     if not shownQuest and existingQuest then
         existingQuest:Hide()
+    end
+
+    -- 4. Independent Top-Left Dual-Spec Best-Owned Gear Markers (Cyan = Active, Violet = Off-Spec, Gold rim = Future)
+    local shownGear = false
+    if activeShowGear and not shownFood and ns.GetGearMarkForSlot then
+        local gBag, gSlot = nil, nil
+        if not equipSlot then
+            gBag, gSlot = GetButtonBagAndSlot(btn, fallbackBag)
+        end
+        local gMark = ns.GetGearMarkForSlot(gBag, gSlot, equipSlot)
+        local gCols = ns.GEAR_SPEC_COLORS
+        if gMark and gCols and (gMark.active or gMark.off) then
+            local gc = GetOrCreateGearMarker(btn)
+            if gMark.active and gMark.off then
+                ApplyGearSquare(gc.c1, gCols.ACTIVE, gMark.activeFuture)
+                ApplyGearSquare(gc.c2, gCols.OFF, gMark.offFuture)
+            elseif gMark.active then
+                ApplyGearSquare(gc.c1, gCols.ACTIVE, gMark.activeFuture)
+                gc.c2:Hide()
+            else
+                ApplyGearSquare(gc.c1, gCols.OFF, gMark.offFuture)
+                gc.c2:Hide()
+            end
+            gc:Show()
+            activeGearCorners[gc] = true
+            shownGear = true
+        end
+    end
+    if not shownGear and existingGear then
+        existingGear:Hide()
     end
 end
 
@@ -668,6 +818,7 @@ function ns.RefreshBagOverlays()
     activeShowQuest = enabled and (settings.showQuestMarkers ~= false)
     activeShowRecipes = (settings.showRecipeMarkers ~= false)
     activeShowBagTint = (settings.showSpecBagTint ~= false)
+    activeShowGear = (settings.showGearSpecMarkers ~= false)
     bagTintCache = {}
 
     for o in pairs(activeOverlays) do
@@ -682,26 +833,32 @@ function ns.RefreshBagOverlays()
         qc:Hide()
         activeQuestCorners[qc] = nil
     end
+    for gc in pairs(activeGearCorners) do
+        gc:Hide()
+        activeGearCorners[gc] = nil
+    end
     for tex in pairs(activeBagTints) do
         tex:Hide()
         activeBagTints[tex] = nil
     end
-    if not enabled and not activeShowBagTint then
+    if not enabled and not activeShowBagTint and not activeShowGear then
         return
     end
 
     local maxFrames = math.max(FRAMES_MAX, tonumber(rawget(_G, "NUM_TOTAL_BAG_FRAMES")) or 0, tonumber(rawget(_G, "NUM_CONTAINER_FRAMES")) or 0)
 
-    -- Fast bailout: if no bag or bank window is currently visible, do zero work!
+    -- Fast bailout: if no bag, bank or character window is currently visible, do zero work!
     local combined = rawget(_G, "ContainerFrameCombinedBags")
     local bankFrame = rawget(_G, "BankFrame")
     local accountBank = rawget(_G, "AccountBankPanel")
+    local charFrame = rawget(_G, "CharacterFrame")
     local hasAddonBtns = rawget(_G, BAG_ADDON_PREFIXES[1] .. "1")
         or rawget(_G, BAG_ADDON_PREFIXES[2] .. "1")
         or rawget(_G, BAG_ADDON_PREFIXES[3] .. "1")
     local anyOpen = (combined and combined:IsShown())
         or (bankFrame and bankFrame:IsShown())
         or (accountBank and accountBank:IsShown())
+        or (activeShowGear and charFrame and charFrame:IsShown())
         or hasAddonBtns
     if not anyOpen then
         for i = 1, maxFrames do
@@ -716,7 +873,19 @@ function ns.RefreshBagOverlays()
         return
     end
 
+    if activeShowGear and ns.RefreshGearEval then
+        ns.RefreshGearEval()
+    end
+
     local profRanks = ns.GetProfRanksSnapshot()
+    if activeShowGear and charFrame and charFrame:IsShown() then
+        for _, entry in ipairs(PAPERDOLL_SLOTS) do
+            local sbtn = rawget(_G, entry.btn)
+            if sbtn and (not sbtn.IsShown or sbtn:IsShown()) then
+                UpdateButton(sbtn, nil, profRanks, enabled, showFood, entry.id)
+            end
+        end
+    end
     local seenContainers = {}
 
     if combined and combined:IsShown() then
@@ -960,12 +1129,22 @@ local function AppendForeverTooltip(tooltip, itemID)
     end
 end
 
-local function AppendBisTooltip(tooltip, itemID)
+local function AppendBisTooltip(tooltip, itemID, itemLink)
     if not (itemID and ns.GetItemBisMatches) then return end
     local s = ns.EnsureSettings and ns.EnsureSettings()
     if s and s.showBisTooltips == false then return end
 
-    local matches = ns.GetItemBisMatches(itemID)
+    local nameRef = itemLink
+    if not (type(nameRef) == "string" and nameRef:find("%[.-%]")) then
+        local tName = tooltip and tooltip.GetName and tooltip:GetName()
+        local fs = tName and _G[tName .. "TextLeft1"]
+        local line1 = fs and fs.GetText and fs:GetText()
+        if type(line1) == "string" and line1 ~= "" then
+            nameRef = line1
+        end
+    end
+
+    local matches = ns.GetItemBisMatches(itemID, nil, nameRef)
     if not (matches and #matches > 0) then return end
 
     local parts = {}
@@ -1099,7 +1278,85 @@ local function GetDisenchantRangeInfo(itemLink, classID, quality, cutRate)
     }
 end
 
-local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink)
+local function FormatSpecGearSegment(det, isActive)
+    if not det then return nil end
+    local col = isActive and (det.isBest and "|cff20eaff" or "|cff90c8e8")
+        or (det.isBest and "|cffd18fff" or "|cffb09cc8")
+    local badge
+    if det.isBest then
+        if det.isBank then
+            badge = ns.L("GEAR_TIP_BANK")
+        elseif det.isFuture then
+            badge = ns.L("GEAR_TIP_FUTURE_BEST", det.reqLevel or 60)
+        elseif det.isEquipped then
+            badge = ns.L("GEAR_TIP_BEST_EQ")
+        else
+            badge = ns.L("GEAR_TIP_BEST_BAG")
+        end
+    elseif det.isEquipped then
+        badge = ns.L("GEAR_TIP_EQ")
+    elseif type(det.deltaPct) == "number" then
+        if det.deltaPct > 0 then
+            badge = string.format("+%d%%", det.deltaPct)
+        elseif det.deltaPct < 0 then
+            badge = string.format("%d%%", det.deltaPct)
+        else
+            badge = "="
+        end
+    else
+        badge = "?"
+    end
+    if (not det.isBest) and det.isFuture and (det.reqLevel or 0) > 0 then
+        badge = badge .. string.format(" (%s)", ns.L("TALENT_LVL_SHORT", tostring(det.reqLevel)))
+    end
+    return string.format("%s%s|r: %s", col, tostring(det.specTitle or "?"), badge)
+end
+
+local function ResolveTooltipOwnerLocKey(tooltip, itemID)
+    if not (tooltip and tooltip.GetOwner and ns.MakeGearLocKey) then return nil end
+    local owner = tooltip:GetOwner()
+    if not owner then return nil end
+    if owner.InventorySlotName and type(owner.GetID) == "function" then
+        local eqSlot = owner:GetID()
+        if type(eqSlot) == "number" and eqSlot > 0 then
+            return ns.MakeGearLocKey(nil, nil, eqSlot)
+        end
+    end
+    if not owner.isBag then
+        local p = owner.GetParent and owner:GetParent()
+        local fb = nil
+        if p and (p == rawget(_G, "BankFrame") or p == rawget(_G, "BankSlotsFrame")) then
+            fb = rawget(_G, "BANK_CONTAINER") or (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or -1
+        end
+        local bag, slot = GetButtonBagAndSlot(owner, fb)
+        if type(bag) == "number" and type(slot) == "number" and slot > 0 then
+            local sid = GetSlotItemID(bag, slot)
+            if sid and sid == itemID then
+                return ns.MakeGearLocKey(bag, slot, nil)
+            end
+        end
+    end
+    return nil
+end
+
+local function AppendGearSpecTooltip(tooltip, itemID, itemLink)
+    if not (itemID and ns.GetGearTooltipInfo) then return false end
+    local locKey = ResolveTooltipOwnerLocKey(tooltip, itemID)
+    local info = ns.GetGearTooltipInfo(itemID, itemLink, locKey)
+    if not info then return false end
+
+    local parts = {}
+    local aSeg = FormatSpecGearSegment(info.active, true)
+    local oSeg = FormatSpecGearSegment(info.off, false)
+    if aSeg then table.insert(parts, aSeg) end
+    if oSeg then table.insert(parts, oSeg) end
+    if #parts > 0 then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("GEAR_TIP_PREFIX") .. " " .. table.concat(parts, " |cff6e6659/|r "), 0.90, 0.94, 1.00, true)
+    end
+    return info.isBestAny and true or false
+end
+
+local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink, keepSpecPiece)
     if ns.EnsureSettings and ns.EnsureSettings().showGearTooltips == false then return end
     local ref = itemLink or itemID
     if not ref then return end
@@ -1181,8 +1438,9 @@ local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink)
         table.insert(parts, "|cff" .. col .. e.txt .. "|r")
     end
 
+    local keepTag = keepSpecPiece and (" |cff44ee88[" .. ns.L("TAB_KEEP") .. "]|r") or ""
     tooltip:AddLine(
-        ns.L("PREFIX") .. "|cff" .. winHex .. ns.L(winKey) .. ":|r " .. table.concat(parts, " |cff6e6659/|r "),
+        ns.L("PREFIX") .. "|cff" .. winHex .. ns.L(winKey) .. ":|r " .. table.concat(parts, " |cff6e6659/|r ") .. keepTag,
         1, 1, 1, true
     )
 
@@ -1259,12 +1517,13 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
     if ns.LIBRARY_BOOKS and ns.LIBRARY_BOOKS[itemID] then
         tooltip:AddLine(ns.L("PREFIX") .. ns.L("REASON_BOOK") .. " -> " .. ns.L("TAB_KEEP"), 1.00, 0.80, 0.32, true)
     end
-    AppendGearDisenchantTooltip(tooltip, itemID, itemLink)
+    local isSpecBestGear = AppendGearSpecTooltip(tooltip, itemID, itemLink)
+    AppendGearDisenchantTooltip(tooltip, itemID, itemLink, isSpecBestGear)
     AppendFoodTooltip(tooltip, itemID)
     AppendRecipeTooltip(tooltip, itemID, itemLink)
     AppendQuestTailTooltip(tooltip, itemID)
     AppendForeverTooltip(tooltip, itemID)
-    AppendBisTooltip(tooltip, itemID)
+    AppendBisTooltip(tooltip, itemID, itemLink)
 end
 
 local function InitTooltipHook()
@@ -1495,4 +1754,10 @@ function ns.InitBagOverlays()
     if EventRegistry and EventRegistry.RegisterCallback then
         pcall(EventRegistry.RegisterCallback, EventRegistry, "ContainerFrame.OpenBag", TriggerSoon, ns)
     end
+
+    local charFrame = rawget(_G, "CharacterFrame")
+    if charFrame and charFrame.HookScript then
+        charFrame:HookScript("OnShow", TriggerSoon)
+    end
+    HookGlobalFn("PaperDollItemSlotButton_Update")
 end

@@ -1,8 +1,8 @@
 # Mykola Companion (`v5.1.0`) — Forever Classic+ QoL Suite
 
-> **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Vendor & Bag Recipe Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Logistics Route Planner, Action Bar Rank Guard, 30 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, In-Game Settings & Zero-Dependency AI Telemetry Bridge.
+> **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`766` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`876` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -12,7 +12,7 @@
 
 | Addon | Requirement | Role in `MykolaCompanion` |
 |---|---|---|
-| *(None)* | **100% Standalone** | Full reagent sorting, Forever secret/camp/starter tooltips, quest tails, profession step plans, Pre-Raid & Phase 1 BiS tracker, route planner, action bar rank guard, 30 talent builds, settings & AI export work with zero external addons (and zero Python required!). |
+| *(None)* | **100% Standalone** | Full reagent sorting, Forever secret/camp/starter tooltips, dual-spec best-owned gear markers, quest tails, profession step plans, account-wide lockouts & Reals, Pre-Raid & Phase 1 BiS tracker, route planner, action bar rank guard, 32 talent builds, visual FAQ, settings & AI export work with zero external addons (and zero Python required!). |
 | **`Auctionator`** | **Optional (Recommended)** | Enables live Auction House net-profit calculations (`-5%` AH cut + deposit risk), **Disenchant vs Auction vs Vendor** gear verdicts, live prices in the 1–300 Profession Calculator, and **1-click Shopping List creation** (`CreateShoppingList`). |
 | **`Mealbook` / `OpenMap` / `OpenXP`** | **Optional (Silent Fallback)** | Automatically bootstraps already-discovered flight paths (`OpenMapCharDB` / `OpenXPCharDB`) and fallback cooking rank (`MealbookChar`) if installed. |
 
@@ -23,7 +23,7 @@ Compatible with **Blizzard default bags/bars**, **Bagnon**, **Bartender4**, **El
 ## ✨ Complete Feature Breakdown
 
 ### 1. 🎒 Smart Reagent Sorter (`Bags v` Dropdown) & `16001` Unified Bank
-* Automatically sorts bags (including WoW Forever's **5th Reagent Bag**) and your Bank (`BankFrame` / `BankPanel` / `AccountBankPanel`) inside a clean **2-row, 8-tab window**: Row 1 (`Bags v` consolidating **Vendor / Auction / Keep**, **Tails**, **Profs**, **Settings**) and Row 2 (**Route**, **Bars**, **Builds**, **BiS**), with a clean compact profession summary header (full skills on hover) and right-aligned gold:
+* Automatically sorts bags (including WoW Forever's **5th Reagent Bag**) and your Bank (`BankFrame` / `BankPanel` / `AccountBankPanel`) inside a clean FDJ-inspired **2-row, 8-illustrated-banner window** (`674x712`, always-visible bronze scrollbars): Row 1 (`Bags v` consolidating **Vendor / Auction / Keep**, **Tails**, **Profs**, **Lockouts**) and Row 2 (**Route**, **Bars**, **Builds**, **BiS**), plus **Settings** and **[?]** (Visual Color Legend & FAQ) aligned in the bottom-left footer, with a clean compact profession summary header (full skills on hover) and right-aligned gold:
   * **Vendor (`VENDOR`):** genuinely obsolete mats without AH demand, starter dust `247786` at Enchanting `100+`, and optional poor gray junk. Selling is hard-capped at **`12` slots per click** (`Buyback` safe).
   * **Auction (`AUCTION`):** profitable mats evaluated via **Auctionator** (`-5%` AH cut, `C_AuctionHouse` deposit risk, min stack profit & `>= 1.25x` vendor threshold) so you never waste deposits posting penny stacks.
   * **Keep (`KEEP`):** reagents for **any** of your professions (including upcoming tiers `< 300`), **`38` Stormwind Mage Tower Library books**, protected Enchanting/Tailoring/Pearl/Silk mats, and **13+ Forever Raid Food staples (`250–300+`)**.
@@ -32,25 +32,31 @@ Compatible with **Blizzard default bags/bars**, **Bagnon**, **Bartender4**, **El
 
 ### 2. 🔍 WoW Forever Encyclopedia Tooltips, Food Tiers & Gear Verdicts
 Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant decision support:
-* **WoW Forever Secrets, Camp Utilities, Keys & Starters (`ForeverItemsDB` — `601` entries):**
+* **WoW Forever Secrets, Camp Utilities, Keys & Starters (`ForeverItemsDB` — `602` entries):**
   * **Secrets & Puzzles:** step-by-step guidance for hidden Forever chains such as the 4 regional Echoes → **Scarlet Banner** SM Library puzzle, **Cozy Sleeping Bag** (`+3%` rested XP buff), and **Student Fodder**.
   * **Camping 101 & Campfire Stations (`39` items + `26` Blueprints):** exact buff/utility explanation for every profession's campfire object (*Mana Well*, *Sharpening Wheel*, *Enchanted Lute*, *Camp Tent*, *Reagent Bot*, *Repair Bot*, *Incense Candle*, *Fish Bowl*, *Lodestone*, *Camp Chair*, *Faction Banner*, etc.) and shared `1h` cooldown notes.
   * **Currencies & Custom Dungeon Keys:** *Tarnished Undermine Real* (Booty Bay Pix Xizzix pre-raid BiS vendor), *Blackmaw Pouch*, *Krol'dok Compound/Ogre Keys*, and *Overseer's Keyring*.
   * **Merchant Favor Recipes (`315` items):** displays required skill and **Merchant Favor** standing right on vendor recipes.
-  * **Custom Quest-Starter Drops (`209` items):** displays started quest name, level, live completion check (`[Already Completed]` vs pending), **turn-in NPC, zone & `[X, Y]`**, and a bright red **`[ONLY HORDE/ALLIANCE - wrong faction!]`** alert when hovering an opposite-faction starter on the Auction House or in bags (while keeping neutral *Craftsman's Writ* orders properly unmarked).
+  * **Custom Quest-Starter Drops (`210` items):** displays started quest name, level, live completion check (`[Already Completed]` vs pending), **turn-in NPC, zone & `[X, Y]`**, and a bright red **`[ONLY HORDE/ALLIANCE - wrong faction!]`** alert when hovering an opposite-faction starter on the Auction House or in bags (while keeping neutral *Craftsman's Writ* orders properly unmarked).
   * Protected secrets, camp items, keys, currencies, and uncompleted starters are guarded from accidental `VENDOR` classification (`Toggle: /mykola forever`).
 * **`38` Stormwind Library Books:** gold tooltip reminder pointing to Librarian Garion Wendell `(48.9, 86.5)` + 1-click bank pull button.
+* **Dual-Spec Best-Owned Gear Markers (`Core/GearEngine.lua`):** evaluates every weapon, armor piece, and accessory across your **Character (`17` paperdoll slots), Bags, and Bank**:
+  * **Cyan:** Best owned piece for your **Active Spec**.
+  * **Violet:** Best owned piece for your **Dual Spec / Off-Spec** (`AUTO`-detected from talents, manually selectable, or `OFF` in `Settings`).
+  * **Two Side-by-Side Squares (Cyan + Violet):** Best owned piece for **both** specs at once.
+  * **Gold 1px Rim:** Stronger **"future upgrade"** waiting for higher level (`reqLevel > playerLevel` or Mail/Plate before lvl `40`).
+  * Equipped + Bag items compete directly; Bank items are highlighted only if they beat what you carry on-person, and tooltips show `%` vs equipped plus a `[Keep]` protection tag.
 * **Spec-Aware Recipe Markers (Vendors, Bags, Bank & Tooltips):** scans unlearned crafting & cooking recipes across all **9 classes, all specs, and all professions** — places **Top-Left corner squares** directly on Vendor slots (`MerchantFrame`, e.g. *Azeroth Commerce Authority*) and Bag/Bank slots (**Cyan** = Main Spec, **Violet** = Off-Spec, **Gold** = Group/Raid, **Soft Blue** = Useful Class/Bag utility), filters out incompatible armor/weapons and already-known recipes, adds a concise verdict line in tooltips, and defaults to **Only my professions (recipes)** (toggleable in `SETTINGS` for alts/guild crafting).
 * **Profession Skill-Up Borders, Specialty Bag Slot Tints & Professions List Badges:** color-coded borders (Orange-Red / Yellow / Green / Soft Orange) across bags, Reagent Bag, Bagnon & `16001` Bank, subtle inner-slot background tints for `ReagentBag` & profession/ammo bags (Enchanting, Herb, Mining, etc.), live **`Bags` / `Bank`** craftable counts inside Blizzard's Professions UI, plus **Best-Rank Spec Squares in the Profession Recipe List** (right-side **Cyan / Violet / Gold / Blue** square marking the strongest known recipe per category/stat without altering Blizzard's text colors — toggleable in `SETTINGS`).
-* **4-Tier Class/Spec Food Corner Markers (Top-Left, `174` items):** **Cyan** (best stat for active spec), **Violet** (top stat for alt spec), **Gold** (`FEAST` group/raid dishes), **Soft Blue** (helpful stat; Stamina restricted to tanks).
+* **4-Tier Level-Aware Food Corner Markers (Top-Left, `174` items + `FOOD_SKILL`):** **Cyan** (best stat for active spec), **Violet** (top stat for alt spec), **Gold** (`FEAST` group/raid dishes), **Soft Blue** (helpful stat; Stamina restricted to tanks). Automatically respects player level so lvl 58–60 characters only highlight 250+ endgame food (+225 *Plated Armorfish*), while lower-level alts still see level-appropriate food.
 * **Live Gear Disenchant vs Auction vs Vendor Verdict:** compares expected Disenchant net value (`Auctionator.API.v1`), AH net profit, and Vendor price (respects Soulbound + Enchanting skill), plus an expected **Disenchant min–max gold range & top material `%`** sub-line.
 * **Optional Cursor Tooltip Anchor (`/mykola cursor`):** dock world/item tooltips right next to your mouse (`RIGHT`, `LEFT`, or `OFF`).
 
 ### 3. 🧹 Quest Leftovers & Forgotten Quest Guard (`TAILS`)
-* Scans `3,093` quest-item links (`2,857` quests in `QuestItemsDB.lua`) to highlight dead weight in your bags and bank:
+* Scans `3,095` quest-item links (`2,864` quests in `QuestItemsDB.lua`) to highlight dead weight in your bags and bank:
   * **Red Square (Bottom-Left):** item belongs to a quest you have **already completed** — safe to discard.
   * **Yellow Square (Bottom-Left):** non-repeatable quest item **not in your quest log** (abandoned or never accepted).
-* Never flags keys (`classID == 13`), repeatable quests, active log quests, crafting reagents, food, library books, or gear — and **never** auto-vendors `TAILS`.
+* Never flags keys (`classID == 13`), reusable summon/T0.5 quest tools (`22115`, `21986`, `22056`), repeatable quests, active log quests, crafting reagents, food, library books, or gear — and **never** auto-vendors `TAILS`.
 
 ### 4. 🗺️ Logistics Quest Route Planner (`ROUTE`)
 * Groups `[READY]` turn-ins and `[PROG]` active objectives by zone, sorted from **nearest to furthest** (`From me` or greedy `Chain route`).
@@ -63,22 +69,28 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 * Marks outdated spell ranks with red-orange borders & up-arrows (or purple **`M`** for outdated macros), alerts on newly trained ranks, upgrades all checked slots out of combat in **1 click**, and supports Right-Click downrank whitelisting.
 
 ### 6. 🌟 WoW Forever Talent Builds Advisor (`BUILDS` & `N`)
-* Includes **30 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
+* Includes **32 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
 * Adds an embedded top advisor bar in `PlayerSpellsFrame`, a high-readability right-side drawer (`MykolaTalentSidePanel`) with spell/spec icons and tooltips, `cur/target` + **`NEXT`** overlays directly on talent nodes, and full **Forever `v2` talent string / URL import & export**.
 
 ### 7. 🧪 1–300 Profession Leveling & Auctionator Shopping List (`PROFS`)
-* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `134` reagents & `149` steps).
+* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `117` reagents & `151` steps).
 * Calculates dynamic needs from your current profession skill (`cur -> 300`) or `1 -> 300`, accounts for intermediate crafted materials (`made along the way`), subtracts bags/Reagent Bag/bank stock, toggles `+20%` RNG buffer, and separates NPC vendor costs from live **Auctionator** totals.
 * **Send to Auctionator (1 Click):** exports all missing AH reagents directly into a dedicated **Auctionator Shopping List** (`Mykola: Prof (from->to)`) with exact quantities, or copies a clean formatted plan via `ExportModal`.
 
-### 8. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,120` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges, and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
+### 8. 🔒 Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`)
+* Cross-alt matrix saved in `MykolaAccountData` for every character you log in on:
+  * **Raids tab:** tracks saved Raid lockouts across all alts with a **Phase filter (`P1 / P2 / P3 / All`)** + exact reset countdowns.
+  * **Dungeons & Prof CDs / Weeklies:** tracks the **12 daily Undermine Real dungeons** split cleanly across **Eastern Kingdoms & Kalimdor** (*ForeverDungeonJournal*), Forever crafting cooldowns (**Mooncloth 95h**, **Transmute 23–47h**, **Salt Shaker 71h**, **Snowmaster 9000 23h**), and weekly quests.
+
+### 9. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
+* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,178` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
-### 9. ⚙️ In-Game Settings, Typography & Quick Cheatsheet (`SETTINGS`)
-* Manage everything from the UI without typing slash commands: **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, cursor tooltip anchoring, minimap toggle, Forever/Disenchant/Overlay switches, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and an inline hotkeys/slash-command cheatsheet.
+### 10. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)
+* **Settings (`/mykolasettings`):** **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, **Open on last used tab** (`rememberLastTab`), cursor tooltip anchoring, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap toggle, Forever/Disenchant/Overlay toggles, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and a selectable **GitHub** copy-box.
+* **Color Legend & FAQ (`[?]` / `/mykolafaq`):** live rendered slot swatches showing every corner marker, border, rim, and bag tint side-by-side, Q&A nuances, and the full hotkeys & slash-command cheatsheet.
 
-### 10. 🤖 Zero-Dependency AI Telemetry Bridge (`ExportModal`)
+### 11. 🤖 Zero-Dependency AI Telemetry Bridge (`ExportModal`)
 * **Built-in In-Game Export (for any AI chat — no Python needed!):** click **Copy Prompt for AI** (or `Shift + Right-Click` the minimap button) to generate a **Compact** or **Detailed** Markdown briefing ready to paste into **ChatGPT, Claude, or Gemini**. It embeds WoW Forever `16001` context (40-quest cap, Forever transports/dungeons, Camping, Writs), exact turn-in `NPC (Zone [X, Y])` & flight paths, `v2` talents (grouped by tree), Action Bar Rank Guard status, missing `#1 Pre-BiS` targets, sub-300 profession leveling plans, `Quest Tails`, aggregated reagents, and annotated non-reagent bag/bank items (`ForeverItemsDB`, Library Books, Keys, quest links, and live tooltip hints).
 * *(Optional Developer CLI in the GitHub repository: see **GitHub Power-User & AI CLI Edition** at the bottom of this page — automatically stripped from CurseForge release ZIPs via `.pkgmeta` so your `AddOns/` folder stays clean.)*
 
@@ -88,9 +100,11 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 | Command | Action |
 |---|---|
-| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`) |
+| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `cd`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
 | `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & AH Cost Calculator (`PROFS`) |
 | `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid & Phase 1 BiS Gear Tracker (`BIS`) |
+| `/mykolacd`, `/кд`, `/локи` | Open Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`) |
+| `/mykolafaq`, `/справка`, `/довідка` | Open Visual Color Legend, FAQ & Controls Cheatsheet (`[?]`) |
 | `/mykolasettings`, `/mykolacfg`, `/настройки`, `/налаштування` | Open Settings, Language & Font Switcher (`SETTINGS`) |
 | `/mykolaroute`, `/маршрут` | Open Logistics Quest Route Planner (`ROUTE`) |
 | `/mykolabars`, `/панели`, `/панелі` | Open Action Bar Rank Guard (`BARS`) |
@@ -113,7 +127,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 ## 💻 Optional: GitHub Power-User & AI CLI Edition
 
 ### CurseForge ZIP vs. GitHub Repository
-* **CurseForge Download:** Installs only the clean, lightweight in-game addon (`39` runtime files, **100% standalone**, zero extra software needed). You can already use the built-in **Copy Prompt for AI** button inside the addon to paste your character snapshot into ChatGPT, Claude, or Gemini.
+* **CurseForge Download:** Installs only the clean, lightweight in-game addon (`51` runtime files, **100% standalone**, zero extra software needed). You can already use the built-in **Copy Prompt for AI** button inside the addon to paste your character snapshot into ChatGPT, Claude, or Gemini.
 * **GitHub Repository Edition:** Includes everything in the CurseForge release **plus** local offline Python CLI tools (`tools/mykola_cli.py`), database rebuild scripts (`tools/build_*_db.py`), and universal AI coding-agent rules (`AGENTS.md` and `.agents/skills/`). This turns an AI code editor into a personal WoW Forever co-pilot that reads your `SavedVariables` directly—no copy-pasting needed.
 
 ### Required Software for the CLI / IDE Mode

@@ -6,6 +6,10 @@ local overrideMenu
 local buildsMenu
 local activeTab          = "VENDOR"
 local prevNonSettingsTab = "VENDOR"
+local RESTORABLE_TABS = {
+    VENDOR = true, AUCTION = true, KEEP = true, TAILS = true, PROFS = true,
+    LOCKOUTS = true, ROUTE = true, BARS = true, BUILDS = true, BIS = true,
+}
 local searchQuery        = ""
 local rowPool            = {}
 local excludedRows       = {} -- Session per-row unchecked map: [rowKey] = true
@@ -461,6 +465,13 @@ local function UpdateTabVisuals()
         end
         mainFrame.btnSettings:SetText(titles.SETTINGS or "Settings")
     end
+    if mainFrame.btnFaq then
+        local isFaq = (activeTab == "FAQ")
+        if ns.SetButtonVariant then
+            ns.SetButtonVariant(mainFrame.btnFaq, isFaq and "ACTIVE" or "DEFAULT")
+        end
+        mainFrame.btnFaq:SetText("?")
+    end
 end
 
 local function SetBtnTooltip(btn, labelText, tipKey)
@@ -491,8 +502,10 @@ local function UpdateActionButtons()
     local isProfs    = (activeTab == "PROFS")
     local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
+    local isFaq      = (activeTab == "FAQ")
+    local isFaq      = (activeTab == "FAQ")
     local isStdItems = (activeTab == "VENDOR" or activeTab == "AUCTION" or activeTab == "KEEP")
-    local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)
+    local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)
     local bankOpen = (BankFrame and BankFrame:IsShown()) and true or false
     local vendOpen = (MerchantFrame and MerchantFrame:IsShown()) and not bankOpen
     local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
@@ -532,8 +545,8 @@ local function UpdateActionButtons()
     if f.btnProfsCopy then f.btnProfsCopy:SetText(ns.L("BTN_PROFS_COPY")) end
     if f.btnProfsAuc then f.btnProfsAuc:SetText(ns.L("BTN_PROFS_AUC")) end
 
-    if f.cbSelectAll then f.cbSelectAll:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) end
-    if f.searchBox then f.searchBox:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) end
+    if f.cbSelectAll then f.cbSelectAll:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) end
+    if f.searchBox then f.searchBox:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) end
     f.cbPoor:SetShown(isStdItems)
     f.cbSpices:SetShown(isStdItems)
     f.cbOverlays:SetShown(isStdItems)
@@ -545,9 +558,10 @@ local function UpdateActionButtons()
     if f.bisBar then f.bisBar:SetShown(isBis) end
     if f.profsBar then f.profsBar:SetShown(isProfs) end
     if f.lockoutsBar then f.lockoutsBar:SetShown(isLockouts) end
-    if f.listBox then f.listBox:SetShown((not isSettings) and (not isLockouts)) end
+    if f.listBox then f.listBox:SetShown((not isSettings) and (not isLockouts) and (not (isFaq and f.faqPane))) end
     if f.lockoutsPane then f.lockoutsPane:SetShown(isLockouts) end
     if f.settingsPane then f.settingsPane:SetShown(isSettings) end
+    if f.faqPane then f.faqPane:SetShown(isFaq) end
 
     f.btnPullVendor:SetShown(activeTab == "VENDOR")
     f.btnSellVendor:SetShown(activeTab == "VENDOR")
@@ -953,7 +967,7 @@ local function GetOrCreateRow(parent, idx)
                 GameTooltip:AddLine(ns.L("ROUTE_OBJECTIVE_SPOT", d.npcName or "?", px, py), 0.68, 0.84, 0.98, true)
             end
             if d.zoneName then
-                local distTxt = (d.directYards and d.directYards > 0) and string.format(" (~%d %s)", math.floor(d.directYards), ns.L("ROUTE_UNIT_YDS")) or ""
+                local distTxt = (d.directYards and d.directYards > 0 and d.directYards < 900000) and string.format(" (~%d %s)", math.floor(d.directYards), ns.L("ROUTE_UNIT_YDS")) or ""
                 GameTooltip:AddLine(d.zoneName .. distTxt, 0.86, 0.80, 0.66, true)
             end
             local pinOn = (ns.EnsureSettings().routeSetWaypoint ~= false)
@@ -1064,7 +1078,7 @@ local function ApplyWindowFonts(f)
         f.btnPullAH, f.btnDepositAH, f.btnDepositKeep, f.btnPullKeep, f.btnPullTails,
         f.btnDepositTails, f.btnBarUpgrade, f.btnBarRescan, f.btnOpenTalents,
         f.btnExportBuild, f.btnRoutePinNearest, f.btnRouteRefresh, f.btnBisMine,
-        f.btnBisAlts, f.btnSettings, f.btnAI, f.btnReload,
+        f.btnBisAlts, f.btnSettings, f.btnFaq, f.btnAI, f.btnReload,
     }) do
         if btn then ns.ApplyFont(btn, "TAB") end
     end
@@ -1075,6 +1089,7 @@ local function ApplyWindowFonts(f)
         ns.ApplyFont(r.reason, "SMALL")
     end
     if ns.ApplySettingsFonts then ns.ApplySettingsFonts(f) end
+    if ns.ApplyFaqFonts then ns.ApplyFaqFonts(f) end
     if ns.ApplyLockoutsFonts then ns.ApplyLockoutsFonts(f) end
 end
 
@@ -1119,12 +1134,14 @@ local function ApplyLocaleAndHeader()
     local isProfs    = (activeTab == "PROFS")
     local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
+    local isFaq      = (activeTab == "FAQ")
+    local isFaq      = (activeTab == "FAQ")
     local ovrCount = 0
     if MykolaCharacterData and type(MykolaCharacterData.overrides) == "table" then
         for _ in pairs(MykolaCharacterData.overrides) do ovrCount = ovrCount + 1 end
     end
     if f.btnClearOvr then
-        if (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and ovrCount > 0 then
+        if (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq) and ovrCount > 0 then
             f.btnClearOvr:SetText(ns.L("BTN_OVR_PILL", ovrCount))
             f.btnClearOvr:Show()
         else
@@ -1233,6 +1250,9 @@ function ns.RefreshUI()
     end
 
     local settings = ns.EnsureSettings()
+    if RESTORABLE_TABS[activeTab] then
+        settings.lastTab = activeTab
+    end
     currentBuckets, currentTotals = ns.CollectCategorizedView()
     if ns.ScanActionBars then
         ns.ScanActionBars()
@@ -1264,6 +1284,7 @@ function ns.RefreshUI()
     local isProfs    = (activeTab == "PROFS")
     local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
+    local isFaq      = (activeTab == "FAQ")
     local routeRows
     if ns.BuildQuestRoutePlan then
         if isRoute then
@@ -1323,7 +1344,7 @@ function ns.RefreshUI()
 
     local rawList
     local buildEval
-    if isSettings or isLockouts then
+    if isSettings or isLockouts or isFaq then
         rawList = {}
     elseif isProfs then
         rawList = profRows or {}
@@ -1394,7 +1415,7 @@ function ns.RefreshUI()
     end
 
     local list = rawList
-    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings)) and string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or ""
+    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) and string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or ""
     if q ~= "" then
         list = {}
         for _, item in ipairs(rawList) do
@@ -1415,6 +1436,17 @@ function ns.RefreshUI()
 
     if isSettings then
         mainFrame.emptyText:Hide()
+    elseif isFaq then
+        if mainFrame.faqPane then
+            mainFrame.emptyText:Hide()
+            if ns.RefreshFaqPane then
+                ns.RefreshFaqPane(mainFrame)
+            end
+        else
+            mainFrame.emptyText:SetText(ns.L("EMPTY_BIS_RELAUNCH"))
+            mainFrame.emptyText:Show()
+            mainFrame.scrollChild:SetHeight(40)
+        end
     elseif isLockouts then
         mainFrame.emptyText:Hide()
         if ns.RefreshLockoutsPane then
@@ -1752,7 +1784,7 @@ function ns.RefreshUI()
                     or (item.isComplete and "88ee88" or (cat == "WRIT" and "ffe484" or (cat == "WEEKLY" and "e4b8ff" or "9ad4ff")))
                 row.title:SetText(string.format("  %s|cff%s%s|r", catTag, tHex, item.title or "?"))
 
-                if item.directYards and item.directYards > 0 then
+                if item.directYards and item.directYards > 0 and item.directYards < 900000 then
                     row.price:SetText(string.format("|cffcfc3ad~%d %s|r", math.floor(item.directYards + 0.5), ns.L("ROUTE_UNIT_YDS")))
                 elseif item.x and item.y and (item.x > 0 or item.y > 0) then
                     row.price:SetText(string.format("|cffe0d4bc[%.1f, %.1f]|r", item.x, item.y))
@@ -1951,8 +1983,13 @@ function ns.RefreshUI()
         local curCursor = settings.cursorTooltip or "RIGHT"
         mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_SETTINGS",
             curLang, curFont, curCursor,
-            ns.FormatMoneyPlain(settings.ahMinProfitCopper or 500),
-            string.format("%.2fx", tonumber(settings.ahMinVendorRatio) or 1.25)) .. "|r")
+            ns.FormatMoneyPlain(settings.ahMinProfitCopper or 500)) .. "|r")
+    elseif isFaq then
+        if not mainFrame.faqPane then
+            mainFrame.summaryText:SetText("|cffffaa33" .. ns.L("EMPTY_BIS_RELAUNCH") .. "|r")
+        else
+            mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_FAQ", ns.VERSION or "5.1.0") .. "|r")
+        end
     elseif isLockouts then
         local st = lockoutsStats or {}
         if (settings.lockoutsView == "DUNGEONS") then
@@ -2286,6 +2323,13 @@ end
 
 function ns.CreateMainFrame()
     if mainFrame then return mainFrame end
+
+    local rs = ns.EnsureSettings()
+    if rs.rememberLastTab ~= false and RESTORABLE_TABS[rs.lastTab] then
+        activeTab = rs.lastTab
+        prevNonSettingsTab = rs.lastTab
+        if activeTab == "LOCKOUTS" and RequestRaidInfo then pcall(RequestRaidInfo) end
+    end
 
     local f, inset = CreateShellFrame()
     f:SetFrameStrata("HIGH")
@@ -3153,9 +3197,14 @@ function ns.CreateMainFrame()
     -- 9. PROFS tab (Profession Leveling & AH Cost Calculator)
     CreateProfsControls(f, inset, SetBtnTooltip)
 
-    -- 10. SETTINGS tab (Language, Typography, Overlays, Auctionator Thresholds & Cheatsheet)
+    -- 10. SETTINGS tab (Language, Typography, Overlays, Auctionator Thresholds & Gear Off-Spec)
     if ns.CreateSettingsPane then
         ns.CreateSettingsPane(f, inset, SetBtnTooltip)
+    end
+
+    -- 10b. FAQ & Visual Color Legend tab
+    if ns.CreateFaqPane then
+        ns.CreateFaqPane(f, inset)
     end
 
     -- 11. LOCKOUTS tab (Account-Wide Raid Lockouts, Profession CDs & Weekly Quests)
@@ -3164,14 +3213,16 @@ function ns.CreateMainFrame()
     end
 
     -- Bottom Footer Strip (exact 8px visible gap around 24px buttons aligned with 21px inner rails!)
-    local bSettings = ns.CreateFlatButton(f, 106, 24, "DEFAULT")
+    local bSettings = ns.CreateFlatButton(f, 82, 24, "DEFAULT")
     bSettings:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 21, 13)
     bSettings:SetScript("OnClick", function()
         HideOverrideMenu()
         if activeTab == "SETTINGS" then
             activeTab = prevNonSettingsTab or "VENDOR"
         else
-            prevNonSettingsTab = activeTab
+            if activeTab ~= "FAQ" then
+                prevNonSettingsTab = activeTab
+            end
             activeTab = "SETTINGS"
         end
         ns.SaveSnapshot("TAB_SWITCH")
@@ -3179,6 +3230,25 @@ function ns.CreateMainFrame()
     end)
     SetBtnTooltip(bSettings, nil, "TIP_SETTINGS_BTN")
     f.btnSettings = bSettings
+
+    local bFaq = ns.CreateFlatButton(f, 26, 24, "DEFAULT")
+    bFaq:SetPoint("LEFT", bSettings, "RIGHT", 4, 0)
+    bFaq:SetText("?")
+    bFaq:SetScript("OnClick", function()
+        HideOverrideMenu()
+        if activeTab == "FAQ" then
+            activeTab = prevNonSettingsTab or "VENDOR"
+        else
+            if activeTab ~= "SETTINGS" and activeTab ~= "FAQ" then
+                prevNonSettingsTab = activeTab
+            end
+            activeTab = "FAQ"
+        end
+        ns.SaveSnapshot("TAB_SWITCH")
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(bFaq, nil, "TIP_FAQ_BTN")
+    f.btnFaq = bFaq
 
     local bReload = ns.CreateFlatButton(f, 134, 24, "GOLD")
     bReload:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -21, 13)
@@ -3198,7 +3268,7 @@ function ns.CreateMainFrame()
     f.btnAI = bAI
 
     local summaryText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    summaryText:SetPoint("LEFT", bSettings, "RIGHT", 10, 0)
+    summaryText:SetPoint("LEFT", bFaq, "RIGHT", 10, 0)
     summaryText:SetPoint("RIGHT", bAI, "LEFT", -10, 0)
     summaryText:SetJustifyH("LEFT")
     summaryText:SetWordWrap(false)
@@ -3228,7 +3298,7 @@ end
 function ns.ShowMainFrameTab(tabKey)
     local f = ns.CreateMainFrame()
     activeTab = tabKey or activeTab
-    if activeTab ~= "SETTINGS" then
+    if activeTab ~= "SETTINGS" and activeTab ~= "FAQ" then
         prevNonSettingsTab = activeTab
     end
     if activeTab == "LOCKOUTS" and RequestRaidInfo then

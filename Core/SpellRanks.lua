@@ -179,7 +179,10 @@ function ns.RebuildSpellBookRankIndex()
                 for slot = offset + 1, offset + numSlots do
                     local itemType, sid = GetSpellBookItemInfo(slot, bookType)
                     if itemType == "SPELL" and sid then
-                        local nm, sub = GetSpellBookItemName and GetSpellBookItemName(slot, bookType)
+                        local nm, sub
+                        if GetSpellBookItemName then
+                            nm, sub = GetSpellBookItemName(slot, bookType)
+                        end
                         RecordSpellBookEntry(sid, nm, sub, false)
                     end
                 end

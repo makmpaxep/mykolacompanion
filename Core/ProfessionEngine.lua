@@ -484,37 +484,71 @@ function ns.GetPlayerFoodProfile()
     return cachedFoodProfile
 end
 
-function ns.EvaluateFoodForPlayer(itemID)
+local FOOD_EFF_CAP = {
+    armor = 225,
+}
+
+local function GetMinFoodSkillForLevel(lvl)
+    if lvl >= 58 then return 250 end
+    if lvl >= 50 then return 200 end
+    if lvl >= 40 then return 150 end
+    if lvl >= 30 then return 100 end
+    if lvl >= 20 then return 50 end
+    return 1
+end
+
+function ns.EvaluateFoodForPlayer(itemID, ignoreLevelFilter)
     local effs = itemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[itemID]
     if type(effs) ~= "table" or #effs == 0 then
         return nil
     end
+    local skillEntry = (not ignoreLevelFilter) and ns.FOOD_SKILL and ns.FOOD_SKILL[itemID] or nil
+    local lvlMin = (not ignoreLevelFilter)
+        and GetMinFoodSkillForLevel((UnitLevel and UnitLevel("player")) or 60)
+        or 0
+
     local profile = ns.GetPlayerFoodProfile()
     local bestTier = F_TIER.NONE
     local bestEff = nil
+    local activeEffs = {}
 
     for _, eff in ipairs(effs) do
-        local t = F_TIER.NONE
-        if profile.primary[eff] then
-            t = F_TIER.PRIMARY
-        elseif profile.altPrimary[eff] then
-            t = F_TIER.ALT_SPEC
-        elseif eff == "feast" then
-            t = F_TIER.FEAST
-        elseif profile.secondary[eff] then
-            t = F_TIER.SECONDARY
+        local keepEff = true
+        if not ignoreLevelFilter and skillEntry then
+            local effSkill = (type(skillEntry) == "table") and (skillEntry[eff] or 0) or (tonumber(skillEntry) or 0)
+            local reqMin = FOOD_EFF_CAP[eff] and math.min(lvlMin, FOOD_EFF_CAP[eff]) or lvlMin
+            if effSkill > 0 and effSkill < reqMin then
+                keepEff = false
+            end
         end
-        if t > bestTier then
-            bestTier = t
-            bestEff = eff
+        if keepEff then
+            table.insert(activeEffs, eff)
+            local t = F_TIER.NONE
+            if profile.primary[eff] then
+                t = F_TIER.PRIMARY
+            elseif profile.altPrimary[eff] then
+                t = F_TIER.ALT_SPEC
+            elseif eff == "feast" then
+                t = F_TIER.FEAST
+            elseif profile.secondary[eff] then
+                t = F_TIER.SECONDARY
+            end
+            if t > bestTier then
+                bestTier = t
+                bestEff = eff
+            end
         end
+    end
+
+    if #activeEffs == 0 then
+        return nil
     end
 
     return {
         tier     = bestTier,
         isCooked = (ns.FOOD_COOKED and ns.FOOD_COOKED[itemID]) and true or false,
-        effects  = effs,
-        bestEff  = bestEff or effs[1],
+        effects  = activeEffs,
+        bestEff  = bestEff or activeEffs[1],
     }
 end
 
@@ -1275,7 +1309,7 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
     end
 
     if outputItemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[outputItemID] and ns.EvaluateFoodForPlayer then
-        local fRes = ns.EvaluateFoodForPlayer(outputItemID)
+        local fRes = ns.EvaluateFoodForPlayer(outputItemID, true)
         local fTier = (type(fRes) == "table" and fRes.tier) or F_TIER.NONE
         if fTier <= F_TIER.NONE then
             return { tier = F_TIER.NONE, pending = false }

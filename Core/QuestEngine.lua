@@ -3,6 +3,13 @@ local _, ns = ...
 
 local Q_TIER = ns.QUEST_TAIL_TIER
 
+-- Reusable dungeon boss-summon & T0.5 chain-visibility tools: never flag as disposable TAILS
+local REUSABLE_QUEST_TOOLS = {
+    [22115] = true, -- Extra-Dimensional Ghost Revealer (Anthion Harmon & Bodley visibility incl. 8995/8996)
+    [21986] = true, -- Banner of Provocation (BRD Ring of Law: summons Theldren)
+    [22056] = true, -- Brazier of Beckoning (UBRS: summons Lord Valthalak)
+}
+
 local cachedActiveSet = nil
 local evalCache = {}
 
@@ -156,8 +163,11 @@ function ns.EvaluateQuestItem(itemID, entry)
         return val
     end
 
-    -- 1. Hard safety exclusions: Library books, protected quests, professions, food, trade goods
+    -- 1. Hard safety exclusions: Library books, reusable quest tools, protected quests, professions, food, trade goods
     if ns.LIBRARY_BOOKS and ns.LIBRARY_BOOKS[itemID] then
+        return ReturnCached(nil)
+    end
+    if REUSABLE_QUEST_TOOLS[itemID] then
         return ReturnCached(nil)
     end
     local qProt = ns.QUEST_PROTECTED and ns.QUEST_PROTECTED[itemID]
