@@ -1,4 +1,4 @@
--- MykolaCompanion.lua: Lightweight Debounced & Combat-Safe Event Orchestrator (v4.0.0)
+-- MykolaCompanion.lua: Lightweight Debounced & Combat-Safe Event Orchestrator (v5.1.0)
 local ADDON_NAME, ns = ...
 
 local refreshTimer

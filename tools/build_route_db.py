@@ -512,6 +512,23 @@ def split_top_fields(body: str) -> list[str]:
 
 
 def main() -> int:
+    required = [
+        ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua",
+        ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua",
+        ADDONS_ROOT / "OpenMap" / "Data" / "Forever" / "Places.lua",
+        ADDONS_ROOT / "OpenMap" / "Data" / "Forever" / "FlightData.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Quest_Texts.lua",
+    ]
+    missing = [str(p) for p in required if not p.exists()]
+    if missing:
+        print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки QuestRouteDB.lua:")
+        for mp in missing:
+            print(f"  - {mp}")
+        print("Data/QuestRouteDB.lua НЕ змінено (готова автономна БД вже в репозиторії).")
+        return 1
+
     zones_ru = parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua")
     zones_en = parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua")
     taxi_ru, npc_ru = parse_openxp_ru_names(ADDONS_ROOT / "OpenXP_ruRU" / "Names.lua")

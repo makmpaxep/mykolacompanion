@@ -1,7 +1,7 @@
 # AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.0)
 
 > Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `Interface\AddOns\MykolaCompanion\`.
-> Note: Antigravity also loads `GEMINI.md` (which adds the `Коля` companion persona — always reply in the same language the user addressed you in). Both files stay strictly synchronized and are excluded from CurseForge release ZIPs via `.pkgmeta`.
+> Note: Antigravity also loads `GEMINI.md` locally if present (optional gitignored persona file; `AGENTS.md` is the committed repository contract). Both are excluded from CurseForge release ZIPs via `.pkgmeta`.
 
 ---
 
@@ -25,14 +25,14 @@ python tools/mykola_cli.py status
 # 2. Offline bag/bank audit using Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
 python tools/mykola_cli.py audit
 
-# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
+# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, PreBisDB, ProfLevelingDB, ForeverItemsDB, QuestItemsDB, QuestRouteDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
 python tools/mykola_cli.py lookup "<query_or_ID>"
 
 # 4. MANDATORY validator after ANY .lua / .toc / DB / doc edit
 python tools/mykola_cli.py validate
 
-# 5. Check whether neighbor WoW Forever addons (DonData, OpenMap, Mealbook, AtlasLootClassic, Dropdon, etc.) updated vs standalone Data/*.lua
-#    Run this at the start of a new session if neighbor addons may have updated, or pass --apply (--web to also refresh foreverchanges.pro DBs) to rebuild stale DBs + run validate automatically!
+# 5. Maintainer-only: check whether neighbor WoW Forever addons (DonData, OpenMap, Mealbook, AtlasLootClassic, Dropdon, etc.) updated vs standalone Data/*.lua
+#    Requires local neighbor addons installed in Interface\AddOns\. Pass --apply (--web for foreverchanges.pro) to rebuild stale DBs + run validate automatically!
 python tools/mykola_cli.py sync
 python tools/mykola_cli.py sync --apply --web
 
@@ -98,7 +98,7 @@ python tools/build_prof_calc_db.py
 1. **Architecture:** **38** `.lua` modules in `MykolaCompanion.toc` sharing `local _, ns = ...` (plus `Media\Textures\MykolaIcon.tga` referenced by `## IconTexture` / `ns.MINIMAP_ICON`, `Media\Textures\Tabs\Tab*.tga` 256x128 32-bit RGBA banners, and `MykolaAccountData` account-wide SavedVariables). Keep top-level `local` declarations **< 150** per file (Lua 5.1 hard cap is `200`). Main UI (`674x712` / `648x591` inset, `8px` visible symmetry everywhere) uses FDJ-inspired flat bronze buttons (`ns.CreateFlatButton`), always-visible bronze scrollbars (`AttachForeverScrollBar`), and **2 semantic rows** of wide illustrated banner cards (`152x58`, semi-transparent bottom plaque): Row 1 (`ITEMS` dropdown consolidating `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `LOCKOUTS`) and Row 2 (`ROUTE`, `BARS`, `BUILDS`, `BIS`), plus aligned `21px`-rail footer buttons for `SETTINGS` (`UI\SettingsPanel.lua`: Language/Font switchers, `rememberLastTab`, overlays/tooltip toggles, Gear Off-Spec selector, specialty bag tint, Auctionator thresholds & selectable GitHub link) and `[?]` FAQ (`UI\FaqPanel.lua`, `/mykolafaq`: visual color legend with slot previews, nuances FAQ & controls cheatsheet). `Core\GearEngine.lua` evaluates best owned gear per slot across Character/Bags/Bank for Active Spec (Cyan) and Dual Spec / Off-Spec (Violet) + gold-rimmed future upgrades, backed by suffix-exact BiS matching (`DoesItemMatchBisUid` / `ownedByName` in `BisEngine.lua`). `LOCKOUTS` (`Core\LockoutEngine.lua` + `UI\LockoutsPanel.lua`, `/mykolacd`) tracks account-wide Raid Lockouts (P1/P2/P3/All dropdown), 12 Undermine Real dungeons split across Eastern Kingdoms & Kalimdor, Craft CDs (Mooncloth 95h, Transmute 23-47h, Salt Shaker 71h, Snowmaster 9000 23h + TradeSkillUI cooldown caching), and Weekly Quests. `PROFS` (`1-300` + `Auctionator.API.v1.CreateShoppingList` export `/mykolaprofs`), `ROUTE` (`/mykola pin`), `BIS` (`/mykolabis`), and `FitCheckboxHitRect`.
 2. **Forbidden `FRIZQT__.TTF` Unicode Glyphs:** NEVER put `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` (`U+25B6/BA/BC/C0, U+2605, U+2713, U+2715, U+2794`) inside `.lua` strings — WoW `16001` cyrillic font renders them as `[]` boxes! Use ASCII (`v`, `>`, `X`, `[+]`) or built-in textures (`Interface\RaidFrame\ReadyCheck-Ready`, `Interface\Buttons\UI-SortArrow`).
 3. **Reagent, Food & Quest Safety:**
-   * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `250-300+` Raid Food (`raidFood = true`, 13 critical items) **NEVER** classify as `VENDOR`.
+   * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `250-300+` Raid Food (`raidFood = true`, `13` critical must-keep / `30` total items) **NEVER** classify as `VENDOR`.
    * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Left = level-aware (`ns.FOOD_SKILL` / `GetMinFoodSkillForLevel`) 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
    * **`Core/QuestEngine.lua` Guardrails:** Keys (`classID == 13` or `"ключ"`/`key`), reusable summon/T0.5 quest tools (`REUSABLE_QUEST_TOOLS`: `22115`, `21986`, `22056`), repeatable quests (`qm.rep`), active log quests, craft reagents, `FOOD_EFFECTS`, library books, and gear/sellable consumables are NEVER placed in `TAILS`; items in `TAILS` are **never** auto-vendored.
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).

@@ -28,7 +28,7 @@ Compatible with **Blizzard default bags/bars**, **Bagnon**, **Bartender4**, **El
   * **Auction (`AUCTION`):** profitable mats evaluated via **Auctionator** (`-5%` AH cut, `C_AuctionHouse` deposit risk, min stack profit & `>= 1.25x` vendor threshold) so you never waste deposits posting penny stacks.
   * **Keep (`KEEP`):** reagents for **any** of your professions (including upcoming tiers `< 300`), **`38` Stormwind Mage Tower Library books**, protected Enchanting/Tailoring/Pearl/Silk mats, and **13+ Forever Raid Food staples (`250–300+`)**.
 * **Strictly one-way transfers** into verified empty slots (prefers Reagent Bag for crafting mats, never swaps items).
-* **Right-click Override `[★]`:** permanently pin any item to Keep, Auction, or Vendor (blocks accidental `VENDOR` overrides on quest or zero-price items).
+* **Right-click Override `[*]`:** permanently pin any item to Keep, Auction, or Vendor (blocks accidental `VENDOR` overrides on quest or zero-price items).
 
 ### 2. 🔍 WoW Forever Encyclopedia Tooltips, Food Tiers & Gear Verdicts
 Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant decision support:
@@ -166,4 +166,4 @@ Any contribution — or even just kind words and feedback — is sincerely appre
 * **Support via Donatello:** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion) *(Cards / Monobank / Crypto)*
 * **GitHub Repository (Source Code & AI CLI Tools):** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
 
-**License:** All Rights Reserved (free for in-game use under Blizzard's Add-On Policy; no unauthorized re-uploads or asset reuse).
+**License:** All Rights Reserved (see [LICENSE](https://github.com/makmpaxep/mykolacompanion/blob/main/LICENSE) — free for in-game use under Blizzard's Add-On Policy; no unauthorized re-uploads or asset reuse).

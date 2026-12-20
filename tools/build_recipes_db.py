@@ -208,6 +208,14 @@ def parse_sources() -> tuple[
     food_skill: dict[int, dict[str, int]] = defaultdict(dict)
     cooked_foods: set[int] = set()
 
+    missing = [str(p) for p in (AL_PROF_PATH, MEALBOOK_PATH) if not p.exists()]
+    if missing:
+        print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки RecipesDB.lua:")
+        for mp in missing:
+            print(f"  - {mp}")
+        print("Data/RecipesDB.lua НЕ змінено (готова автономна БД вже в репозиторії).")
+        raise SystemExit(1)
+
     # 1. AtlasLootClassic PROFESSION_DATA.CLASSIC (all non-cooking profs)
     al_txt = AL_PROF_PATH.read_text(encoding="utf-8", errors="ignore")
     s = al_txt.find("PROFESSION_DATA.CLASSIC = {")

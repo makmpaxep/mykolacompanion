@@ -16,7 +16,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 * **Strictly safe actions:**
   * One-way bank transfers into verified empty slots (prefers Reagent Bag for crafting mats, never swaps).
   * Vendor sell hard-capped at **`12` slots per click** (`Buyback` safe).
-  * Right-click **Override `[★]`** lets you pin any item permanently to Vendor, Auction, or Keep (blocks accidental `VENDOR` override on quest/no-sell items).
+  * Right-click **Override `[*]`** lets you pin any item permanently to Vendor, Auction, or Keep (blocks accidental `VENDOR` override on quest/no-sell items).
 
 ### 2. 🎨 Skill-Up Borders, Dual-Spec Gear Markers, Food Tiers & Unified `16001` Bank Overlays
 * **Border-only profession skill-up highlights** & **subtle specialty-bag slot tinting** (`ReagentBag`, Enchanting, Herb, Mining, etc.) across Bags, Reagent Bag (`5`), Bagnon, and WoW Forever's unified `16001` `BankFrame` / `BankPanel` / `AccountBankPanel`:
@@ -119,9 +119,9 @@ The CurseForge ZIP gives you the clean, standalone in-game addon (including **Co
    python tools/mykola_cli.py status
    python tools/mykola_cli.py audit
    python tools/mykola_cli.py lookup "<item, quest, or ID>"
-   python tools/mykola_cli.py sync --apply --web
    python tools/mykola_cli.py validate
    ```
+   *(Note: `build_*_db.py` and `sync --apply` are maintainer-only rebuilders that require optional WoW Forever neighbor addons such as `DonData`, `Mealbook`, `OpenMap`, `AtlasLootClassic`, and `SpokenQuestsAudioShared_ruRU`. All pre-built standalone `Data/*.lua` databases are already included.)*
 
 ---
 

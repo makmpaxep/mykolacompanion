@@ -172,6 +172,22 @@ def parse_quest_ends() -> dict[int, tuple[int, float, float, int]]:
 
 
 def main() -> int:
+    wt_dir = ADDONS_ROOT / "WhatsTraining" / "Crafting" / "Recipes" / "Camelot"
+    required = [
+        ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "title_table.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
+        ADDONS_ROOT / "DonData" / "Data" / "Item_Starts.lua",
+        wt_dir,
+    ]
+    missing = [str(p) for p in required if not p.exists()]
+    if missing:
+        print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки ForeverItemsDB.lua:")
+        for mp in missing:
+            print(f"  - {mp}")
+        print("Data/ForeverItemsDB.lua НЕ змінено (готова автономна БД вже в репозиторії).")
+        return 1
+
     books = load_library_books()
     ru_titles = parse_spoken_titles()
     att_meta = parse_att_meta()
@@ -303,6 +319,13 @@ def main() -> int:
         lines.append(f'    [{iid}] = {{ {", ".join(parts)} }},')
     lines.append("}")
     lines.append("")
+
+    if len(entries) < 100 or camp_cnt == 0 or favor_cnt == 0 or starter_cnt == 0:
+        print(
+            f"[ПОМИЛКА] Підозріло мало записів (total={len(entries)}, camp={camp_cnt}, "
+            f"favor={favor_cnt}, starters={starter_cnt}) — Data/ForeverItemsDB.lua НЕ перезаписано!"
+        )
+        return 1
 
     OUT_PATH.write_text("\n".join(lines), encoding="utf-8")
     print(

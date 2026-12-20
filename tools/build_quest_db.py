@@ -206,6 +206,14 @@ def parse_spoken_titles(path: Path) -> dict[int, str]:
 
 
 def main() -> int:
+    missing = [str(p) for p in (ATT_PATH, EXTRA_PATH, ITEM_STARTS_PATH, SPOKEN_TITLES_PATH) if not p.exists()]
+    if missing:
+        print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки QuestItemsDB.lua:")
+        for mp in missing:
+            print(f"  - {mp}")
+        print("Data/QuestItemsDB.lua НЕ змінено (готова автономна БД вже в репозиторії).")
+        return 1
+
     att_text = ATT_PATH.read_text(encoding="utf-8", errors="ignore")
     quests, item_links = parse_att_quests(att_text)
     extra_quests, extra_links, extra_rep, flag_overrides = parse_extra_quests(EXTRA_PATH)

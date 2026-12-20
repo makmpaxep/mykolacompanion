@@ -27,6 +27,11 @@ DEFAULT_WTF_ACCOUNT = WOW_ROOT / "WTF" / "Account"
 # Lightweight Lua Data / SavedVariables Parser
 # ---------------------------------------------------------------------------
 
+_NUM_RE = re.compile(r"-?(?:\d+\.\d+|\d+)")
+_ID_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_CHAR_DATA_RE = re.compile(r"MykolaCharacterData\s*=\s*\{")
+
+
 def _tokenize_lua_value(text: str) -> list[tuple[str, Any]]:
     tokens: list[tuple[str, Any]] = []
     i = 0
@@ -35,7 +40,7 @@ def _tokenize_lua_value(text: str) -> list[tuple[str, Any]]:
         ch = text[i]
         if ch in " \t\r\n":
             i += 1
-        elif text[i:i + 2] == "--":
+        elif ch == "-" and text[i:i + 2] == "--":
             end = text.find("\n", i + 2)
             i = n if end == -1 else end + 1
         elif ch in "{}[]=,":
@@ -62,18 +67,17 @@ def _tokenize_lua_value(text: str) -> list[tuple[str, Any]]:
                     i += 1
             tokens.append(("STR", "".join(buf)))
         else:
-            m = re.match(r"-?(?:\d+\.\d+|\d+)", text[i:])
+            m = _NUM_RE.match(text, i)
             if m:
                 raw = m.group(0)
                 val: Any = float(raw) if "." in raw else int(raw)
                 tokens.append(("NUM", val))
-                i += len(raw)
+                i = m.end()
             else:
-                m_id = re.match(r"[A-Za-z_][A-Za-z0-9_]*", text[i:])
+                m_id = _ID_RE.match(text, i)
                 if m_id:
-                    ident = m_id.group(0)
-                    tokens.append(("ID", ident))
-                    i += len(ident)
+                    tokens.append(("ID", m_id.group(0)))
+                    i = m_id.end()
                 else:
                     i += 1
     return tokens
@@ -168,6 +172,13 @@ def find_newest_save() -> Path | None:
     for root, _, files in os.walk(DEFAULT_WTF_ACCOUNT):
         if "MykolaCompanion.lua" in files:
             p = Path(root) / "MykolaCompanion.lua"
+            # Skip account-wide SavedVariables (MykolaAccountData only, no per-char data)
+            try:
+                head = p.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if not _CHAR_DATA_RE.search(head):
+                continue
             candidates.append((p.stat().st_mtime, p))
     if not candidates:
         return None
@@ -247,7 +258,7 @@ def cmd_status(_args: argparse.Namespace) -> int:
     else:
         cr = data.get("cookingRank", 0)
         cm = data.get("cookingMax", 0)
-        print(f"Професії : Кулінарія {cr}/{cm} (повні профы оновляться після перезапуску з v3.0)")
+        print(f"Професії : Кулінарія {cr}/{cm} (повні профи оновляться після перезапуску з v3.0)")
 
     # Talents
     talents = data.get("talents") or {}
@@ -632,6 +643,8 @@ def cmd_lookup(args: argparse.Namespace) -> int:
         ADDON_DIR / "Data" / "ProfessionsDB.lua",
         ADDON_DIR / "Data" / "RecipesDB.lua",
         ADDON_DIR / "Data" / "TalentBuildsDB.lua",
+        ADDON_DIR / "Data" / "PreBisDB.lua",
+        ADDON_DIR / "Data" / "ProfLevelingDB.lua",
         ADDON_DIR / "Data" / "ForeverItemsDB.lua",
         ADDON_DIR / "Data" / "QuestItemsDB.lua",
         ADDON_DIR / "Data" / "QuestRouteDB.lua",
@@ -711,16 +724,22 @@ def _strip_lua(code: str) -> str:
 def cmd_validate(_args: argparse.Namespace) -> int:
     errors: list[str] = []
 
-    # 1. Check GEMINI.md size (< 24,000 bytes)
-    gemini_path = ADDON_DIR / "GEMINI.md"
-    if not gemini_path.exists():
-        errors.append("Відсутній GEMINI.md у корені MykolaCompanion/")
+    # 1. Check AGENTS.md (committed) and optional local GEMINI.md (< 24,000 bytes)
+    agents_path = ADDON_DIR / "AGENTS.md"
+    if not agents_path.exists():
+        errors.append("Відсутній AGENTS.md у корені MykolaCompanion/")
     else:
+        print(f"[OK] AGENTS.md знайдено ({agents_path.stat().st_size} байт)")
+
+    gemini_path = ADDON_DIR / "GEMINI.md"
+    if gemini_path.exists():
         gsize = gemini_path.stat().st_size
         if gsize >= 24000:
             errors.append(f"GEMINI.md перевищує ліміт 24 КБ ({gsize} байт)")
         else:
             print(f"[OK] GEMINI.md знайдено ({gsize} байт < 24000)")
+    else:
+        print("[SKIP] GEMINI.md відсутній (локальний файл автора, в .gitignore)")
 
     # 2. Check .toc files exist and parse Lua syntax per file
     toc_path = ADDON_DIR / "MykolaCompanion.toc"
@@ -1177,7 +1196,14 @@ def cmd_sync(args: argparse.Namespace) -> int:
                 if addon_name not in newer_addons:
                     newer_addons.append(addon_name)
 
-        script_newer = script_path.exists() and script_path.stat().st_mtime > out_mtime and not spec.get("check_only")
+        # Only compare script mtime when upstream sources exist locally and drift > 60s
+        # (prevents false [STALE] flags after a fresh `git checkout` writes Data/ before tools/)
+        script_newer = (
+            bool(src_files)
+            and script_path.exists()
+            and (script_path.stat().st_mtime - out_mtime) > 60.0
+            and not spec.get("check_only")
+        )
         is_missing = not out_path.exists()
         is_stale = is_missing or bool(newer_addons) or script_newer
 
@@ -1185,6 +1211,9 @@ def cmd_sync(args: argparse.Namespace) -> int:
         if is_missing:
             tag = "[MISSING]"
             detail = "файл БД відсутній"
+        elif not src_files:
+            tag = "[NO SRC] "
+            detail = "сусідні аддони-джерела не встановлені (потрібні лише розробнику)"
         elif newer_addons or script_newer:
             tag = "[STALE]  "
             reasons = list(newer_addons)
@@ -1193,7 +1222,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
             detail = "новіші: " + ", ".join(reasons)
         else:
             tag = "[FRESH]  "
-            src_dt = datetime.datetime.fromtimestamp(max_src_mtime).strftime("%Y-%m-%d %H:%M") if max_src_mtime else "-"
+            src_dt = datetime.datetime.fromtimestamp(max_src_mtime).strftime("%Y-%m-%d %H:%M")
             detail = f"джерела до {src_dt}"
 
         web_note = " (також foreverchanges.pro з --web)" if spec.get("web") else ""
