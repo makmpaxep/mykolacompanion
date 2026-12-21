@@ -88,11 +88,26 @@ end
 
 local function ReadSlotNumber(btn)
     if not btn then return nil end
-    return SafePosNum(btn, "GetSlotID")
+    -- BagBrother / Bagnon / Combuctor: GetSlot() returns (bag, slot), so GetID() is authoritative!
+    if type(btn.GetBag) == "function" then
+        local idSlot = SafePosNum(btn, "GetID")
+        if idSlot then return idSlot end
+    end
+    local slot = SafePosNum(btn, "GetSlotID")
         or PosField(btn, "slotID")
         or SafePosNum(btn, "GetContainerSlotID")
-        or SafePosNum(btn, "GetSlot")
-        or SafePosNum(btn, "GetID")
+    if slot then return slot end
+    if type(btn.GetSlot) == "function" then
+        local ok, a, b = pcall(btn.GetSlot, btn)
+        if ok then
+            if type(b) == "number" and b > 0 then
+                return b
+            elseif type(a) == "number" and a > 0 then
+                return a
+            end
+        end
+    end
+    return SafePosNum(btn, "GetID")
         or PosField(btn, "slotIndex")
         or PosField(btn, "slot")
 end
@@ -208,6 +223,19 @@ end
 
 local function ResolveButtonItemID(btn, fallbackBag)
     if not btn then return nil end
+
+    -- 0. BagBrother / Bagnon / Combuctor: authoritative (GetBag(), GetID()) — return nil directly for empty slots!
+    if type(btn.GetBag) == "function" then
+        local bBag = SafeCallNum(btn, "GetBag")
+        if type(bBag) ~= "number" and type(btn.bag) == "number" then
+            bBag = btn.bag
+        end
+        local bSlot = SafePosNum(btn, "GetID")
+        if type(bBag) == "number" and bSlot then
+            return GetSlotItemID(bBag, bSlot)
+        end
+        return nil
+    end
 
     -- 1. Explicit per-button / parent bag + positive slot
     local slot = ReadSlotNumber(btn)
