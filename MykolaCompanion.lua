@@ -19,6 +19,11 @@ local HEAVY_EVENTS = {
 
 local function RunBarRefresh(reason, notifyIfNew)
     if not ns.ScanActionBars then return end
+    if InCombatLockdown and InCombatLockdown() then
+        pendingAfterCombat = true
+        pendingCombatReason = reason or "BAR_REFRESH"
+        return
+    end
     ns.ScanActionBars()
     local forgot = ns.GetOutdatedBarCounts and ns.GetOutdatedBarCounts() or 0
     if ns.RefreshBarOverlays then
@@ -335,8 +340,10 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if arg1 == "player" then
-            ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+        if arg1 == "player" and (not (InCombatLockdown and InCombatLockdown())) then
+            if ns.IsTrackedCraftCdSpell and ns.IsTrackedCraftCdSpell(arg3) then
+                ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+            end
         end
         return
     end
@@ -435,7 +442,8 @@ SLASH_MYKOLA1 = "/mykola"
 SLASH_MYKOLA2 = "/микола"
 SLASH_MYKOLA3 = "/коля"
 SlashCmdList["MYKOLA"] = function(msg)
-    local cmd = string.lower((msg or ""):match("^%s*(.-)%s*$") or "")
+    local raw = (msg or ""):match("^%s*(.-)%s*$") or ""
+    local cmd = ns.Utf8Lower and ns.Utf8Lower(raw) or string.lower(raw)
     if cmd == "builds" or cmd == "talents" or cmd == "білди" or cmd == "билды" then
         if ns.ShowMainFrameTab then
             ns.ShowMainFrameTab("BUILDS")
@@ -561,6 +569,7 @@ end
 
 SLASH_MYKOLASELL1 = "/mykolasell"
 SLASH_MYKOLASELL2 = "/продать"
+SLASH_MYKOLASELL3 = "/продати"
 SlashCmdList["MYKOLASELL"] = function()
     ns.SellVendorJunk()
 end

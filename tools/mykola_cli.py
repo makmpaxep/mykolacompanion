@@ -454,7 +454,7 @@ def _eval_quest_offline(
     my_fac: str | None,
     loc: dict[str, str],
 ) -> tuple[str | None, str]:
-    if item_id in (22115, 21986, 22056):
+    if item_id in (22115, 21986, 22056, 22049, 22050, 22051, 22052, 22057, 22014, 21984, 22046, 22047, 22048, 17333, 22754, 17191, 19931, 10589):
         return None, ""
     if item_id in dbs.get("FOOD_EFFECTS", {}) or item_id in dbs.get("VENDOR_FILLERS", {}):
         return None, ""

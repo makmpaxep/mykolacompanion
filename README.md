@@ -2,7 +2,7 @@
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `876` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `887` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -37,7 +37,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 
 ### 3. ⚔️ Action Bar Spell Rank Guard (`BARS`)
 * Scans action bars (`1..180`) on Blizzard default bars, **Bartender4**, **ElvUI**, and **Dominos** — including **macros** (`#showtooltip`, `/cast`, `/use`).
-* Highlights outdated spell ranks on bars with crisp red-orange borders & up-arrows (or purple **`M`** badges for outdated macros), prints trainer notifications, and lets you upgrade all outdated buttons out of combat in **1 click** (or whitelist intentional downranks via Right-Click).
+* Highlights outdated spell ranks on bars with crisp red-orange borders & up-arrows (or purple **`M`** badges for outdated macros), prints trainer notifications, and lets you upgrade all outdated buttons out of combat in **1 click** (or whitelist intentional downranks via the **`Downrank`** / **`Restore`** button or Right-Click).
 
 ### 4. 🌟 Forever Talent Builds Advisor (`BUILDS` & `N` Talent Frame)
 * Includes **32 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
@@ -50,7 +50,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 * Highlights **Crafting Orders (`[WRIT]`)**, **Weeklies (`[WEEKLY]`)**, **Dailies (`[DAILY]`)**, and **Dungeons (`[DUNGEON]`)** with distinct icons/colors and a 1-click category filter (`All / Writs+Wkly / Writs / Weeklies`). **Left-click** any row to place Blizzard's waypoint/arrow AND open the World Map directly on `[X, Y]` (**Right-click** sets pin only, or toggle **Pin** via `/mykola pin`).
 
 ### 6. 🧪 1–300 Profession Leveling & Auctionator Cost Calculator (`PROFS`)
-* Covers all **8 crafting professions** (`117` reagents, `151` Forever leveling steps in `ProfLevelingDB.lua`) starting from your current skill (`cur -> 300`) or full `1 -> 300`, deducting reagents already in your bags and cached bank, factoring `"made along the way"` intermediates, and adding an optional `+20%` RNG buffer.
+* Covers all **8 crafting professions** (`117` reagents, `152` Forever leveling steps in `ProfLevelingDB.lua`) starting from your current skill (`cur -> 300`) or full `1 -> 300`, deducting reagents already in your bags and cached bank, factoring `"made along the way"` intermediates, and adding an optional `+20%` RNG buffer.
 * Live **Auctionator** pricing vs NPC vendor supplies, **Shopping / Steps** views, Markdown export, and **1-click Send to Auctionator** (`CreateShoppingList`) directly into Auctionator's Shopping tab.
 
 ### 7. 🔒 Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`)
@@ -59,7 +59,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
   * **Dungeons (12 Undermine Real dungeons) & Prof CDs / Weeklies:** tracks the **12 daily Undermine Real dungeons** split cleanly across **Eastern Kingdoms & Kalimdor** (*ForeverDungeonJournal*), live Forever crafting cooldowns (**Mooncloth 95h**, **Transmute 23–47h** with TradeSkillUI caching, **Salt Shaker 71h**, **Snowmaster 9000 23h**), and weekly quests.
 
 ### 8. 🏆 Pre-Raid & Phase 1 Raids BiS Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` covering **22 WoW Forever PvE specs** (splitting Arms and Fury Warriors) across all 9 classes (`1,178` items across `16` equipment slots) with a **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + T1` for *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & Tier 1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Reals tags, live `[EQUIPPED]` / `[BAG]` / `[BANK]` ownership badges (with exact random-suffix name matching across all `126` suffixed BiS entries), phase-tagged tooltip hints, and **`Ctrl-Click`** Dressing Room previews.
+* Standalone `PreBisDB.lua` covering **22 WoW Forever PvE specs** (splitting Arms and Fury Warriors) across all 9 classes (`1,228` items across `16` equipment slots) with a **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + T1` for *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & Tier 1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Reals tags, live `[EQUIPPED]` / `[BAG]` / `[BANK]` ownership badges (with exact random-suffix name matching across all `126` suffixed BiS entries), phase-tagged tooltip hints, and **`Ctrl-Click`** Dressing Room previews.
 
 ### 9. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)
 * **Settings (`/mykolasettings`):** Live **Language (`UA / RU / EN`)** & **Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)** switchers, **Open on last used tab** (`rememberLastTab`), cursor-tooltip placement, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap visibility, overlay/recipe/alert toggles, configurable **Auctionator net-profit thresholds**, and a selectable **GitHub** copy-box.

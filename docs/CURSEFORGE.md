@@ -2,7 +2,7 @@
 
 > **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`876` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`887` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -66,7 +66,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ### 5. ⚔️ Action Bar Spell Rank Guard (`BARS`)
 * Scans all bars (`1..180`) on Blizzard, **Bartender4**, **ElvUI**, and **Dominos** — including **macros** (`#showtooltip`, `/cast`, `/use`).
-* Marks outdated spell ranks with red-orange borders & up-arrows (or purple **`M`** for outdated macros), alerts on newly trained ranks, upgrades all checked slots out of combat in **1 click**, and supports Right-Click downrank whitelisting.
+* Marks outdated spell ranks with red-orange borders & up-arrows (or purple **`M`** for outdated macros), alerts on newly trained ranks, upgrades all checked slots out of combat in **1 click**, and supports 1-click intentional downrank whitelisting via the **`Downrank`** / **`Restore`** button (or Right-Click).
 
 ### 6. 🌟 WoW Forever Talent Builds Advisor (`BUILDS` & `N`)
 * Includes **32 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
@@ -83,7 +83,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
   * **Dungeons & Prof CDs / Weeklies:** tracks the **12 daily Undermine Real dungeons** split cleanly across **Eastern Kingdoms & Kalimdor** (*ForeverDungeonJournal*), Forever crafting cooldowns (**Mooncloth 95h**, **Transmute 23–47h**, **Salt Shaker 71h**, **Snowmaster 9000 23h**), and weekly quests.
 
 ### 9. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,178` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
+* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,228` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
 ### 10. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)

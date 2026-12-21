@@ -167,7 +167,7 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
         local ench = ns.ENCHANTING_DB[id]
         if ench and ench.vendorAfter then
             local er = ranks[ns.SKILL.ENCHANTING] or 0
-            if er == 0 or er >= ench.vendorAfter then
+            if (er == 0 or er >= ench.vendorAfter) and vendorPrice > 0 then
                 return "VENDOR", ResolveDBText(ench, "vendorKey"), false, ahPrice, false, DIFF.NONE, ahEval
             end
         end
@@ -183,7 +183,7 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
     local ench = ns.ENCHANTING_DB[id]
     if ench then
         if ench.vendorAfter then
-            if enchRank >= ench.vendorAfter or enchRank == 0 then
+            if (enchRank >= ench.vendorAfter or enchRank == 0) and vendorPrice > 0 then
                 return "VENDOR", ResolveDBText(ench, "vendorKey"), false, ahPrice, false, DIFF.NONE, ahEval
             end
             return "KEEP", ResolveDBText(ench, "keepKey"), false, ahPrice, false, DIFF.ORANGE, ahEval
@@ -218,7 +218,7 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
 
     -- 5. Vendor Spices & Campfire Wood
     if ns.VENDOR_SPICES[id] then
-        if settings.includeVendorSpices then
+        if settings.includeVendorSpices and vendorPrice > 0 then
             return "VENDOR", ns.L("REASON_SPICE_VEND"), false, ahPrice, false, DIFF.NONE, ahEval
         end
         return "KEEP", ns.L("REASON_SPICE_KEEP"), false, ahPrice, false, DIFF.NONE, ahEval
@@ -271,6 +271,12 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
         return b, r, false, ahPrice, false, DIFF.NONE, ev
     end
 
+    -- Guard: never flag protected non-starter WoW Forever items (secrets, camp utilities, keys, currencies) as TAILS or VENDOR
+    local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[id]
+    if fi and fi.protect and fi.kind ~= "STARTER" then
+        return nil, nil, false, ahPrice, false, DIFF.NONE, ahEval
+    end
+
     -- 9. Completed Quest Leftovers (TAIL) & Forgotten Quest Items (FORGOTTEN) -> separate TAILS tab (NEVER auto-vendored!)
     local qEval = ns.EvaluateQuestItem and ns.EvaluateQuestItem(id, entry)
     if qEval and qEval.tier and qEval.tier > 0 then
@@ -286,11 +292,10 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
         return "TAILS", rStr, false, ahPrice, false, DIFF.NONE, ahEval, qEval
     end
 
-    -- Guard: never auto-vendor Quest items (classID 12) or protected WoW Forever secrets/utilities/uncompleted starters
+    -- Guard: never auto-vendor Quest items (classID 12) or uncompleted Forever item-starters
     if entry.classID == 12 then
         return nil, nil, false, ahPrice, false, DIFF.NONE, ahEval
     end
-    local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[id]
     if fi and fi.protect then
         if not (fi.kind == "STARTER" and fi.q and ns.IsQuestDone and ns.IsQuestDone(fi.q)) then
             return nil, nil, false, ahPrice, false, DIFF.NONE, ahEval
@@ -327,9 +332,11 @@ function ns.CollectCategorizedView()
     local function AddEntries(entries, loc, isCached)
         local idTotals = ns.BuildTotalsMap(entries)
         for _, entry in ipairs(entries) do
-            if (entry.sellPrice or 0) == 0 or not entry.icon or entry.icon == ns.ICON_FALLBACK then
+            if ((entry.sellPrice or 0) == 0 and not entry.hasNoValue) or not entry.icon or entry.icon == ns.ICON_FALLBACK then
                 local meta = ns.GetItemMeta(entry.id, entry.link)
-                entry.sellPrice = (entry.sellPrice and entry.sellPrice > 0) and entry.sellPrice or meta.sellPrice
+                if not entry.hasNoValue then
+                    entry.sellPrice = (entry.sellPrice and entry.sellPrice > 0) and entry.sellPrice or meta.sellPrice
+                end
                 entry.quality   = entry.quality or meta.quality or 1
                 entry.icon      = (entry.icon and entry.icon ~= ns.ICON_FALLBACK) and entry.icon or meta.icon
                 entry.link      = entry.link or meta.link

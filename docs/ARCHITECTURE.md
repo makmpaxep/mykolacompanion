@@ -31,9 +31,9 @@ flowchart TD
 ### Ядро, медіа і локалізація
 | Файл | Призначення |
 |---|---|
-| `Init.lua` | Версія `5.1.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, `Utf8Lower`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
+| `Init.lua` | Версія `5.1.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, `Utf8Lower`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
-| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**876 ключі**) |
+| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**887 ключів**) |
 | `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 14 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
 
 ### Бази даних (`Data/`)
@@ -46,8 +46,8 @@ flowchart TD
 | `Data/QuestItemsDB.lua` | Автогенерована карта зв'язків предметів і квестів: **3,095** `QUEST_ITEM_LINKS` + **2,864** `QUEST_META` (фракція, рівень, повторюваність, RU/EN назва, ознака стартера), зібрана через `build_quest_db.py` (разом із `EXTRA_QUESTS` / `EXTRA_REPEATABLE` / `EXTRA_OBJECTIVES` / `LEARNED_OBJECTIVES`) |
 | `Data/QuestRouteDB.lua` | Карта логістики квестів WoW Forever: **55** зон, **35** данжів (`en/ru/uk`), **67** перельотів, **23** морських/повітряних транспортів (`en/ru/uk`), **1,661** НПС, **4,804** точок здачі (`ENDS`) та **5,171** стартова/квестова точка (`SPOTS`), зібрана через `build_route_db.py` |
 | `Data/ForeverItemsDB.lua` | Автономна база знань WoW Forever (`602` предмет, `ns.FOREVER_ITEMS`): **12** курованих секретів/ключів/валют (*Эхо*→*Алое знамя*, *Спальний мішок*, *Tarnished Undermine Real*, ключі Крол'дока, *Blackmaw Pouch*), **39** об'єктів табору `Camping 101`, **26** креслень табору, **315** рецептів `Merchant Favor` та **210** кастомних стартерів квестів (без помилкових фракцій на `Craftsman's Writ`), зібрана через `build_forever_items_db.py` |
-| `Data/PreBisDB.lua` | Автономна база Пре-Рейд (`P0`) та Фаза 1: Рейди + Т1 (`P1`) BiS (`22` спеки Forever на `9` класів, `1,178` унікальних предметів, `16` слотів), згенерована через `build_bis_db.py` |
-| `Data/ProfLevelingDB.lua` | База прокачки 1–300 для `8` крафт-проф (`117` реагентів, `151` крок з точними проміжними виробами та джерелами рецептів), згенерована через `build_prof_calc_db.py` |
+| `Data/PreBisDB.lua` | Автономна база Пре-Рейд (`P0`) та Фаза 1: Рейди + Т1 (`P1`) BiS (`22` спеки Forever на `9` класів, `1,228` унікальних предметів, `16` слотів), згенерована через `build_bis_db.py` |
+| `Data/ProfLevelingDB.lua` | База прокачки 1–300 для `8` крафт-проф (`117` реагентів, `152` кроки з точними проміжними виробами та джерелами рецептів), згенерована через `build_prof_calc_db.py` |
 
 ### Бізнес-логіка (`Core/`)
 | Файл | Призначення |
@@ -89,8 +89,8 @@ flowchart TD
 | `tools/build_quest_db.py` | Генератор `Data/QuestItemsDB.lua` (`3,095` зв'язки, `2,864` квестів, вкл. `EXTRA_QUESTS`, `EXTRA_REPEATABLE`, `EXTRA_OBJECTIVES`, `LEARNED_OBJECTIVES`, `EXTRA_FLAGS` і чистку гомогліфів) з `DonData` та `Spoken ruRU` |
 | `tools/build_route_db.py` | Генератор `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,661` НПС, `4,804` точок здачі, `5,171` стартова/квестова точка) з `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU` |
 | `tools/build_forever_items_db.py` | Генератор `Data/ForeverItemsDB.lua` (`602` записів: куровані секрети, табір `Camping 101`, креслення, `Merchant Favor`, стартери квестів без помилкового `fac` на `Craftsman's Writ`) із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro` |
-| `tools/build_bis_db.py` | Генератор `Data/PreBisDB.lua` (`22` спеки Forever, `1,178` предметів: Пре-Рейд `P0` + Фаза 1 Рейди `Onyxia / Barrow Deeps / Hyjal` і Т1 сети `SETS3`) з `foreverchanges.pro` та `Dropdon`/`FDJ` |
-| `tools/build_prof_calc_db.py` | Генератор `Data/ProfLevelingDB.lua` (`8` крафт-проф 1–300, `117` реагентів/вендорів, `151` крок) з `foreverchanges.pro` та `AtlasLootClassic` |
+| `tools/build_bis_db.py` | Генератор `Data/PreBisDB.lua` (`22` спеки Forever, `1,228` предметів: Пре-Рейд `P0` + Фаза 1 Рейди `Onyxia / Barrow Deeps / Hyjal` і Т1 сети `SETS3`) з `foreverchanges.pro` та `Dropdon`/`FDJ` |
+| `tools/build_prof_calc_db.py` | Генератор `Data/ProfLevelingDB.lua` (`8` крафт-проф 1–300, `117` реагентів/вендорів, `152` кроки) з `foreverchanges.pro` та `AtlasLootClassic` |
 | `tools/sync_forever_db.py` | Контроль 100% покриття кулінарних інгредієнтів із `Mealbook/Recipes_Forever.lua` (132 рецепти) |
 | `GEMINI.md`, `AGENTS.md`, `.agents/` | Системні інструкції Колі та універсальний контракт для інших ШІ-асистентів |
 | `README.md`, `docs/`, `docs/CURSEFORGE.md` | Документація для CurseForge (готовий опис сторінки), гравців і розробників |

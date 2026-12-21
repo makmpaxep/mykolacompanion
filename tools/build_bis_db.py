@@ -68,7 +68,10 @@ SLOT_KEY_MAP = {
     "two-hand": "TWOHAND",
     "main-hand": "MAINHAND",
     "held": "OFFHAND",
+    "off-hand": "OFFHAND",
+    "shield": "OFFHAND",
     "ranged": "RANGED",
+    "relic": "RANGED",
 }
 
 BUILD_TO_BIS = {
@@ -119,8 +122,8 @@ DUNGEON_RU_SHORT = {
     "Стратхольм (боковые врата)": "Стратхольм (UD)",
     "Затонувший храм": "Храм Атал'Хаккар",
     "Храм Атал'Хаккара": "Храм Атал'Хаккар",
-    "Крепость Блэкмау": "Blackmaw Hold",
-    "Терраса Ваятеля": "Shaper's Terrace",
+    "Крепость Блэкмау": "Крепость Чёрной Пасти",
+    "Терраса Ваятеля": "Терраса Творцов",
     "Тюрьма Альказ": "Alcaz Prison",
     "Некроситет": "Некроситет",
     "Даларан": "Даларан",
@@ -302,7 +305,9 @@ def parse_spec_page(html_text: str, lang: str) -> dict[str, list[dict]]:
     for slot_slug, sec_body in sections:
         if slot_slug not in SLOT_KEY_MAP:
             continue
-        rows = []
+        s_key = SLOT_KEY_MAP[slot_slug]
+        existing = result.setdefault(s_key, [])
+        seen_uids = {r["uid"] for r in existing}
         lis = re.findall(r'<li class="bis-row"([^>]*)>(.*?)</li>', sec_body, re.S)
         for attrs, body in lis:
             m_link = re.search(r'class="bis-name\s+q(\d)"\s+href="/(?:ru/)?item/(\d+)/[^"]*">([^<]+)</a>', body)
@@ -315,6 +320,9 @@ def parse_spec_page(html_text: str, lang: str) -> dict[str, list[dict]]:
             m_tip = re.search(r'data-tip="([^"]+)"', body)
             tip_raw = m_tip.group(1) if m_tip else str(item_id)
             suffix_uid = f"{item_id}:{tip_raw}" if tip_raw != str(item_id) else str(item_id)
+            if suffix_uid in seen_uids:
+                continue
+            seen_uids.add(suffix_uid)
 
             side_m = re.search(r'data-item-side="([ah])"', attrs)
             side = side_m.group(1).upper() if side_m else ""
@@ -326,7 +334,16 @@ def parse_spec_page(html_text: str, lang: str) -> dict[str, list[dict]]:
             from_m = re.search(r'<div class="bis-from">(.*?)</div>', body, re.S)
             from_html = from_m.group(1) if from_m else ""
 
-            rows.append({
+            if not side and from_html:
+                plain_from = strip_html(from_html)
+                has_a = bool(re.search(r"\b(?:Alliance|Альянс)\b", plain_from))
+                has_h = bool(re.search(r"\b(?:Horde|Орда)\b", plain_from))
+                if has_a and not has_h:
+                    side = "A"
+                elif has_h and not has_a:
+                    side = "H"
+
+            existing.append({
                 "uid": suffix_uid,
                 "id": item_id,
                 "q": quality,
@@ -338,7 +355,6 @@ def parse_spec_page(html_text: str, lang: str) -> dict[str, list[dict]]:
                 "panel": panel,
                 "from_html": from_html,
             })
-        result[SLOT_KEY_MAP[slot_slug]] = rows
     return result
 
 
@@ -363,7 +379,7 @@ T1_SOURCES = {
 
 RAID_PAGES = [
     ("onyxias-lair",  "Onyxia's Lair", "Логово Ониксии"),
-    ("barrow-deeps",  "Barrow Deeps",  "Могильные глубины"),
+    ("barrow-deeps",  "Barrow Deeps",  "Обитель"),
     ("hyjal-summit",  "Hyjal Summit",  "Вершина Хиджала"),
 ]
 
@@ -578,6 +594,7 @@ def parse_item_stats(typ: str, desc: str) -> dict:
     mp5 = num(r"Restores (\d+) mana per 5 sec")
     ap = num(r"(?:attack power|ranged attack power) by (\d+)")
     feral_ap = num(r"attack power by (\d+) in Cat, Bear")
+    feral_skill = num(r"Increased Feral Combat \+(\d+)")
     dps = num(r"\((\d+(?:\.\d+)?) damage per second\)")
     is_slow_1h = "speed " in desc.lower() and num(r"Speed (\d+\.\d+)") >= 2.4
 
@@ -604,6 +621,7 @@ def parse_item_stats(typ: str, desc: str) -> dict:
         "mp5": mp5,
         "ap": ap,
         "feral_ap": feral_ap,
+        "feral_skill": feral_skill,
         "dps": dps,
         "slow1h": is_slow_1h,
         "one_hand": "one-hand" in t_low,
@@ -638,20 +656,30 @@ def score_raid_item_for_spec(item: dict, stats: dict, spec_key: str, cls: str) -
             if ARMOR_RANK[sub] > ARMOR_RANK[pref_armor]:
                 return 0.0
 
+    # Feral-AP / Feral Combat skill items (e.g., Sorlandris) are strictly for Druid
+    if (stats["feral_ap"] > 0 or stats.get("feral_skill", 0) > 0) and cls != "DRUID":
+        return 0.0
+    # Non-dual-wield Shaman cannot equip off-hand melee weapons (e.g., Eskhandar's Left Claw)
+    if spec_key == "SHAMAN_ENH" and slot == "OFFHAND" and sub != "Shield":
+        return 0.0
+
     is_tank_item = (stats["def"] > 0 or stats["dodge"] > 0 or stats["parry"] > 0 or stats["block"] > 0)
     is_pure_heal = (stats["heal"] > 12 and stats["sp"] < stats["heal"] * 0.5)
 
     score = 0.0
     if arch == "TANK_PLATE":
-        if not is_tank_item and stats["sta"] < 15 and stats["armor"] < 150:
-            return 0.0
-        score = stats["def"] * 5 + stats["dodge"] * 12 + stats["parry"] * 12 + stats["block"] * 4 + stats["sta"] * 2.2 + stats["str"] * 1.4 + stats["agi"] * 1.2 + stats["hit"] * 10 + stats["armor"] * 0.05
         if slot == "MAINHAND":
-            score += stats["dps"] * 1.5
+            if stats["dps"] <= 35 or stats["sp"] > 0 or stats["heal"] > 0:
+                return 0.0
+            score = stats["dps"] * 2.0 + stats["def"] * 5 + stats["dodge"] * 12 + stats["parry"] * 12 + stats["sta"] * 2.2 + stats["str"] * 1.4 + stats["agi"] * 1.2 + stats["hit"] * 10 + stats["crit"] * 8
+        else:
+            if not is_tank_item and stats["sta"] < 15 and stats["armor"] < 150:
+                return 0.0
+            score = stats["def"] * 5 + stats["dodge"] * 12 + stats["parry"] * 12 + stats["block"] * 4 + stats["sta"] * 2.2 + stats["str"] * 1.4 + stats["agi"] * 1.2 + stats["hit"] * 10 + stats["armor"] * 0.05
     elif arch == "TANK_BEAR":
-        if stats["feral_ap"] == 0 and not is_tank_item and stats["sta"] < 14 and stats["agi"] < 14:
+        if stats["feral_ap"] == 0 and stats.get("feral_skill", 0) == 0 and not is_tank_item and stats["sta"] < 14 and stats["agi"] < 14:
             return 0.0
-        score = stats["feral_ap"] * 0.6 + stats["sta"] * 2.4 + stats["agi"] * 2.2 + stats["dodge"] * 12 + stats["def"] * 4 + stats["armor"] * 0.08 + stats["hit"] * 10 + stats["str"] * 1.0
+        score = stats["feral_ap"] * 1.2 + stats.get("feral_skill", 0) * 60 + stats["sta"] * 2.4 + stats["agi"] * 2.2 + stats["dodge"] * 12 + stats["def"] * 4 + stats["armor"] * 0.08 + stats["hit"] * 10 + stats["str"] * 1.0
     elif arch == "MELEE_STR":
         if is_tank_item or is_pure_heal or (stats["int"] > 0 and stats["str"] == 0 and stats["ap"] == 0 and stats["crit"] == 0):
             return 0.0
@@ -674,6 +702,8 @@ def score_raid_item_for_spec(item: dict, stats: dict, spec_key: str, cls: str) -
             score += stats["dps"] * 3.0
     elif arch == "SHAMAN_ENH":
         if is_tank_item or is_pure_heal:
+            return 0.0
+        if stats["sp"] > 15 and stats["str"] == 0 and stats["agi"] == 0 and stats["ap"] == 0:
             return 0.0
         score = stats["str"] * 2.0 + stats["agi"] * 2.0 + stats["ap"] * 1.0 + stats["crit"] * 20 + stats["hit"] * 20 + stats["int"] * 0.7 + stats["sp"] * 0.4
         if slot in ("MAINHAND", "TWOHAND"):
@@ -771,6 +801,19 @@ def main() -> None:
 
     t1_all_ids = sorted({iid for ids in t1_sets.values() for iid in ids})
     raid_all_ids = [d["id"] for d in raid_drops]
+    p1_item_ids = set(t1_all_ids) | set(raid_all_ids)
+
+    # Strip any Phase 1 Raid/T1 items that leaked into Pre-Raid (P0) lists and re-rank
+    for spec_key in list(spec_slots.keys()):
+        for s_key in list(spec_slots[spec_key].keys()):
+            kept = [
+                e for e in spec_slots[spec_key][s_key]
+                if int(e["uid"].split(":")[0]) not in p1_item_ids
+            ]
+            for new_rank, e in enumerate(kept, 1):
+                e["rank"] = new_rank
+                e["panel"] = (new_rank == 1) or (new_rank == 2 and s_key in ("FINGER", "TRINKET"))
+            spec_slots[spec_key][s_key] = kept
 
     meta_by_id: dict[int, dict] = {}
     with ThreadPoolExecutor(max_workers=12) as pool:
@@ -784,30 +827,28 @@ def main() -> None:
             res = fut.result()
             meta_by_id[res["id"]] = res
 
-    # Register Tier 1 pieces into items_catalog
+    # Register Tier 1 pieces into items_catalog (always overwrite stale P0 sources)
     for (cls, role_tag), ids in t1_sets.items():
         for slot_idx, iid in enumerate(ids):
             slot_k = T1_SLOT_ORDER[slot_idx]
             uid = str(iid)
             m = meta_by_id.get(iid, {})
             src_en, src_ru = T1_SOURCES[slot_k]
-            if uid not in items_catalog:
-                items_catalog[uid] = {
-                    "id": iid,
-                    "q": 4,
-                    "en": m.get("en") or f"Tier 1 {slot_k.title()}",
-                    "ru": m.get("ru") or m.get("en") or f"Тир 1 {slot_k}",
-                    "side": "",
-                    "unconf": False,
-                    "rare": False,
-                    "easy": False,
-                    "p1": True,
-                    "srcType": "quest",
-                    "srcEn": src_en,
-                    "srcRu": src_ru,
-                }
-            else:
-                items_catalog[uid]["p1"] = True
+            prev = items_catalog.get(uid)
+            items_catalog[uid] = {
+                "id": iid,
+                "q": 4,
+                "en": (prev and prev.get("en")) or m.get("en") or f"Tier 1 {slot_k.title()}",
+                "ru": (prev and prev.get("ru")) or m.get("ru") or m.get("en") or f"Тир 1 {slot_k}",
+                "side": prev.get("side", "") if prev else "",
+                "unconf": False,
+                "rare": False,
+                "easy": False,
+                "p1": True,
+                "srcType": "quest",
+                "srcEn": src_en,
+                "srcRu": src_ru,
+            }
 
     # Score all raid drops & register matching drops into items_catalog
     parsed_drops = []
@@ -839,12 +880,12 @@ def main() -> None:
             scored = []
             for d in parsed_drops:
                 d_slot = d["stats"]["slot"]
-                # Allow 1H weapon in OFFHAND for dual-wield specs (Fury, Combat, Assassin, Enhance)
+                # Allow 1H weapon in OFFHAND for dual-wield specs (Fury, Combat, Assassin; Shaman is NOT DW in Forever)
                 slot_ok = (d_slot == s_key) or (
                     s_key == "OFFHAND"
                     and d_slot == "MAINHAND"
                     and d["stats"]["one_hand"]
-                    and spec_key in ("WARRIOR_FURY", "ROGUE_COMBAT", "ROGUE_ASSASSIN", "SHAMAN_ENH")
+                    and spec_key in ("WARRIOR_FURY", "ROGUE_COMBAT", "ROGUE_ASSASSIN")
                 )
                 if not slot_ok:
                     continue
@@ -859,23 +900,21 @@ def main() -> None:
                 if uid in chosen_uids:
                     continue
                 chosen_uids.append(uid)
-                if uid not in items_catalog:
-                    items_catalog[uid] = {
-                        "id": d["id"],
-                        "q": d["q"],
-                        "en": d["en"],
-                        "ru": d["ru"],
-                        "side": KNOWN_RAID_SIDE.get(d["id"], ""),
-                        "unconf": False,
-                        "rare": False,
-                        "easy": False,
-                        "p1": True,
-                        "srcType": "drop",
-                        "srcEn": f'{d["boss_en"]}, {d["raid_en"]}',
-                        "srcRu": f'{d["boss_ru"]}, {d["raid_ru"]}',
-                    }
-                else:
-                    items_catalog[uid]["p1"] = True
+                prev = items_catalog.get(uid)
+                items_catalog[uid] = {
+                    "id": d["id"],
+                    "q": d["q"],
+                    "en": d["en"],
+                    "ru": d["ru"],
+                    "side": KNOWN_RAID_SIDE.get(d["id"], prev.get("side", "") if prev else ""),
+                    "unconf": False,
+                    "rare": False,
+                    "easy": False,
+                    "p1": True,
+                    "srcType": "drop",
+                    "srcEn": f'{d["boss_en"]}, {d["raid_en"]}',
+                    "srcRu": f'{d["boss_ru"]}, {d["raid_ru"]}',
+                }
                 rank_n = len(entries_p1) + 1
                 is_panel = (rank_n == 1) or (rank_n == 2 and s_key in ("FINGER", "TRINKET"))
                 entries_p1.append({"uid": uid, "rank": rank_n, "panel": is_panel})

@@ -503,7 +503,6 @@ local function UpdateActionButtons()
     local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
     local isFaq      = (activeTab == "FAQ")
-    local isFaq      = (activeTab == "FAQ")
     local isStdItems = (activeTab == "VENDOR" or activeTab == "AUCTION" or activeTab == "KEEP")
     local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)
     local bankOpen = (BankFrame and BankFrame:IsShown()) and true or false
@@ -757,6 +756,28 @@ local function GetOrCreateRow(parent, idx)
     if ns.ApplyFont then ns.ApplyFont(reason, "SMALL") end
     row.reason = reason
 
+    local barIgnBtn = ns.CreateFlatButton(row, 68, 18, "DEFAULT")
+    barIgnBtn:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -6, 3)
+    local barIgnFs = barIgnBtn.GetFontString and barIgnBtn:GetFontString()
+    if ns.ApplyFont and barIgnFs then ns.ApplyFont(barIgnFs, "TINY") end
+    barIgnBtn:SetScript("OnClick", function()
+        HideOverrideMenu()
+        if row.itemData and ns.ToggleIgnoreBarSlot then
+            ns.ToggleIgnoreBarSlot(row.itemData)
+        end
+    end)
+    barIgnBtn:SetScript("OnEnter", function(self)
+        local d = row.itemData
+        if not d then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local key = (d.status == "IGNORED") and "TIP_BAR_BTN_RESTORE" or "TIP_BAR_BTN_DOWNRANK"
+        GameTooltip:AddLine(ns.L(key), 1, 0.88, 0.45, true)
+        GameTooltip:Show()
+    end)
+    barIgnBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    barIgnBtn:Hide()
+    row.barIgnBtn = barIgnBtn
+
     row:SetScript("OnClick", function(self, btn)
         if not self.itemData then return end
         local d = self.itemData
@@ -959,12 +980,19 @@ local function GetOrCreateRow(parent, idx)
                 GameTooltip:AddLine(ns.L("ROUTE_TIP_CAT_DAILY"), 0.30, 0.85, 1.0, true)
             end
             local px, py = d.x or 0, d.y or 0
+            local destLabel = d.dungName or d.npcName or d.zoneName or ("#" .. tostring(d.id or 0))
             if d.isDungeonTurnIn then
-                GameTooltip:AddLine(ns.L("ROUTE_DUNGEON_TURNIN", d.dungName or d.npcName or "?", px, py), 1.0, 0.62, 0.25, true)
+                GameTooltip:AddLine(ns.L("ROUTE_DUNGEON_TURNIN", destLabel, px, py), 1.0, 0.62, 0.25, true)
             elseif d.isComplete then
-                GameTooltip:AddLine(ns.L("ROUTE_NPC_TURNIN", d.npcName or "?", px, py), 0.65, 0.92, 0.72, true)
+                GameTooltip:AddLine(ns.L("ROUTE_NPC_TURNIN", destLabel, px, py), 0.65, 0.92, 0.72, true)
             else
-                GameTooltip:AddLine(ns.L("ROUTE_OBJECTIVE_SPOT", d.npcName or "?", px, py), 0.68, 0.84, 0.98, true)
+                GameTooltip:AddLine(ns.L("ROUTE_OBJECTIVE_SPOT", destLabel, px, py), 0.68, 0.84, 0.98, true)
+                if d.endNpcName or d.endZoneName then
+                    local turnLabel = d.endNpcName and d.endZoneName and (d.endNpcName .. " (" .. d.endZoneName .. ")")
+                        or (d.endNpcName or d.endZoneName)
+                    local ex, ey = d.endX or px, d.endY or py
+                    GameTooltip:AddLine(ns.L("ROUTE_NPC_TURNIN", turnLabel, ex, ey), 0.65, 0.92, 0.72, true)
+                end
             end
             if d.zoneName then
                 local distTxt = (d.directYards and d.directYards > 0 and d.directYards < 900000) and string.format(" (~%d %s)", math.floor(d.directYards), ns.L("ROUTE_UNIT_YDS")) or ""
@@ -1134,7 +1162,6 @@ local function ApplyLocaleAndHeader()
     local isProfs    = (activeTab == "PROFS")
     local isLockouts = (activeTab == "LOCKOUTS")
     local isSettings = (activeTab == "SETTINGS")
-    local isFaq      = (activeTab == "FAQ")
     local isFaq      = (activeTab == "FAQ")
     local ovrCount = 0
     if MykolaCharacterData and type(MykolaCharacterData.overrides) == "table" then
@@ -1415,11 +1442,12 @@ function ns.RefreshUI()
     end
 
     local list = rawList
-    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) and string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or ""
+    local q = ((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) and (ns.Utf8Lower and ns.Utf8Lower((searchQuery or ""):match("^%s*(.-)%s*$") or "") or string.lower((searchQuery or ""):match("^%s*(.-)%s*$") or "")) or ""
     if q ~= "" then
         list = {}
         for _, item in ipairs(rawList) do
-            local hay = string.lower((item.name or "") .. " " .. (item.reason or "") .. " " .. (item.barName or ""))
+            local rawHay = (item.name or "") .. " " .. (item.reason or "") .. " " .. (item.barName or "")
+            local hay = ns.Utf8Lower and ns.Utf8Lower(rawHay) or string.lower(rawHay)
             if string.find(hay, q, 1, true) then
                 table.insert(list, item)
             end
@@ -1471,6 +1499,8 @@ function ns.RefreshUI()
             if row.bg and row.defaultBg then
                 row.bg:SetColorTexture(row.defaultBg[1], row.defaultBg[2], row.defaultBg[3], row.defaultBg[4])
             end
+            if row.barIgnBtn then row.barIgnBtn:Hide() end
+            row.reason:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
             if item.rowType == "PROFS_SUM" then
                 local p = item.plan or {}
@@ -1793,15 +1823,21 @@ function ns.RefreshUI()
                 end
 
                 local px, py = item.x or 0, item.y or 0
+                local destLabel = item.dungName or item.npcName or item.zoneName or ("#" .. tostring(item.id or 0))
                 if item.isDungeonTurnIn then
                     row.reason:SetTextColor(1.0, 0.68, 0.35)
-                    row.reason:SetText("  " .. ns.L("ROUTE_DUNGEON_TURNIN", item.dungName or item.npcName or "?", px, py))
+                    row.reason:SetText("  " .. ns.L("ROUTE_DUNGEON_TURNIN", destLabel, px, py))
                 elseif item.isComplete then
                     row.reason:SetTextColor(0.68, 0.92, 0.72)
-                    row.reason:SetText("  " .. ns.L("ROUTE_NPC_TURNIN", item.npcName or "?", px, py))
+                    row.reason:SetText("  " .. ns.L("ROUTE_NPC_TURNIN", destLabel, px, py))
                 else
                     row.reason:SetTextColor(0.68, 0.84, 0.98)
-                    row.reason:SetText("  " .. ns.L("ROUTE_OBJECTIVE_SPOT", item.npcName or "?", px, py))
+                    local line = ns.L("ROUTE_OBJECTIVE_SPOT", destLabel, px, py)
+                    if item.endNpcName then
+                        local ez = (item.endZoneName and item.endZoneName ~= item.zoneName) and (" (" .. item.endZoneName .. ")") or ""
+                        line = line .. " -> " .. item.endNpcName .. ez
+                    end
+                    row.reason:SetText("  " .. line)
                 end
                 row:Show()
             elseif item.rowType == "BUILD_SUMMARY" then
@@ -1860,13 +1896,24 @@ function ns.RefreshUI()
                 row:Show()
             elseif item.rowType == "BAR" then
                 local checked = IsRowChecked(item)
-                row.cb:SetShown(not item.isMacro)
+                row.cb:SetShown(item.status == "FORGOT")
                 if row.foodCornerBg then row.foodCornerBg:Hide() end
                 if row.foodCorner then row.foodCorner:Hide() end
                 if row.questCornerBg then row.questCornerBg:Hide() end
                 if row.questCorner then row.questCorner:Hide() end
                 row.cb:SetChecked(checked)
                 row:SetAlpha((item.status == "FORGOT" and checked) and 1.0 or (item.isMacro and 0.92 or (checked and 1.0 or 0.55)))
+                if row.barIgnBtn then
+                    if item.status == "FORGOT" or item.status == "MACRO" then
+                        row.barIgnBtn:SetText(ns.L("BTN_BAR_MARK_DOWNRANK"))
+                        row.barIgnBtn:Show()
+                        row.reason:SetPoint("RIGHT", row, "RIGHT", -78, 0)
+                    elseif item.status == "IGNORED" then
+                        row.barIgnBtn:SetText(ns.L("BTN_BAR_UNIGNORE"))
+                        row.barIgnBtn:Show()
+                        row.reason:SetPoint("RIGHT", row, "RIGHT", -78, 0)
+                    end
+                end
 
                 row.badge:SetText(item.isMacro and ns.L("BAR_BADGE_MACRO") or ("|cff00ccff[" .. (item.barName or "?") .. "]|r"))
                 row.icon:SetTexture(item.icon or ns.ICON_FALLBACK)
@@ -3142,8 +3189,7 @@ function ns.CreateMainFrame()
             end
         end
         if target and ns.SetRouteWaypoint then
-            local pinOn = (ns.EnsureSettings().routeSetWaypoint ~= false)
-            ns.SetRouteWaypoint(target, not pinOn)
+            ns.SetRouteWaypoint(target, true)
         end
     end)
     bRoutePin:SetScript("OnEnter", function(self)

@@ -3,11 +3,26 @@ local _, ns = ...
 
 local Q_TIER = ns.QUEST_TAIL_TIER
 
--- Reusable dungeon boss-summon & T0.5 chain-visibility tools: never flag as disposable TAILS
+-- Reusable dungeon boss-summon, portal, douse & T0.5 chain-visibility tools: never flag as disposable TAILS
 local REUSABLE_QUEST_TOOLS = {
     [22115] = true, -- Extra-Dimensional Ghost Revealer (Anthion Harmon & Bodley visibility incl. 8995/8996)
     [21986] = true, -- Banner of Provocation (BRD Ring of Law: summons Theldren)
     [22056] = true, -- Brazier of Beckoning (UBRS: summons Lord Valthalak)
+    [22049] = true, -- Brazier of Beckoning (Stratholme: Jarien & Sothos)
+    [22050] = true, -- Brazier of Beckoning (LBRS: Mor Grayhoof)
+    [22051] = true, -- Brazier of Beckoning (DM:E: Isalien)
+    [22052] = true, -- Brazier of Beckoning (Scholomance: Kormok)
+    [22057] = true, -- Brazier of Invocation (permanent T0.5 summon tool)
+    [22014] = true, -- Hallowed Brazier (T0.5 quest tool)
+    [21984] = true, -- Left Piece of Lord Valthalak's Amulet
+    [22046] = true, -- Right Piece of Lord Valthalak's Amulet
+    [22047] = true, -- Top Piece of Lord Valthalak's Amulet
+    [22048] = true, -- Lord Valthalak's Amulet
+    [17333] = true, -- Aqual Quintessence (Molten Core douse)
+    [22754] = true, -- Eternal Quintessence (Molten Core reusable douse)
+    [17191] = true, -- Scepter of Celebras (Maraudon portal)
+    [19931] = true, -- Gurubashi Mojo Madness (ZG Edge of Madness)
+    [10589] = true, -- Oathstone of Ysera's Dragonflight
 }
 
 local cachedActiveSet = nil
@@ -77,9 +92,9 @@ local function IsKeyItem(itemID, classID, name)
         return false
     end
     if type(name) == "string" and name ~= "" then
-        local low = string.lower(name)
+        local low = ns.Utf8Lower and ns.Utf8Lower(name) or string.lower(name)
         local padded = " " .. low .. " "
-        if padded:match("[%s%p]ключ[%s%p]") or low:find("ключ от ", 1, true) or low:find("ключ к ", 1, true) then
+        if padded:match("[%s%p]ключ[%s%p]") or low:find("ключ от ", 1, true) or low:find("ключ к ", 1, true) or low:find("ключ від ", 1, true) or low:find("ключ до ", 1, true) then
             return true
         end
         if padded:match("[^%a]keys?[^%a]") then
@@ -172,6 +187,10 @@ function ns.EvaluateQuestItem(itemID, entry)
     end
     local qProt = ns.QUEST_PROTECTED and ns.QUEST_PROTECTED[itemID]
     if qProt and not ns.IsQuestDone(qProt.q) then
+        return ReturnCached(nil)
+    end
+    local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[itemID]
+    if fi and fi.protect and fi.kind ~= "STARTER" then
         return ReturnCached(nil)
     end
     if ns.EvaluateFoodForPlayer and ns.EvaluateFoodForPlayer(itemID) then

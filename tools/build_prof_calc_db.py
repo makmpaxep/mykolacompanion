@@ -71,6 +71,7 @@ KNOWN_VENDOR_COPPER = {
     6260: 50,     # Blue Dye
     6261: 1000,   # Orange Dye
     6338: 500,    # Silver Rod (rare/limited/AH often)
+    6530: 100,    # Nightcrawlers
     8343: 2000,   # Heavy Silken Thread
     8925: 500,    # Crystal Vial
     10290: 2500,  # Pink Dye
@@ -278,7 +279,17 @@ def apply_budget_forever_overrides(
     # 1. Tailoring: replace 287-300 Mooncloth Robe (72 Mooncloth + 36 Golden Pearls) with Runecloth Boots
     tail_steps = prof_blocks.get("TAILORING", {}).get("steps", [])
     if tail_steps:
-        new_tail = [st for st in tail_steps if st["s"] < 287]
+        new_tail = []
+        for st in tail_steps:
+            if st["s"] >= 287:
+                continue
+            if st["e"] > 287:
+                orig_e = st["e"]
+                st = dict(st)
+                st["e"] = 287
+                if orig_e > st["s"]:
+                    st["crafts"] = max(1, round(st["crafts"] * (287 - st["s"]) / (orig_e - st["s"])))
+            new_tail.append(st)
         new_tail.append({
             "s": 287, "e": 300, "rod": False, "crafts": 15,
             "en": "Runecloth Boots", "ru": "Сапоги из рунной ткани",
@@ -290,10 +301,19 @@ def apply_budget_forever_overrides(
         prof_blocks["TAILORING"]["steps"] = new_tail
 
     # 2. Blacksmithing: replace 250-300 Arcanite Skeleton Key / Huge Battleaxe / Bold Dirk (Azerothium)
-    #    with Dense Sharpening Stone -> Thorium Bracers -> Imperial Plate Bracers & Helm
+    #    with Heavy Mithril Helm (241-250 gap) -> Dense Sharpening Stone -> Thorium Bracers -> Imperial Plate Bracers & Helm
     bs_steps = prof_blocks.get("BLACKSMITHING", {}).get("steps", [])
     if bs_steps:
         new_bs = [st for st in bs_steps if st["e"] <= 250]
+        if new_bs and new_bs[-1]["e"] < 250:
+            gap_s = new_bs[-1]["e"]
+            new_bs.append({
+                "s": gap_s, "e": 250, "rod": False, "crafts": 11,
+                "en": "Heavy Mithril Helm", "ru": "Тяжелый мифриловый шлем",
+                "srcEn": "Trainer", "srcRu": "Тренер",
+                "mats": [{"id": 3860, "q": 14}],
+                "madeId": 7931, "madeYield": 1,
+            })
         new_bs.extend([
             {
                 "s": 250, "e": 260, "rod": False, "crafts": 13,
@@ -332,7 +352,17 @@ def apply_budget_forever_overrides(
     # 3. Leatherworking: replace 280-300 Heavy Scorpid Helm (24 Cured Rugged Hide) with Wicked Leather Headband
     lw_steps = prof_blocks.get("LEATHERWORKING", {}).get("steps", [])
     if lw_steps:
-        new_lw = [st for st in lw_steps if st["s"] < 280]
+        new_lw = []
+        for st in lw_steps:
+            if st["s"] >= 280:
+                continue
+            if st["e"] > 280:
+                orig_e = st["e"]
+                st = dict(st)
+                st["e"] = 280
+                if orig_e > st["s"]:
+                    st["crafts"] = max(1, round(st["crafts"] * (280 - st["s"]) / (orig_e - st["s"])))
+            new_lw.append(st)
         new_lw.append({
             "s": 280, "e": 300, "rod": False, "crafts": 22,
             "en": "Wicked Leather Headband", "ru": "Гибельная кожаная головная повязка",
@@ -342,6 +372,18 @@ def apply_budget_forever_overrides(
             "madeId": 15093, "madeYield": 1,
         })
         prof_blocks["LEATHERWORKING"]["steps"] = new_lw
+
+    # 4. Special reagent kinds (BoP Enchanting starter mote & untracked intermediate Gold Power Core)
+    if 247786 in items_catalog:
+        items_catalog[247786]["kind"] = "bop"
+    if 10558 in items_catalog:
+        produced_ids = {
+            st.get("madeId", 0)
+            for pb in prof_blocks.values()
+            for st in pb.get("steps", [])
+        }
+        if 10558 not in produced_ids:
+            items_catalog[10558]["kind"] = "ah"
 
 
 def load_local_prof_db() -> tuple[dict[int, dict], dict[str, dict]]:

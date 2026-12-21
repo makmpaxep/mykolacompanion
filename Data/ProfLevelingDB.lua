@@ -91,7 +91,7 @@ ns.PROF_CALC_ITEMS = {
     [6359] = { q=1, en="Firefin Snapper", ru="Огнеперый снеппер", kind="ah" },
     [6362] = { q=1, en="Raw Rockscale Cod", ru="Сырая каменношкурая треска", kind="ah" },
     [6371] = { q=1, en="Fire Oil", ru="Зажигательное масло", kind="made" },
-    [6530] = { q=1, en="Nightcrawlers", ru="Выползки", kind="vendor" },
+    [6530] = { q=1, en="Nightcrawlers", ru="Выползки", kind="vendor", vp=100 },
     [7910] = { q=2, en="Star Ruby", ru="Звездный рубин", kind="ah" },
     [7912] = { q=1, en="Solid Stone", ru="Твердый камень", kind="ah" },
     [7966] = { q=1, en="Solid Grinding Stone", ru="Твердый шлифовальный камень", kind="made" },
@@ -103,7 +103,7 @@ ns.PROF_CALC_ITEMS = {
     [8839] = { q=1, en="Blindweed", ru="Пастушья сумка", kind="ah" },
     [8925] = { q=1, en="Crystal Vial", ru="Хрустальная колба", kind="vendor", vp=500 },
     [10505] = { q=1, en="Solid Blasting Powder", ru="Твердое взрывчатое вещество", kind="made" },
-    [10558] = { q=1, en="Gold Power Core", ru="Золотое силовое ядро", kind="made" },
+    [10558] = { q=1, en="Gold Power Core", ru="Золотое силовое ядро", kind="ah" },
     [10938] = { q=2, en="Lesser Magic Essence", ru="Малая магическая субстанция", kind="ah" },
     [10940] = { q=1, en="Strange Dust", ru="Странная пыль", kind="ah" },
     [10998] = { q=2, en="Lesser Astral Essence", ru="Малая астральная субстанция", kind="ah" },
@@ -130,7 +130,7 @@ ns.PROF_CALC_ITEMS = {
     [14342] = { q=1, en="Mooncloth", ru="Луноткань", kind="ah" },
     [15422] = { q=1, en="Frostsaber Leather", ru="Кожа ледопарда", kind="ah" },
     [15423] = { q=1, en="Chimera Leather", ru="Кожа химеры", kind="ah" },
-    [247786] = { q=1, en="Mote of Magic", ru="Частица магии", kind="made" },
+    [247786] = { q=1, en="Mote of Magic", ru="Частица магии", kind="bop" },
 }
 
 ns.PROF_CALC_STEPS = {
@@ -175,7 +175,7 @@ ns.PROF_CALC_STEPS = {
         { s=225, e=235, c=12, en="Runecloth Belt", ru="Пояс из рунной ткани", srcEn="Trainer", srcRu="Тренер", mats={ { id=14048, q=3 }, { id=14341, q=1 } } },
         { s=235, e=242, c=8, en="Runecloth Cloak", ru="Плащ из рунной ткани", srcEn="Vendor: Darnall (Moonglade)", srcRu="Выкройка, продавец: Darnall (Лунная поляна)", mats={ { id=14048, q=4 }, { id=14227, q=1 }, { id=14341, q=1 } } },
         { s=242, e=250, c=9, en="Runecloth Gloves", ru="Перчатки из рунной ткани", srcEn="Vendor: Qia (Winterspring)", srcRu="Выкройка, продавец: Qia (Зимние Ключи)", mats={ { id=14048, q=4 }, { id=8170, q=4 }, { id=14341, q=1 } } },
-        { s=250, e=295, c=135, en="Runecloth Cuffs", ru="Манжеты из рунной ткани", srcEn="Vendor: Pexmit (Mount Hyjal)", srcRu="Выкройка, продавец: Pexmit (Гора Хиджал)", mats={ { id=14048, q=5 }, { id=14227, q=1 }, { id=14341, q=1 } } },
+        { s=250, e=287, c=111, en="Runecloth Cuffs", ru="Манжеты из рунной ткани", srcEn="Vendor: Pexmit (Mount Hyjal)", srcRu="Выкройка, продавец: Pexmit (Гора Хиджал)", mats={ { id=14048, q=5 }, { id=14227, q=1 }, { id=14341, q=1 } } },
         { s=287, e=300, c=15, en="Runecloth Boots", ru="Сапоги из рунной ткани", srcEn="Pattern sold by Darnall (Moonglade)", srcRu="Выкройка, продавец: Darnall (Лунная поляна)", mats={ { id=14048, q=4 }, { id=14227, q=2 }, { id=8170, q=4 }, { id=14341, q=1 } }, madeId=13864, madeY=1 },
     },
     ALCHEMY = {
@@ -218,6 +218,7 @@ ns.PROF_CALC_STEPS = {
         { s=215, e=225, c=10, en="Mithril Coif", ru="Мифриловый капюшон", srcEn="Trainer", srcRu="Тренер", mats={ { id=3860, q=10 }, { id=4338, q=6 } } },
         { s=225, e=235, c=214, en="Dense Grinding Stone", ru="Массивный шлифовальный камень", srcEn="Trainer", srcRu="Тренер", mats={ { id=12365, q=4 } }, madeId=12644, madeY=1 },
         { s=235, e=241, c=10, en="Heavy Mithril Boots", ru="Тяжелые мифриловые сапоги", srcEn="Trainer", srcRu="Тренер", mats={ { id=3860, q=14 }, { id=4304, q=4 } } },
+        { s=241, e=250, c=11, en="Heavy Mithril Helm", ru="Тяжелый мифриловый шлем", srcEn="Trainer", srcRu="Тренер", mats={ { id=3860, q=14 } }, madeId=7931, madeY=1 },
         { s=250, e=260, c=13, en="Dense Sharpening Stone", ru="Массивное точило", srcEn="Trainer", srcRu="Тренер", mats={ { id=12365, q=1 } }, madeId=12404, madeY=1 },
         { s=260, e=275, c=18, en="Thorium Bracers", ru="Ториевые наручи", srcEn="Plans: World drop / AH", srcRu="Чертеж: мир. дроп / Аукцион", mats={ { id=12359, q=8 } }, madeId=12408, madeY=1 },
         { s=275, e=295, c=24, en="Imperial Plate Bracers", ru="Императорские латные наручи", srcEn="Quest: Derotain Mudsipper (Tanaris)", srcRu="Квест: Derotain Mudsipper (Танарис)", mats={ { id=12359, q=12 } }, madeId=12425, madeY=1 },
@@ -247,7 +248,7 @@ ns.PROF_CALC_STEPS = {
         { s=237, e=259, c=23, en="Wicked Leather Gauntlets", ru="Гибельные кожаные рукавицы", srcEn="Vendor: Leonard Porter (A) or Werg Thickblade (H)", srcRu="Выкройка, продавец: Leonard Porter (А) или Werg Thickblade (О)", mats={ { id=8170, q=8 }, { id=2325, q=1 }, { id=14341, q=1 } } },
         { s=259, e=266, c=8, en="Chimeric Gloves", ru="Химерические перчатки", srcEn="Vendor: Blimo Gadgetspring (Azshara)", srcRu="Выкройка, продавец: Blimo Gadgetspring (Азшара)", mats={ { id=8170, q=6 }, { id=15423, q=6 }, { id=14341, q=1 } } },
         { s=266, e=273, c=8, en="Frostsaber Boots", ru="Сапоги из кожи ледопарда", srcEn="Vendor: Qia (Winterspring)", srcRu="Выкройка, продавец: Qia (Зимние Ключи)", mats={ { id=8170, q=4 }, { id=15422, q=6 }, { id=14341, q=1 } } },
-        { s=273, e=300, c=39, en="Runic Leather Headband", ru="Руническая кожаная головная повязка", srcEn="Vendor: Jase Farlane (Eastern Plaguelands)", srcRu="Выкройка, продавец: Jase Farlane (Восточные Чумные земли)", mats={ { id=8170, q=14 }, { id=14047, q=10 }, { id=14341, q=1 } } },
+        { s=273, e=280, c=10, en="Runic Leather Headband", ru="Руническая кожаная головная повязка", srcEn="Vendor: Jase Farlane (Eastern Plaguelands)", srcRu="Выкройка, продавец: Jase Farlane (Восточные Чумные земли)", mats={ { id=8170, q=14 }, { id=14047, q=10 }, { id=14341, q=1 } } },
         { s=280, e=300, c=22, en="Wicked Leather Headband", ru="Гибельная кожаная головная повязка", srcEn="Pattern: World drop / AH", srcRu="Выкройка: мир. дроп / Аукцион", mats={ { id=8170, q=10 }, { id=14047, q=10 }, { id=14341, q=1 } }, madeId=15093, madeY=1 },
     },
     ENGINEERING = {

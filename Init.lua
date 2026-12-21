@@ -200,7 +200,7 @@ ns.DEFAULT_SETTINGS = {
     bisHideUnconfirmed  = true,
     bisFilterFaction    = true,
     bisShowAllAlts      = false,
-    routeShowIncomplete = false,
+    routeShowIncomplete = true,
     routeChainMode      = false,
     routeSameContinent  = false,
     routeSetWaypoint    = true,
@@ -236,6 +236,10 @@ function ns.EnsureSettings()
         if s[k] == nil then
             s[k] = v
         end
+    end
+    if not s.routeDefaultAllV2 then
+        s.routeShowIncomplete = true
+        s.routeDefaultAllV2 = true
     end
     return s
 end
@@ -317,7 +321,7 @@ function ns.FormatMoney(copper)
     if g > 0 then
         table.insert(parts, string.format("|cffffd700%d%s|r", g, uG))
     end
-    if s > 0 or (g > 0 and c > 0) then
+    if s > 0 then
         table.insert(parts, string.format("|cffc7c7cf%d%s|r", s, uS))
     end
     if c > 0 and g == 0 then
@@ -354,6 +358,18 @@ function ns.Utf8Lower(s)
     if type(s) ~= "string" or s == "" then return "" end
     local low = string.lower(s)
     return (low:gsub("[\208-\210][\128-\191]", CYR_UPPER_MAP))
+end
+
+function ns.Utf8Sub(s, maxChars)
+    if type(s) ~= "string" or s == "" or not maxChars or maxChars <= 0 then return "" end
+    local out = {}
+    local n = 0
+    for ch in s:gmatch("[\0-\127\194-\244][\128-\191]*") do
+        n = n + 1
+        out[n] = ch
+        if n >= maxChars then break end
+    end
+    return table.concat(out)
 end
 
 -- Unified FDJ-inspired Flat Bronze/Espresso Button & Circular Portrait Helpers

@@ -331,9 +331,9 @@ local F_TIER = ns.FOOD_TIER
 local CLASS_FOOD_PROFILES = {
     PRIEST = {
         defaultTree = 3,
-        [1] = { primary = { healing = true, spirit = true },  secondary = { intellect = true, spell = true } }, -- Disc
-        [2] = { primary = { healing = true, spirit = true },  secondary = { intellect = true } },               -- Holy
-        [3] = { primary = { spell = true },                   secondary = { intellect = true, spirit = true } }, -- Shadow
+        [1] = { primary = { healing = true },  secondary = { spirit = true, intellect = true, spell = true } }, -- Disc
+        [2] = { primary = { healing = true },  secondary = { spirit = true, intellect = true } },               -- Holy
+        [3] = { primary = { spell = true },    secondary = { intellect = true, spirit = true } },               -- Shadow
     },
     MAGE = {
         defaultTree = 3,
@@ -379,9 +379,9 @@ local CLASS_FOOD_PROFILES = {
     },
     DRUID = {
         defaultTree = 2,
-        [1] = { primary = { spell = true },                 secondary = { intellect = true, spirit = true } },                  -- Balance
-        [2] = { primary = { agility = true, attack = true }, secondary = { strength = true, stamina = true, armor = true } }, -- Feral
-        [3] = { primary = { healing = true, spirit = true }, secondary = { intellect = true } },                              -- Resto
+        [1] = { primary = { spell = true },                  secondary = { intellect = true, spirit = true } },                  -- Balance
+        [2] = { primary = { strength = true, agility = true, attack = true }, secondary = { stamina = true, armor = true } },    -- Feral Cat (Bear overrides dynamically)
+        [3] = { primary = { healing = true },                secondary = { spirit = true, intellect = true } },                  -- Resto
     },
 }
 
@@ -474,11 +474,21 @@ function ns.GetPlayerFoodProfile()
     end
 
     local activeDef = cfg[activeTree] or cfg[1]
+    local prim = activeDef.primary or {}
+    local sec = activeDef.secondary or {}
+    -- Distinguish Druid Bear Tank vs Feral Cat dynamically via GearEngine spec key
+    if classFile == "DRUID" and activeTree == 2 and ns.GetActiveGearSpecKey then
+        local okS, gSpec = pcall(ns.GetActiveGearSpecKey)
+        if okS and gSpec == "DRUID_TANK" then
+            prim = { stamina = true, armor = true }
+            sec = { agility = true, strength = true }
+        end
+    end
     cachedFoodProfile = {
         classFile  = classFile,
         activeTree = activeTree,
-        primary    = activeDef.primary or {},
-        secondary  = activeDef.secondary or {},
+        primary    = prim,
+        secondary  = sec,
         altPrimary = altPrimary,
     }
     return cachedFoodProfile
@@ -497,25 +507,45 @@ local function GetMinFoodSkillForLevel(lvl)
     return 1
 end
 
+local function GetMaxFoodSkillMap()
+    local maxByEff = {}
+    if ns.FOOD_SKILL then
+        for _, skEntry in pairs(ns.FOOD_SKILL) do
+            if type(skEntry) == "table" then
+                for eff, sk in pairs(skEntry) do
+                    if type(sk) == "number" and sk > (maxByEff[eff] or 0) then
+                        maxByEff[eff] = sk
+                    end
+                end
+            end
+        end
+    end
+    return maxByEff
+end
+
 function ns.EvaluateFoodForPlayer(itemID, ignoreLevelFilter)
     local effs = itemID and ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[itemID]
     if type(effs) ~= "table" or #effs == 0 then
         return nil
     end
-    local skillEntry = (not ignoreLevelFilter) and ns.FOOD_SKILL and ns.FOOD_SKILL[itemID] or nil
-    local lvlMin = (not ignoreLevelFilter)
-        and GetMinFoodSkillForLevel((UnitLevel and UnitLevel("player")) or 60)
-        or 0
+    local skillEntry = ns.FOOD_SKILL and ns.FOOD_SKILL[itemID] or nil
+    local pLevel = (UnitLevel and UnitLevel("player")) or 60
+    local lvlMin = (not ignoreLevelFilter) and GetMinFoodSkillForLevel(pLevel) or 0
+    local maxByEff = (not ignoreLevelFilter) and GetMaxFoodSkillMap() or nil
 
     local profile = ns.GetPlayerFoodProfile()
     local bestTier = F_TIER.NONE
     local bestEff = nil
+    local bestIsSubTop = false
     local activeEffs = {}
 
     for _, eff in ipairs(effs) do
+        local effSkill = 0
+        if skillEntry then
+            effSkill = (type(skillEntry) == "table") and (skillEntry[eff] or 0) or (tonumber(skillEntry) or 0)
+        end
         local keepEff = true
         if not ignoreLevelFilter and skillEntry then
-            local effSkill = (type(skillEntry) == "table") and (skillEntry[eff] or 0) or (tonumber(skillEntry) or 0)
             local reqMin = FOOD_EFF_CAP[eff] and math.min(lvlMin, FOOD_EFF_CAP[eff]) or lvlMin
             if effSkill > 0 and effSkill < reqMin then
                 keepEff = false
@@ -524,18 +554,31 @@ function ns.EvaluateFoodForPlayer(itemID, ignoreLevelFilter)
         if keepEff then
             table.insert(activeEffs, eff)
             local t = F_TIER.NONE
+            local subTop = false
             if profile.primary[eff] then
-                t = F_TIER.PRIMARY
-            elseif profile.altPrimary[eff] then
-                t = F_TIER.ALT_SPEC
+                -- Option A: Only the highest skill tier available for this effect gets PRIMARY ("TOP");
+                -- weaker dishes still valid for the player's level get SECONDARY ("Good, stronger exists").
+                local topSkill = maxByEff and (maxByEff[eff] or 0) or 0
+                if (not ignoreLevelFilter) and topSkill >= 275 and effSkill > 0 and effSkill < 275 then
+                    t = F_TIER.SECONDARY
+                    subTop = true
+                elseif (not ignoreLevelFilter) and topSkill >= 200 and lvlMin < 250 and effSkill > 0 and effSkill < (lvlMin + 25) and topSkill >= (lvlMin + 25) then
+                    t = F_TIER.SECONDARY
+                    subTop = true
+                else
+                    t = F_TIER.PRIMARY
+                end
             elseif eff == "feast" then
                 t = F_TIER.FEAST
+            elseif profile.altPrimary[eff] then
+                t = F_TIER.ALT_SPEC
             elseif profile.secondary[eff] then
                 t = F_TIER.SECONDARY
             end
-            if t > bestTier then
+            if t > bestTier or (t == bestTier and not subTop and bestIsSubTop) then
                 bestTier = t
                 bestEff = eff
+                bestIsSubTop = subTop
             end
         end
     end
@@ -549,6 +592,7 @@ function ns.EvaluateFoodForPlayer(itemID, ignoreLevelFilter)
         isCooked = (ns.FOOD_COOKED and ns.FOOD_COOKED[itemID]) and true or false,
         effects  = activeEffs,
         bestEff  = bestEff or activeEffs[1],
+        isSubTop = bestIsSubTop,
     }
 end
 
@@ -751,16 +795,43 @@ local function GetPlayerRecipeProfile()
     local armorAllowed = {}
     if classFile == "PRIEST" or classFile == "MAGE" or classFile == "WARLOCK" then
         armorAllowed.cloth = true
-    elseif classFile == "ROGUE" or classFile == "DRUID" then
+    elseif classFile == "ROGUE" then
         armorAllowed.leather = true
-    elseif classFile == "HUNTER" or classFile == "SHAMAN" then
+    elseif classFile == "DRUID" then
+        armorAllowed.leather = true
+        if activeTree == 1 or activeTree == 3 then
+            armorAllowed.cloth = true
+        end
+    elseif classFile == "HUNTER" then
         armorAllowed.mail = true
-        if lvl < 40 then armorAllowed.leather = true end
-        if classFile == "SHAMAN" then armorAllowed.shield = true end
-    elseif classFile == "WARRIOR" or classFile == "PALADIN" then
+        armorAllowed.leather = true
+    elseif classFile == "SHAMAN" then
+        armorAllowed.mail = true
+        armorAllowed.shield = true
+        if lvl < 40 or activeTree == 1 or activeTree == 3 then
+            armorAllowed.leather = true
+        end
+        if activeTree == 1 or activeTree == 3 then
+            armorAllowed.cloth = true
+        end
+    elseif classFile == "WARRIOR" then
         armorAllowed.plate = true
         armorAllowed.shield = true
-        if lvl < 40 then armorAllowed.mail = true end
+        if lvl < 40 or activeTree ~= 3 then
+            armorAllowed.mail = true
+            armorAllowed.leather = true
+        end
+    elseif classFile == "PALADIN" then
+        armorAllowed.plate = true
+        armorAllowed.shield = true
+        if lvl < 40 or activeTree == 3 then
+            armorAllowed.mail = true
+            armorAllowed.leather = true
+        elseif activeTree == 1 then
+            armorAllowed.mail = true
+            armorAllowed.leather = true
+            armorAllowed.cloth = true
+        end
     end
 
     local activeDef = cfg[activeTree] or cfg[1]
@@ -857,6 +928,8 @@ local function ExtractStatPower(blob, isBag)
         if slots and slots > 0 then return slots end
     end
     local clean = blob
+        :gsub("восполняет.-за%s*%d+%s*сек%.?", " ")
+        :gsub("restores.-over%s*%d+%s*sec%.?", " ")
         :gsub("%d+%s*мин%.?", " ")
         :gsub("%d+%s*сек%.?", " ")
         :gsub("%d+%s*час%S*", " ")
@@ -867,7 +940,8 @@ local function ExtractStatPower(blob, isBag)
         :gsub("каждые%s*%d+", " ")
         :gsub("every%s*%d+", " ")
         :gsub("per%s*%d+", " ")
-        :gsub("уровн[яей]%s*%d+", " ")
+        :gsub("уровня%s*%d+", " ")
+        :gsub("уровней%s*%d+", " ")
         :gsub("level%s*%d+", " ")
         :gsub("%d+%s*заряд%S*", " ")
         :gsub("заряд%S*%s*%d+", " ")
@@ -957,9 +1031,10 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
             end
         end
 
-        -- Skip reagent list lines ("Требуется: Рулон ткани (4), ...") for stat extraction
+        -- Skip reagent list lines ("Требуется: Рулон ткани (4), ...", "Реагенты: ...") for stat extraction
         local isSkillReqLine = l:match("^требуется:%s*[^,]+%(%d+%)%s*$") or l:match("^requires%s+[^,]+%(%d+%)%s*$")
-        local isReagentList = (not isSkillReqLine) and (l:find("^требуется:") or l:find("^requires "))
+        local isReagentList = (l:find("^реагенты:") or l:find("^reagents:"))
+            or ((not isSkillReqLine) and (l:find("^требуется:") or l:find("^requires ")))
         if idx > 1 and not isReagentList then
             table.insert(fullLower, l)
         end
@@ -1060,14 +1135,31 @@ local function ParseRecipeStatic(lefts, rights, skillLine, itemName)
             stats.ranged = true
         end
     end
-    -- Strip multi-word "сил... заклинаний/атаки/природы/исцеления" before checking Strength
+    -- Strip multi-word "сил... заклинаний/атаки/природы/исцеления" explicitly (UTF-8 safe in Lua 5.1!)
     local noMultiStr = blob
-        :gsub("сил[аеуы]?%s+заклинан%S*", "")
-        :gsub("сил[аеуы]?%s+атаки%S*", "")
-        :gsub("сил[аеуы]?%s+природ%S*", "")
-        :gsub("сил[аеуы]?%s+исцелен%S*", "")
-    if noMultiStr:find("к силе", 1, true) or noMultiStr:match("%+%d+%s*сил[аеы]?")
-        or (" " .. noMultiStr .. " "):match("[%s%p]сил[ау][%s%p]")
+        :gsub("силы заклинаний", " ")
+        :gsub("силе заклинаний", " ")
+        :gsub("силу заклинаний", " ")
+        :gsub("сила заклинаний", " ")
+        :gsub("силы атаки", " ")
+        :gsub("силе атаки", " ")
+        :gsub("силу атаки", " ")
+        :gsub("сила атаки", " ")
+        :gsub("силы природы", " ")
+        :gsub("силе природы", " ")
+        :gsub("сил природы", " ")
+        :gsub("силы исцеления", " ")
+        :gsub("силе исцеления", " ")
+        :gsub("силу исцеления", " ")
+    local paddedStr = " " .. noMultiStr .. " "
+    if noMultiStr:find("к силе", 1, true)
+        or noMultiStr:match("%+%d+%s*силе")
+        or noMultiStr:match("%+%d+%s*силы")
+        or noMultiStr:match("%+%d+%s*сила")
+        or noMultiStr:match("%+%d+%s*сил[ %p]")
+        or paddedStr:find(" сила ", 1, true)
+        or paddedStr:find(" силу ", 1, true)
+        or paddedStr:find(" силе ", 1, true)
         or noMultiStr:find("strength", 1, true) then
         stats.strength = true
     end
@@ -1252,6 +1344,7 @@ function ns.EvaluateRecipeForPlayer(itemID, itemLink, merchantIndex, tooltipLine
         armorType   = parsed.armorType,
         matchedStat = bestStat and RECIPE_STAT_LOC_KEYS[bestStat] or nil,
         armorLocKey = parsed.armorType and ARMOR_KEY_TO_LOC[parsed.armorType] or nil,
+        weaponType  = parsed.weaponType,
         isBag       = parsed.isBag,
         pending     = pending,
     }
@@ -1344,12 +1437,13 @@ function ns.EvaluateCraftedRecipeForPlayer(recipeID, recipeInfo, schematic)
                 end
                 local blob = table.concat(body, "\n")
                 foodPower = ExtractStatPower(blob, false)
-                foodMp5 = (blob:find("ман", 1, true) or blob:find("mana", 1, true)) and true or false
+                foodMp5 = (blob:find("раз в 5", 1, true) or blob:find("каждые 5", 1, true)
+                    or blob:find("every 5", 1, true) or blob:find("per 5", 1, true)) and true or false
                 craftedRecipeCache[foodCacheKey] = { power = foodPower, isMp5 = foodMp5 }
             end
         end
         local statGroup = foodMp5 and "food_mp5" or tostring(bestEff)
-        local gk = tostring(catID) .. ":FOOD:" .. statGroup
+        local gk = "COOKING:FOOD:" .. statGroup
         local locKey = foodMp5 and "REC_EFF_MP5" or (RECIPE_STAT_LOC_KEYS[bestEff] or FOOD_EFFECT_LOC_KEYS[bestEff])
         return {
             tier         = fTier,

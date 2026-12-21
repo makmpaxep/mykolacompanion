@@ -98,6 +98,11 @@ function ns.CreateMinimapButton()
     btn:SetScript("OnDragStop", function(self)
         self.isDragging = false
         self:SetScript("OnUpdate", nil)
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.05, function() self.draggedFar = false end)
+        else
+            self.draggedFar = false
+        end
     end)
 
     btn:SetScript("OnClick", function(self, mouseButton)
@@ -111,7 +116,9 @@ function ns.CreateMinimapButton()
             if IsShiftKeyDown and IsShiftKeyDown() then
                 ns.ShowExportModal()
             else
-                ns.SaveSnapshot("RMB_SYNC")
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    ns.SaveSnapshot("RMB_SYNC")
+                end
                 if ns.IsMainWindowShown() then
                     ns.RefreshUI()
                 end
@@ -123,12 +130,14 @@ function ns.CreateMinimapButton()
 
     btn:SetScript("OnEnter", function(self)
         if self.isDragging then return end
-        local b, totals = ns.CollectCategorizedView()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
         GameTooltip:AddLine(ns.L("MM_TITLE"))
-        GameTooltip:AddDoubleLine(ns.L("MM_VENDOR"),  ns.L("MM_POS", #b.VENDOR,  ns.FormatMoney(totals.VENDOR)),  0.95, 0.55, 0.45, 1, 1, 1)
-        GameTooltip:AddDoubleLine(ns.L("MM_AUCTION"), ns.L("MM_POS", #b.AUCTION, ns.FormatMoney(totals.AUCTION)), 0.45, 0.85, 1.0,  1, 1, 1)
-        GameTooltip:AddDoubleLine(ns.L("MM_KEEP"),    tostring(#b.KEEP),                                        0.55, 0.88, 0.55, 1, 1, 1)
+        if not (InCombatLockdown and InCombatLockdown()) then
+            local b, totals = ns.CollectCategorizedView()
+            GameTooltip:AddDoubleLine(ns.L("MM_VENDOR"),  ns.L("MM_POS", #b.VENDOR,  ns.FormatMoney(totals.VENDOR)),  0.95, 0.55, 0.45, 1, 1, 1)
+            GameTooltip:AddDoubleLine(ns.L("MM_AUCTION"), ns.L("MM_POS", #b.AUCTION, ns.FormatMoney(totals.AUCTION)), 0.45, 0.85, 1.0,  1, 1, 1)
+            GameTooltip:AddDoubleLine(ns.L("MM_KEEP"),    tostring(#b.KEEP),                                        0.55, 0.88, 0.55, 1, 1, 1)
+        end
         if ns.GetOutdatedBarCounts then
             local barForgot = ns.GetOutdatedBarCounts()
             if (barForgot or 0) > 0 then

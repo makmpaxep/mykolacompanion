@@ -33,12 +33,34 @@ local DUAL_WIELD_SPECS = {
     ROGUE_COMBAT   = true,
     ROGUE_ASSASSIN = true,
     HUNTER_PVE     = true,
+    HUNTER_SV_MELEE = true,
+}
+
+local TWO_HAND_PREFER_SPECS = {
+    WARRIOR_ARMS = true,
+    PALADIN_RET  = true,
+    SHAMAN_ENH   = true,
+}
+
+local CASTER_OFFHAND_SPECS = {
+    PRIEST_SHADOW  = true,
+    PRIEST_HOLY    = true,
+    MAGE_FROST     = true,
+    MAGE_ARCANE    = true,
+    MAGE_FIRE      = true,
+    WARLOCK_PVE    = true,
+    PALADIN_HOLY   = true,
+    SHAMAN_ELE     = true,
+    SHAMAN_RESTO   = true,
+    DRUID_BALANCE  = true,
+    DRUID_RESTO    = true,
 }
 
 local TANK_SPECS = {
     WARRIOR_TANK = true,
     PALADIN_TANK = true,
     DRUID_TANK   = true,
+    SHAMAN_TANK  = true,
 }
 
 local EQUIP_SLOTS_ALL = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
@@ -97,12 +119,14 @@ local GEAR_WEIGHTS = {
     WARRIOR_TANK   = { sta=1.80, armor=0.12, def=2.20, dodge=14.0, parry=14.0, block=10.0, blockv=0.45, str=0.95, agi=1.10, ap=0.45, hit=11.0, crit=8.0, exp=12.0, mdps=0.55, hp=0.14 },
     PALADIN_RET    = { mdps=1.35, str=2.15, agi=1.35, ap=1.00, hit=20.0, crit=19.0, haste=13.0, exp=16.0, sp=0.45, holy=0.55, int=0.35, mp5=0.45, sta=0.18, armor=0.004 },
     PALADIN_HOLY   = { heal=1.00, holy=0.20, int=0.82, mp5=1.90, spi=0.32, spell_crit=9.0, spell_haste=7.0, sta=0.12, mana=0.038, armor=0.002 },
-    PALADIN_TANK   = { sta=1.65, armor=0.11, def=2.00, dodge=13.0, parry=13.0, block=10.5, blockv=0.45, sp=0.65, holy=0.70, int=0.45, mp5=0.80, str=0.75, agi=0.85, hit=9.0, spell_hit=7.0, mdps=0.45, hp=0.13 },
+    PALADIN_TANK   = { sta=1.65, armor=0.11, def=2.00, dodge=13.0, parry=13.0, block=10.5, blockv=0.45, sp=0.65, holy=0.70, int=0.45, mp5=0.80, str=0.75, agi=0.85, hit=9.0, mdps=0.45, hp=0.13 },
     HUNTER_PVE     = { rdps=2.60, agi=2.30, rap=1.00, hit=24.0, crit=21.0, haste=14.0, arp=0.90, int=0.35, mp5=0.65, sta=0.15, armor=0.002, mdps=0.02 },
+    HUNTER_SV_MELEE = { mdps=1.45, str=1.90, agi=1.90, ap=1.00, hit=22.0, crit=20.0, haste=14.0, exp=17.0, arp=0.85, int=0.30, mp5=0.50, sta=0.22, armor=0.006 },
     ROGUE_COMBAT   = { mdps=1.50, agi=2.10, str=1.10, ap=1.00, hit=24.0, crit=20.0, haste=15.0, exp=20.0, arp=0.95, sta=0.15, armor=0.002 },
     ROGUE_ASSASSIN = { mdps=1.45, agi=2.10, str=1.05, ap=1.00, hit=24.0, crit=21.0, haste=14.0, exp=19.0, arp=0.90, sta=0.15, armor=0.002 },
     SHAMAN_ELE     = { sp=1.00, nature=0.90, fire=0.55, spell_hit=13.0, spell_crit=10.5, spell_haste=8.0, int=0.55, mp5=1.10, spi=0.25, sta=0.14, armor=0.003 },
     SHAMAN_ENH     = { mdps=1.35, str=2.05, agi=1.45, ap=1.00, hit=21.0, crit=19.0, haste=13.0, exp=16.0, sp=0.40, int=0.35, mp5=0.55, sta=0.25, armor=0.015 },
+    SHAMAN_TANK    = { sta=1.70, armor=0.12, def=2.00, dodge=13.5, parry=12.0, block=10.5, blockv=0.45, agi=1.20, str=1.05, ap=0.45, hit=10.0, exp=11.0, int=0.35, mp5=0.65, sp=0.40, mdps=0.50, hp=0.13 },
     SHAMAN_RESTO   = { heal=1.00, mp5=2.10, int=0.70, spi=0.45, spell_crit=8.0, spell_haste=7.5, sta=0.12, mana=0.035, armor=0.003 },
     MAGE_FROST     = { sp=1.00, frost=0.98, spell_hit=13.5, spell_crit=10.0, spell_haste=8.0, int=0.45, spi=0.20, sta=0.14, mp5=0.55, mana=0.025, armor=0.002 },
     MAGE_ARCANE    = { sp=1.00, arcane=0.95, spell_hit=13.0, spell_crit=9.5, spell_haste=8.5, int=0.65, spi=0.35, sta=0.14, mp5=0.80, mana=0.035, armor=0.002 },
@@ -175,7 +199,9 @@ local function CountConfigTreePoints(configID, classFile)
         for _, nodeID in ipairs(treeDef.trees[idx] or {}) do
             local okN, info = pcall(CT.GetNodeInfo, configID, nodeID)
             if okN and type(info) == "table" and info.isVisible ~= false then
-                local rk = tonumber(info.currentRank) or tonumber(info.activeRank) or tonumber(info.ranksPurchased) or 0
+                local rk = tonumber(info.currentRank) or 0
+                if rk <= 0 then rk = tonumber(info.activeRank) or 0 end
+                if rk <= 0 then rk = tonumber(info.ranksPurchased) or 0 end
                 if rk > 0 then
                     pts[idx] = pts[idx] + rk
                     byNode[nodeID] = rk
@@ -206,7 +232,8 @@ local function ResolveSpecFromTreePoints(classFile, pts, byNode)
         local bear, cat = 0, 0
         for _, nid in ipairs(DRUID_BEAR_NODES) do bear = bear + (byNode[nid] or 0) end
         for _, nid in ipairs(DRUID_CAT_NODES) do cat = cat + (byNode[nid] or 0) end
-        if bear > cat then
+        -- Normalize by max pool sizes (13 bear pts vs 5 cat pts) so leveling/PvP Cats aren't misread as Bears
+        if bear > 0 and (bear / 13.0) > (cat / 5.0) and bear >= 5 then
             return "DRUID_TANK"
         end
         return "DRUID_FERAL"
@@ -311,12 +338,19 @@ local function IsClassAllowedForArmor(classFile, specKey, slotKey, subClassID, p
         return ok, false
     end
     if slotKey == "OFFHAND" then
-        return (subClassID == 0 or subClassID == 1 or subClassID == 6), false
+        if subClassID == 6 then
+            return (classFile == "WARRIOR" or classFile == "PALADIN" or classFile == "SHAMAN"), false
+        end
+        if subClassID == 0 then
+            -- Caster holdable off-hand books only for caster/healer specs
+            return (CASTER_OFFHAND_SPECS[specKey] == true), false
+        end
+        return (DUAL_WIELD_SPECS[specKey] == true), false
     end
     if slotKey == "RANGED" then
         local reqRelic = CLASS_RELIC_SUB[classFile]
-        if reqRelic and (subClassID == 7 or subClassID == 8 or subClassID == 9) then
-            return subClassID == reqRelic, false
+        if subClassID == 7 or subClassID == 8 or subClassID == 9 then
+            return (reqRelic ~= nil and subClassID == reqRelic), false
         end
         return true, false
     end
@@ -506,19 +540,33 @@ local function ParseTooltipSupplementalStats(lines, st, classFile)
                 end
             elseif not inSetBlock then
                 local isUseLine = l:find("^использование:") or l:find("^используется:") or l:find("^use:")
-                local isEquipOrBase = not isUseLine
+                local isProcLine = l:find("^возможно при попадании:") or l:find("^при попадании:") or l:find("^chance on hit:")
+                local isEnchantLine = l:find("^чары:") or l:find("^enchanted:")
+                local isEquipLine = l:find("^если на персонаже:") or l:find("^equip:")
+                local isEquipOrBase = (not isUseLine) and (not isProcLine) and (not isEnchantLine)
                 if isEquipOrBase then
-                    local dps = (r .. " " .. l):match("([%d%.]+)%s*ед%.%s*урона в секунду")
-                        or (r .. " " .. l):match("%(([%d%.]+)%s*damage per second%)")
-                    if dps then AddNumStat(st, "dps", dps) end
+                    local dpsRaw = (r .. " " .. l):match("([%d%.,]+)%s*ед%.%s*урона в секунду")
+                        or (r .. " " .. l):match("%(([%d%.,]+)%s*damage per second%)")
+                    if dpsRaw then
+                        local dpsNum = tonumber((dpsRaw:gsub(",", ".")))
+                        if dpsNum then AddNumStat(st, "dps", dpsNum) end
+                    end
 
-                    local arm = l:match("броня:%s*(%d+)") or l:match("(%d+)%s*armor$") or l:match("%+(%d+)%s*к броне")
-                    if arm then AddNumStat(st, "armor", arm) end
+                    local baseArm = l:match("^броня:%s*(%d+)") or l:match("^(%d+)%s*armor$")
+                    if baseArm then
+                        AddNumStat(st, "armor", baseArm)
+                    else
+                        local bonusArm = l:match("%+(%d+)%s*к броне") or (isEquipLine and (l:match("брон[^%d]*(%d+)") or l:match("armor[^%d]*(%d+)")))
+                        if bonusArm then
+                            st.bonus_armor = math.max(st.bonus_armor or 0, tonumber(bonusArm) or 0)
+                        end
+                    end
 
                     local isResist = l:find("устойчивост", 1, true) or l:find("сопротивлен", 1, true) or l:find("resist", 1, true)
+                    local isWeaponDmgRange = (not isEquipLine) and (l:match("%d+%s*%-%s*%d+") ~= nil)
 
-                    -- Dual Healing + 1/3 Spell Damage (must run BEFORE equal/single patterns)
-                    local dualH, dualS = l:match("исцеление[^%d]*(%d+)%s*ед%.,.-урон[^%d]*(%d+)%s*ед")
+                    -- Dual Healing + 1/3 Spell Damage (comma optional for ruRU variants)
+                    local dualH, dualS = l:match("исцеление[^%d]*(%d+)%s*ед%.?,?.-урон[^%d]*(%d+)%s*ед")
                     if not dualH then
                         dualH, dualS = l:match("healing done by up to%s*(%d+)%s*and damage done by up to%s*(%d+)")
                     end
@@ -526,30 +574,32 @@ local function ParseTooltipSupplementalStats(lines, st, classFile)
                         AddNumStat(st, "heal", dualH)
                         AddNumStat(st, "sp", dualS)
                     elseif not isResist then
-                        -- School-specific Spell Damage (no UTF-8 character classes!)
+                        -- School-specific Spell Damage ONLY on Equip:/+N lines (NEVER wand/weapon base damage ranges!)
                         local matchedSchool = false
                         local sv
-                        if l:find("темной магии", 1, true) or l:find("тёмной магии", 1, true) or l:find("shadow spell", 1, true) or l:find("shadow damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "shadow", sv); matchedSchool = true end
-                        elseif l:find("заклинаний огня", 1, true) or l:find("эффектами огня", 1, true) or l:find("урона от огня", 1, true) or l:find("урону от огня", 1, true) or l:find("магии огня", 1, true) or l:find("fire spell", 1, true) or l:find("fire damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "fire", sv); matchedSchool = true end
-                        elseif l:find("магии льда", 1, true) or l:find("урона от льда", 1, true) or l:find("урону от льда", 1, true) or l:find("эффектами льда", 1, true) or l:find("frost spell", 1, true) or l:find("frost damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "frost", sv); matchedSchool = true end
-                        elseif l:find("тайной магии", 1, true) or l:find("arcane spell", 1, true) or l:find("arcane damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "arcane", sv); matchedSchool = true end
-                        elseif l:find("сил природы", 1, true) or l:find("силами природы", 1, true) or l:find("nature spell", 1, true) or l:find("nature damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "nature", sv); matchedSchool = true end
-                        elseif l:find("светлой магии", 1, true) or l:find("магии света", 1, true) or l:find("holy spell", 1, true) or l:find("holy damage", 1, true) then
-                            sv = l:match("(%d+)")
-                            if sv then AddNumStat(st, "holy", sv); matchedSchool = true end
+                        if (isEquipLine or l:find("^%+", 1) ~= nil) and (not isWeaponDmgRange) then
+                            if l:find("темной магии", 1, true) or l:find("тёмной магии", 1, true) or l:find("shadow spell", 1, true) or l:find("shadow damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "shadow", sv); matchedSchool = true end
+                            elseif l:find("заклинаний огня", 1, true) or l:find("эффектами огня", 1, true) or l:find("урона от огня", 1, true) or l:find("урону от огня", 1, true) or l:find("магии огня", 1, true) or l:find("fire spell", 1, true) or l:find("fire damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "fire", sv); matchedSchool = true end
+                            elseif l:find("магии льда", 1, true) or l:find("урона от льда", 1, true) or l:find("урону от льда", 1, true) or l:find("эффектами льда", 1, true) or l:find("frost spell", 1, true) or l:find("frost damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "frost", sv); matchedSchool = true end
+                            elseif l:find("тайной магии", 1, true) or l:find("arcane spell", 1, true) or l:find("arcane damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "arcane", sv); matchedSchool = true end
+                            elseif l:find("сил природы", 1, true) or l:find("силами природы", 1, true) or l:find("nature spell", 1, true) or l:find("nature damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "nature", sv); matchedSchool = true end
+                            elseif l:find("светлой магии", 1, true) or l:find("магии света", 1, true) or l:find("holy spell", 1, true) or l:find("holy damage", 1, true) then
+                                sv = l:match("(%d+)")
+                                if sv then AddNumStat(st, "holy", sv); matchedSchool = true end
+                            end
                         end
 
-                        if not matchedSchool then
+                        if not matchedSchool and not isWeaponDmgRange then
                             -- Equal Spell Damage & Healing vs Pure Spell Damage vs Pure Healing
                             local hasDmgPhrase = l:find("урон", 1, true) or l:find("силе заклинаний", 1, true) or l:find("damage", 1, true) or l:find("spell power", 1, true)
                             local hasHealPhrase = l:find("исцел", 1, true) or l:find("целительн", 1, true) or l:find("лечен", 1, true) or l:find("healing", 1, true)
@@ -567,88 +617,111 @@ local function ParseTooltipSupplementalStats(lines, st, classFile)
                         end
                     end
 
+                    -- Spell Penetration
+                    local spen = l:match("преодолевают%s*(%d+)%s*сопротивлен") or l:match("spell penetration[^%d]*(%d+)") or l:match("magic resistances[^%d]*(%d+)")
+                    if spen then AddNumStat(st, "spell_pen", spen) end
+
+                    -- Armor Penetration
+                    local arpV = l:match("игнорирует%s*(%d+)%s*ед%.%s*брон") or l:match("ignores?%s*(%d+)%s*of your target")
+                    if arpV then AddNumStat(st, "arp", arpV) end
+
                     local mp5v = l:match("восстанавливает%s*(%d+)%s*ед%.%s*ман")
-                        or l:match("восполнени[ея]%s*(%d+)%s*ед%.%s*ман")
+                        or l:match("восполнение%s*(%d+)%s*ед%.%s*ман")
+                        or l:match("восполнения%s*(%d+)%s*ед%.%s*ман")
                         or l:match("восполняет%s*(%d+)%s*ед%.%s*ман")
                         or l:match("(%d+)%s*ед%.%s*ман[^%d]*5")
                         or l:match("(%d+)%s*mana per 5")
                         or l:match("(%d+)%s*mp5")
                     if mp5v then AddNumStat(st, "mp5", mp5v) end
 
-                    -- Crit / Hit / Haste (supports Forever combined "атак и заклинаний" + spell-only + melee-only)
-                    if l:find("критическ", 1, true) or l:find("critical", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then
-                            if l:find("атак и заклинан", 1, true) or l:find("критического удара на", 1, true) then
-                                AddNumStat(st, "crit", pct)
-                                AddNumStat(st, "spell_crit", pct)
-                            elseif l:find("заклинан", 1, true) or l:find("spell", 1, true) then
-                                AddNumStat(st, "spell_crit", pct)
-                            else
-                                AddNumStat(st, "crit", pct)
+                    -- Expertise MUST be checked BEFORE Dodge/Parry ("Reduces chance to be Dodged or Parried")
+                    local isExpertise = l:find("мастерств", 1, true) or l:find("expertise", 1, true)
+                        or l:find("chance to be dodged", 1, true) or l:find("to be dodged or parried", 1, true)
+                        or l:find("вероятность уклонения цели", 1, true)
+                    if isExpertise then
+                        local epct = l:match("(%d+)%%") or l:match("(%d+)")
+                        if epct then AddNumStat(st, "exp", epct) end
+                    else
+                        -- Crit / Hit / Haste (supports Forever combined "атак и заклинаний" / "spells and attacks")
+                        if l:find("критическ", 1, true) or l:find("critical", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then
+                                if l:find("атак и заклинан", 1, true) or l:find("критического удара на", 1, true)
+                                    or l:find("spells and attacks", 1, true) or l:find("attacks and spells", 1, true) then
+                                    AddNumStat(st, "crit", pct)
+                                    AddNumStat(st, "spell_crit", pct)
+                                elseif l:find("заклинан", 1, true) or l:find("spell", 1, true) then
+                                    AddNumStat(st, "spell_crit", pct)
+                                else
+                                    AddNumStat(st, "crit", pct)
+                                end
                             end
                         end
-                    end
 
-                    if l:find("попадан", 1, true) or l:find("меткост", 1, true) or l:find("to hit", 1, true) or l:find("hit rating", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then
-                            if l:find("атак и заклинан", 1, true) or l:find("попадания на", 1, true) then
-                                AddNumStat(st, "hit", pct)
-                                AddNumStat(st, "spell_hit", pct)
-                            elseif l:find("заклинан", 1, true) or l:find("spell", 1, true) then
-                                AddNumStat(st, "spell_hit", pct)
-                            else
-                                AddNumStat(st, "hit", pct)
+                        if l:find("попадан", 1, true) or l:find("меткост", 1, true) or l:find("нанесения удара", 1, true)
+                            or l:find("to hit", 1, true) or l:find("hit rating", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then
+                                if l:find("атак и заклинан", 1, true) or l:find("попадания на", 1, true)
+                                    or l:find("spells and attacks", 1, true) or l:find("attacks and spells", 1, true) then
+                                    AddNumStat(st, "hit", pct)
+                                    AddNumStat(st, "spell_hit", pct)
+                                elseif l:find("заклинан", 1, true) or l:find("spell", 1, true) then
+                                    AddNumStat(st, "spell_hit", pct)
+                                else
+                                    AddNumStat(st, "hit", pct)
+                                end
                             end
                         end
-                    end
 
-                    if l:find("скорост", 1, true) or l:find("haste", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then
-                            if l:find("атаки и применен", 1, true) then
-                                AddNumStat(st, "haste", pct)
-                                AddNumStat(st, "spell_haste", pct)
-                            elseif l:find("применения заклинаний", 1, true) or l:find("заклинан", 1, true) or l:find("spell haste", 1, true) then
-                                AddNumStat(st, "spell_haste", pct)
-                            elseif l:find("атаки", 1, true) or l:find("haste", 1, true) then
-                                AddNumStat(st, "haste", pct)
+                        if l:find("скорост", 1, true) or l:find("haste", 1, true) or l:find("attack speed", 1, true) or l:find("casting speed", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then
+                                if l:find("атаки и применен", 1, true) or l:find("attack and casting speed", 1, true) or l:find("attack speed and casting speed", 1, true) then
+                                    AddNumStat(st, "haste", pct)
+                                    AddNumStat(st, "spell_haste", pct)
+                                elseif l:find("применения заклинаний", 1, true) or l:find("заклинан", 1, true) or l:find("spell haste", 1, true) or l:find("casting speed", 1, true) then
+                                    AddNumStat(st, "spell_haste", pct)
+                                elseif l:find("атаки", 1, true) or l:find("attack speed", 1, true) or l:find("haste", 1, true) then
+                                    AddNumStat(st, "haste", pct)
+                                end
                             end
                         end
-                    end
 
-                    -- AP / RAP / Feral AP / Def / Dodge / Parry / Block
-                    if l:find("облике кошки", 1, true) or l:find("attack power in cat", 1, true) then
-                        local apv = l:match("на%s*(%d+)") or l:match("by%s*(%d+)")
-                        if apv then AddNumStat(st, "fap", apv) end
-                    elseif (l:find("дальнего боя", 1, true) and l:find("атаки", 1, true)) or l:find("дальнем бою", 1, true) or l:find("ranged attack power", 1, true) then
-                        local apv = l:match("(%d+)")
-                        if apv then AddNumStat(st, "rap", apv) end
-                    elseif l:find("силе атаки", 1, true) or l:find("силу атаки", 1, true) or l:find("attack power", 1, true) then
-                        local apv = l:match("(%d+)")
-                        if apv then AddNumStat(st, "ap", apv) end
-                    end
+                        -- AP / RAP / Feral AP / Def / Dodge / Parry / Block / Block Value
+                        if l:find("облике кошки", 1, true) or l:find("attack power in cat", 1, true) then
+                            local apv = l:match("на%s*(%d+)") or l:match("by%s*(%d+)") or l:match("%+(%d+)")
+                            if apv then AddNumStat(st, "fap", apv) end
+                        elseif (l:find("дальнего боя", 1, true) and l:find("атаки", 1, true)) or l:find("дальнем бою", 1, true) or l:find("ranged attack power", 1, true) then
+                            local apv = l:match("(%d+)")
+                            if apv then AddNumStat(st, "rap", apv) end
+                        elseif l:find("силе атаки", 1, true) or l:find("силу атаки", 1, true) or l:find("attack power", 1, true) then
+                            local apv = l:match("(%d+)")
+                            if apv then AddNumStat(st, "ap", apv) end
+                        end
 
-                    if l:find("защиту на", 1, true) or l:find("рейтинг защиты", 1, true) or l:find("рейтинга защиты", 1, true) or l:find("defense", 1, true) then
-                        local dv = l:match("(%d+)")
-                        if dv and tonumber(dv) and tonumber(dv) <= 200 then AddNumStat(st, "def", dv) end
-                    end
-                    if l:find("уклонен", 1, true) or l:find("dodge", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then AddNumStat(st, "dodge", pct) end
-                    end
-                    if l:find("парирован", 1, true) or l:find("parry", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then AddNumStat(st, "parry", pct) end
-                    end
-                    if l:find("блокирован", 1, true) or l:find("блока", 1, true) or l:find("block", 1, true) then
-                        local pct = l:match("(%d+)%%")
-                        if pct then AddNumStat(st, "block", pct) end
+                        if l:find("защиту на", 1, true) or l:find("рейтинг защиты", 1, true) or l:find("рейтинга защиты", 1, true) or l:find("defense", 1, true) then
+                            local dv = l:match("(%d+)")
+                            if dv and tonumber(dv) and tonumber(dv) <= 200 then AddNumStat(st, "def", dv) end
+                        end
+                        if l:find("уклонен", 1, true) or l:find("dodge", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then AddNumStat(st, "dodge", pct) end
+                        end
+                        if l:find("парирован", 1, true) or l:find("parry", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then AddNumStat(st, "parry", pct) end
+                        end
+                        if l:find("блокирован", 1, true) or l:find("блока", 1, true) or l:find("block", 1, true) then
+                            local pct = l:match("(%d+)%%")
+                            if pct then AddNumStat(st, "block", pct) end
+                            local bv = l:match("^блокирование:%s*(%d+)") or l:match("^(%d+)%s*block$") or l:match("block value[^%d]*(%d+)") or l:match("блокируемого урона[^%d]*(%d+)")
+                            if bv then AddNumStat(st, "blockv", bv) end
+                        end
                     end
 
                     -- Base stats fallback if GetItemStats didn't populate them (ignore enchants)
-                    if not l:find("^чары:") and not l:find("^enchanted:") and not l:find("если на персонаже:", 1, true) and not l:find("^equip:") then
+                    if not isEnchantLine and not isEquipLine then
                         local bv = l:match("^%+(%d+)%s+к интеллекту$") or l:match("^%+(%d+)%s+intellect$")
                         if bv and (st.int or 0) == 0 then st.int = tonumber(bv) or 0 end
                         bv = l:match("^%+(%d+)%s+к духу$") or l:match("^%+(%d+)%s+spirit$")
@@ -758,7 +831,7 @@ local function InspectItemLink(itemID, itemLink)
     return item
 end
 
-local function ScoreItemForSpec(item, specKey)
+local function ScoreItemForSpec(item, specKey, isOffHand)
     if not (item and specKey) then return 0 end
     local w = GEAR_WEIGHTS[specKey]
     if not w then return 0 end
@@ -768,10 +841,17 @@ local function ScoreItemForSpec(item, specKey)
         local v = st[k]
         if k == "mdps" then
             v = (item.slotKey ~= "RANGED" and item.classID == 2) and st.dps or 0
+            if isOffHand and DUAL_WIELD_SPECS[specKey] then
+                v = v * 0.50 -- Off-hand deals ~50% damage and doesn't scale yellow strikes
+            elseif TWO_HAND_PREFER_SPECS[specKey] and item.slotKey ~= "TWOHAND" then
+                v = v * 0.65 -- Avoid favoring 1H+Shield over strong 2H for Arms/Ret/Enh
+            end
         elseif k == "rdps" then
             v = (item.slotKey == "RANGED" and item.classID == 2) and st.dps or 0
         elseif k == "rap" then
             v = math.max(st.rap or 0, st.ap or 0)
+        elseif k == "armor" then
+            v = (st.armor or 0) + (st.bonus_armor or 0)
         end
         if v and v > 0 then
             rawScore = rawScore + v * weight
@@ -889,7 +969,8 @@ local function SolveBestForSpec(specKey, pool, classFile, playerLevel, allowFutu
             if e.inst.isEquipped then table.insert(eqScores, e.score) end
         end
         table.sort(eqScores, function(x, y) return x > y end)
-        eqBase[sk] = eqScores[2] or eqScores[1] or 0
+        -- If fewer than 2 rings/trinkets are equipped, an open slot has baseline 0!
+        eqBase[sk] = (#eqScores >= 2) and eqScores[2] or 0
 
         local top2 = PickTopN(list, 2)
         for _, w in ipairs(top2) do
@@ -923,12 +1004,21 @@ local function SolveBestForSpec(specKey, pool, classFile, playerLevel, allowFutu
         end
     end
 
+    local function OffHandScore(cand)
+        if not cand then return 0 end
+        if DUAL_WIELD_SPECS[specKey] and cand.inst and cand.inst.item and cand.inst.item.classID == 2 then
+            return ScoreItemForSpec(cand.inst.item, specKey, true)
+        end
+        return cand.score or 0
+    end
+
     local bestPairSum = -1
     for i = 1, math.min(4, #mhList) do
         for j = 1, math.min(4, #ohList) do
             local m, o = mhList[i], ohList[j]
             if m.inst.locKey ~= o.inst.locKey then
-                local sum = m.score + o.score
+                local oScore = OffHandScore(o)
+                local sum = m.score + oScore
                 if sum > bestPairSum then
                     bestPairSum = sum
                     bestMH, bestOH = m, o
@@ -940,9 +1030,9 @@ local function SolveBestForSpec(specKey, pool, classFile, playerLevel, allowFutu
         bestMH = mhList[1]
         bestPairSum = mhList[1].score
     end
-    if not bestOH and ohList[1] and (ohList[1].score > bestPairSum) then
+    if not bestOH and ohList[1] and (OffHandScore(ohList[1]) > bestPairSum) then
         bestOH = ohList[1]
-        bestPairSum = ohList[1].score
+        bestPairSum = OffHandScore(ohList[1])
     end
 
     local s2H = best2H and best2H.score or -1
@@ -960,16 +1050,23 @@ local function SolveBestForSpec(specKey, pool, classFile, playerLevel, allowFutu
         cutoffs.WEAPON_TOTAL = math.max(0, bestPairSum)
     end
     cutoffs.MH = bestMH and bestMH.score or 0
-    cutoffs.OH = bestOH and bestOH.score or 0
+    cutoffs.OH = bestOH and OffHandScore(bestOH) or 0
 
     local eqMH, eqOH, eq2H = 0, 0, 0
     for _, e in ipairs(thList) do if e.inst.isEquipped and e.score > eq2H then eq2H = e.score end end
     for _, e in ipairs(mhList) do if e.inst.isEquipped and e.inst.locKey == "EQ:16" then eqMH = e.score end end
-    for _, e in ipairs(ohList) do if e.inst.isEquipped and e.inst.locKey == "EQ:17" then eqOH = e.score end end
+    for _, e in ipairs(ohList) do if e.inst.isEquipped and e.inst.locKey == "EQ:17" then eqOH = OffHandScore(e) end end
     eqBase.TWOHAND  = math.max(eq2H, eqMH + eqOH)
     eqBase.MAINHAND = (eq2H > 0 and eqMH == 0) and (eq2H - (cutoffs.OH or 0)) or eqMH
     eqBase.OFFHAND  = (eq2H > 0 and eqOH == 0) and (eq2H - (cutoffs.MH or 0)) or eqOH
-    eqBase.ONEHAND  = math.min(eqMH > 0 and eqMH or eqBase.MAINHAND, eqOH > 0 and eqOH or eqBase.MAINHAND)
+    if DUAL_WIELD_SPECS[specKey] then
+        eqBase.ONEHAND = math.min(eqMH > 0 and eqMH or eqBase.MAINHAND, eqOH > 0 and eqOH or eqBase.OFFHAND)
+    else
+        eqBase.ONEHAND = eqBase.MAINHAND
+    end
+    eqBase.EQ_2H = eq2H
+    eqBase.EQ_MH = eqMH
+    eqBase.EQ_OH = eqOH
 
     return winners, cutoffs, eqBase
 end
@@ -1100,10 +1197,14 @@ local function ApplyFutureAndBankPass(specKey, pool, marks, cutoffs, allowBank, 
             elseif sk == "OFFHAND" then
                 curCut = math.max(cutoffs.OH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.MH or 0))
             elseif sk == "ONEHAND" then
-                curCut = math.min(
-                    math.max(cutoffs.MH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.OH or 0)),
-                    math.max(cutoffs.OH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.MH or 0))
-                )
+                if DUAL_WIELD_SPECS[specKey] then
+                    curCut = math.min(
+                        math.max(cutoffs.MH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.OH or 0)),
+                        math.max(cutoffs.OH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.MH or 0))
+                    )
+                else
+                    curCut = math.max(cutoffs.MH or 0, (cutoffs.WEAPON_TOTAL or 0) - (cutoffs.OH or 0))
+                end
             else
                 curCut = cutoffs[sk] or 0
             end
@@ -1113,8 +1214,12 @@ local function ApplyFutureAndBankPass(specKey, pool, marks, cutoffs, allowBank, 
                 local e = { inst = inst, score = sc, prio = inst.prio, ilvl = inst.item.ilvl or 0, isFut = isFut }
                 if sk == "FINGER" or sk == "TRINKET" then
                     table.insert(dualBySlot[sk], e)
-                elseif not bestBySlot[sk] or BetterCandidate(e, bestBySlot[sk]) then
-                    bestBySlot[sk] = e
+                else
+                    -- Separate usable vs future bank slots so a lvl-60 bank piece never hides a usable lvl-54 upgrade!
+                    local slotBucket = (allowBank and isFut) and (sk .. ":FUT") or sk
+                    if not bestBySlot[slotBucket] or BetterCandidate(e, bestBySlot[slotBucket]) then
+                        bestBySlot[slotBucket] = e
+                    end
                 end
             end
         end
@@ -1242,17 +1347,56 @@ function ns.GetGearMarkForSlot(bag, slot, equipSlot)
     return snap.marks[locKey]
 end
 
-local function BuildSpecEvalDetail(snap, item, inst, specKey, eqMap, markFlag, futFlag)
+local function BuildSpecEvalDetail(snap, item, inst, specKey, eqMap, cutMap, markFlag, futFlag)
     if not (specKey and item) then return nil end
     local playerLevel = (UnitLevel and UnitLevel("player")) or 60
     local ok, isFut = IsEligibleForSpec(item, snap.classFile, specKey, playerLevel)
     if not ok then return nil end
     local sc = (inst and inst.scores and inst.scores[specKey]) or ScoreItemForSpec(item, specKey)
-    local base = (eqMap and (eqMap[item.slotKey] or ((item.slotKey == "MAINHAND" or item.slotKey == "OFFHAND" or item.slotKey == "ONEHAND") and eqMap.TWOHAND))) or 0
+    local sk = item.slotKey
+    local vs2HMode = nil
+    local base = 0
+    local cmpScore = sc
+
+    if eqMap then
+        local eq2H = eqMap.EQ_2H or 0
+        local eqMH = eqMap.EQ_MH or 0
+        local eqOH = eqMap.EQ_OH or 0
+        local bestOH = (cutMap and cutMap.OH) or 0
+        local bestMH = (cutMap and cutMap.MH) or 0
+        if (sk == "MAINHAND" or (sk == "ONEHAND" and not DUAL_WIELD_SPECS[specKey])) and eq2H > 0 and eqMH == 0 then
+            if bestOH > 0 then
+                cmpScore = sc + bestOH
+                base = eq2H
+                vs2HMode = "WITH_OH"
+            else
+                cmpScore = sc
+                base = eq2H
+                vs2HMode = "NO_OH"
+            end
+        elseif sk == "OFFHAND" and eq2H > 0 and eqOH == 0 then
+            if bestMH > 0 then
+                cmpScore = sc + bestMH
+                base = eq2H
+                vs2HMode = "WITH_OH"
+            else
+                cmpScore = sc
+                base = eq2H
+                vs2HMode = "NO_OH"
+            end
+        elseif sk == "TWOHAND" then
+            base = eqMap.TWOHAND or 0
+        elseif sk == "ONEHAND" then
+            base = eqMap.ONEHAND or eqMap.MAINHAND or 0
+        else
+            base = eqMap[sk] or 0
+        end
+    end
+
     local pct = nil
     if base > 0 then
-        pct = math.floor(((sc - base) / base) * 100 + 0.5)
-    elseif sc > 0 then
+        pct = math.floor(((cmpScore - base) / base) * 100 + 0.5)
+    elseif cmpScore > 0 then
         pct = 100
     end
     local locMark = inst and snap.marks[inst.locKey]
@@ -1265,6 +1409,7 @@ local function BuildSpecEvalDetail(snap, item, inst, specKey, eqMap, markFlag, f
         isEquipped = inst and inst.isEquipped or false,
         score      = sc,
         deltaPct   = pct,
+        vs2HMode   = vs2HMode,
         reqLevel   = item.reqLevel or 0,
     }
 end
@@ -1277,8 +1422,8 @@ function ns.GetGearTooltipInfo(itemID, itemLink, locKey)
     local item = (inst and inst.item) or InspectItemLink(itemID, itemLink)
     if not item then return nil end
 
-    local activeInfo = BuildSpecEvalDetail(snap, item, inst, snap.activeSpec, snap.eqA, "active", "activeFuture")
-    local offInfo = snap.offSpec and BuildSpecEvalDetail(snap, item, inst, snap.offSpec, snap.eqO, "off", "offFuture") or nil
+    local activeInfo = BuildSpecEvalDetail(snap, item, inst, snap.activeSpec, snap.eqA, snap.cutA, "active", "activeFuture")
+    local offInfo = snap.offSpec and BuildSpecEvalDetail(snap, item, inst, snap.offSpec, snap.eqO, snap.cutO, "off", "offFuture") or nil
     if not activeInfo and not offInfo then return nil end
 
     return {
@@ -1286,6 +1431,11 @@ function ns.GetGearTooltipInfo(itemID, itemLink, locKey)
         off    = offInfo,
         isBestAny = ((activeInfo and activeInfo.isBest) or (offInfo and offInfo.isBest)) and true or false,
     }
+end
+
+function ns.GetActiveGearSpecKey()
+    local snap = EnsureEvalSnap()
+    return snap and snap.activeSpec or nil
 end
 
 function ns.DebugGearEval()

@@ -48,8 +48,40 @@ local function NormalizeBisItemName(nameOrLink)
     return s
 end
 
+local function ExtractBisBonusID(uid)
+    if type(uid) ~= "string" then return nil end
+    local idPart, sufPart = uid:match("^(%d+):(%d+)$")
+    if not (idPart and sufPart) then return nil end
+    if #sufPart > #idPart and sufPart:sub(1, #idPart) == idPart then
+        return tonumber(sufPart:sub(#idPart + 1))
+    end
+    return tonumber(sufPart)
+end
+
+local function LinkHasBonusID(link, bonusID)
+    if type(link) ~= "string" or not bonusID then return false end
+    local body = link:match("item:([^|]+)")
+    if not body then return false end
+    local parts = {}
+    for seg in (body .. ":"):gmatch("([^:]*):") do
+        table.insert(parts, seg)
+    end
+    -- Standard 16001 itemString: parts[13] = numBonusIDs, parts[14..13+n] = bonusIDs
+    local nBonus = tonumber(parts[13]) or 0
+    for i = 14, 13 + nBonus do
+        if tonumber(parts[i]) == bonusID then
+            return true
+        end
+    end
+    return false
+end
+
 function ns.DoesItemMatchBisUid(uid, itemNameOrLink)
     if type(uid) ~= "string" or not uid:find(":", 1, true) then
+        return true
+    end
+    local bonusID = ExtractBisBonusID(uid)
+    if bonusID and LinkHasBonusID(itemNameOrLink, bonusID) then
         return true
     end
     local entry = ns.PREBIS_ITEMS and ns.PREBIS_ITEMS[uid]
@@ -153,6 +185,12 @@ local function DetectPlayerDefaultBisSpec(classFile)
             end
         end
         if bestTree and CLASS_TREE_TO_BIS[classFile] and CLASS_TREE_TO_BIS[classFile][bestTree] then
+            if classFile == "DRUID" and bestTree == 2 and ns.GetActiveGearSpecKey then
+                local okG, gSpec = pcall(ns.GetActiveGearSpecKey)
+                if okG and gSpec == "DRUID_TANK" then
+                    return "DRUID_TANK"
+                end
+            end
             return CLASS_TREE_TO_BIS[classFile][bestTree]
         end
 
@@ -263,9 +301,10 @@ function ns.GetPlayerOwnedGearMap()
             end
         end
     end
-    -- 2. Bags (0..5 including ReagentBag)
+    -- 2. Bags (use ns.GetBagIDs so ReagentBag 5 is always scanned)
     if C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
-        for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or 5) do
+        local bagList = (ns.GetBagIDs and ns.GetBagIDs()) or { 0, 1, 2, 3, 4, 5 }
+        for _, bag in ipairs(bagList) do
             local nSlots = C_Container.GetContainerNumSlots(bag) or 0
             for slot = 1, nSlots do
                 local iid = C_Container.GetContainerItemID(bag, slot)
@@ -303,7 +342,10 @@ local function FormatLocalizedSource(entry, lang)
             :gsub("Квест %(данж%):", "Квест (данж):")
             :gsub("Пиратская Бухта %(Пикс%)", "Пір. Бухта (Пікс)")
             :gsub("Пиратская Бухта", "Пір. Бухта")
-            :gsub("Реал", "Реалів")
+            :gsub("Реалов", "Реалів")
+            :gsub("Реала", "Реалів")
+            :gsub("Реал([%s%)%.,])", "Реалів%1")
+            :gsub("Реал$", "Реалів")
             :gsub("Портняжное дело", "Портняжка")
             :gsub("Кузнечное дело", "Ковальство")
             :gsub("Кожевничество", "Шкірництво")
@@ -325,9 +367,13 @@ local function FormatLocalizedSource(entry, lang)
             :gsub("Чертёж:", "Креслення:")
             :gsub("Чертёж в мире", "Креслення у світі")
             :gsub("Терраса Создателя", "Тераса Творця")
+            :gsub("Терраса Творцов", "Тераса Творця")
+            :gsub("Терраса Ваятеля", "Тераса Творця")
             :gsub("Логово Ониксии", "Лігво Оніксії")
-            :gsub("Вершина Хиджала", "Вершина Гіджалу")
-            :gsub("Могильные глубины", "Могильні глибини")
+            :gsub("Вершина Хиджала", "Вершина Гіджала")
+            :gsub("Могильные глубины", "Обитель")
+            :gsub("Крепость Чёрной Пасти", "Фортеця Чорної Пащі")
+            :gsub("Крепость Блэкмау", "Фортеця Чорної Пащі")
             :gsub("Рейды Фазы 1", "Рейди Фази 1")
             :gsub("Токен Перчаток Т1", "Токен Рукавиць Т1")
             :gsub("Токен Поножей Т1", "Токен Поножів Т1")
@@ -371,10 +417,12 @@ function ns.GetBisItemDisplay(uid, entry)
     local icon = (meta.icon and meta.icon ~= ns.ICON_FALLBACK and meta.icon)
         or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(entry.id))
         or ns.ICON_FALLBACK
+    local bonusID = hasSuffix and ExtractBisBonusID(uid) or nil
+    local itemLink = (bonusID and string.format("item:%d::::::::60::::1:%d", entry.id, bonusID)) or meta.link
     return {
         id      = entry.id,
         name    = dispName or ("#" .. tostring(entry.id)),
-        link    = meta.link,
+        link    = itemLink,
         hex     = hex,
         q       = q,
         icon    = icon,
@@ -486,7 +534,7 @@ function ns.BuildBisRows(opts)
                             id        = rec.entry.id,
                             link      = disp.link,
                             rank      = rec.rank,
-                            isBis     = (rec.rank == 1 or (rec.rank == 2 and (slotKey == "FINGER" or slotKey == "TRINKET") and rec.panel)),
+                            isBis     = (rec.rank == 1 or rec.panel),
                             panel     = rec.panel,
                             easy      = rec.entry.easy and true or false,
                             rare      = rec.entry.rare and true or false,
@@ -559,6 +607,7 @@ function ns.GetItemBisMatches(itemID, classFile, itemNameOrLink)
     local hideUnconf = (s.bisHideUnconfirmed ~= false)
 
     local bestBySpec = {}
+    local rankCache = {}
     for _, m in ipairs(raw) do
         local info = ns.GetBisSpecInfo(m.specKey)
         if info and info.classFile == playerCls then
@@ -566,12 +615,33 @@ function ns.GetItemBisMatches(itemID, classFile, itemNameOrLink)
             local confOk = (not hideUnconf) or (not m.unconf)
             local uidOk  = ns.DoesItemMatchBisUid(m.uid, itemNameOrLink)
             if sideOk and confOk and uidOk then
+                -- Resolve exact filtered rank so tooltips ALWAYS match the BiS tab!
+                local ck = m.phase .. ":" .. m.specKey .. ":" .. m.slotKey
+                local rMap = rankCache[ck]
+                if not rMap then
+                    rMap = {}
+                    local filt = ns.GetFilteredSlotItems(m.specKey, m.slotKey, hideUnconf, (s.bisFilterFaction ~= false), m.phase)
+                    for _, fr in ipairs(filt) do
+                        rMap[fr.uid] = fr.rank
+                    end
+                    rankCache[ck] = rMap
+                end
+                local filtRank = rMap[m.uid] or m.rank
+                local cand = {
+                    specKey = m.specKey,
+                    slotKey = m.slotKey,
+                    uid     = m.uid,
+                    rank    = filtRank,
+                    panel   = m.panel,
+                    phase   = m.phase,
+                    isP1    = m.isP1,
+                }
                 local prev = bestBySpec[m.specKey]
                 local better = (not prev)
-                    or (m.rank < prev.rank)
-                    or (m.rank == prev.rank and m.phase == "P1" and prev.phase ~= "P1")
+                    or (cand.rank < prev.rank)
+                    or (cand.rank == prev.rank and cand.phase == "P1" and prev.phase ~= "P1")
                 if better then
-                    bestBySpec[m.specKey] = m
+                    bestBySpec[m.specKey] = cand
                 end
             end
         end

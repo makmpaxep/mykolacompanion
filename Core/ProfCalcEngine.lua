@@ -61,7 +61,8 @@ end
 local function BuildOwnedCountMap()
     local counts = {}
     if C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID then
-        for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or 5) do
+        local bagList = (ns.GetBagIDs and ns.GetBagIDs()) or { 0, 1, 2, 3, 4, 5 }
+        for _, bag in ipairs(bagList) do
             local nSlots = C_Container.GetContainerNumSlots(bag) or 0
             for slot = 1, nSlots do
                 local iid = C_Container.GetContainerItemID(bag, slot)
@@ -98,6 +99,7 @@ local function LocalizeProfSrcUk(raw)
         :gsub("Формула, продавец:", "Формула, торговець:")
         :gsub("Чертеж, продавец:", "Креслення, торговець:")
         :gsub("Нужен в сумках", "Потрібен у сумках")
+        :gsub("Тренер", "Тренер")
         :gsub(" или ", " або ")
         :gsub(" и еще ", " і ще ")
         :gsub("Лунная поляна", "Місячна галявина")
@@ -109,8 +111,12 @@ local function LocalizeProfSrcUk(raw)
         :gsub("Тернистая долина", "Терниста долина")
         :gsub("Лесоречье", "Лісоріччя")
         :gsub("Танарис", "Танаріс")
+        :gsub("Ясеневый лес", "Ясенів ліс")
+        :gsub("Болотина", "Болотина")
+        :gsub("Пыльные топи", "Пилові топи")
         :gsub("Выкройка: мир%. дроп / Аукцион", "Викрійка: світ. дроп / Аукціон")
         :gsub("Чертеж: мир%. дроп / Аукцион", "Креслення: світ. дроп / Аукціон")
+        :gsub("мир%. дроп / Аукцион", "світ. дроп / Аукціон")
 end
 
 local function LocalizeProfStepNameUk(raw)
@@ -118,14 +124,43 @@ local function LocalizeProfStepNameUk(raw)
     return raw
         :gsub("^Чары для ", "Чари для ")
         :gsub("^Бинты из ", "Бинти з ")
+        :gsub("^Плотные бинты из ", "Щільні бинти з ")
         :gsub("^Жезл из ", "Жезл із ")
         :gsub("рунной ткани", "рунної тканини")
         :gsub("магической ткани", "магічної тканини")
         :gsub("шелковой ткани", "шовкової тканини")
         :gsub("льняной ткани", "лляної тканини")
+        :gsub("шерсти", "вовни")
         :gsub("истинного серебра", "істинного срібла")
+        :gsub("Бронзовый", "Бронзовий")
+        :gsub("Железный", "Залізний")
+        :gsub("Медный", "Мідний")
+        :gsub("Серебряный", "Срібний")
+        :gsub("Золотой", "Золотий")
+        :gsub("Мифриловый", "Міфриловий")
+        :gsub("Ториевый", "Торієвий")
+        :gsub("Грубый", "Грубий")
+        :gsub("Тяжелый", "Важкий")
+        :gsub("Твёрдый", "Твердий")
+        :gsub("Твердый", "Твердий")
+        :gsub("Плотный", "Щільний")
+        :gsub("Черные", "Чорні")
+        :gsub("Перчатки", "Рукавички")
+        :gsub("перчатки", "рукавички")
+        :gsub("Сапоги", "Чоботи")
+        :gsub("сапоги", "чоботи")
+        :gsub("Наручи", "Наручі")
+        :gsub("наручи", "наручі")
+        :gsub("Повязка", "Пов'язка")
+        :gsub("Отмычка", "Відмичка")
         :gsub("зелье", "зілля")
         :gsub("Зелье", "Зілля")
+        :gsub("маны", "мани")
+        :gsub("здоровья", "здоров'я")
+        :gsub("защиты", "захисту")
+        :gsub("Сильный", "Сильний")
+        :gsub("Малое", "Мале")
+        :gsub("Большое", "Велике")
         :gsub("эликсир", "еліксир")
         :gsub("Эликсир", "Еліксир")
         :gsub("настой", "настій")
@@ -162,15 +197,16 @@ local function GetMatDisplay(itemID)
         or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID))
         or ns.ICON_FALLBACK
     return {
-        id        = itemID,
-        name      = name,
-        link      = meta.link,
-        q         = q,
-        hex       = hex,
-        icon      = icon,
-        kind      = cat.kind or "ah",
-        vp        = cat.vp or 0,
-        sellPrice = meta.sellPrice or 0,
+        id         = itemID,
+        name       = name,
+        clientName = (meta.name and meta.name ~= "") and meta.name or ((C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)) or name),
+        link       = meta.link,
+        q          = q,
+        hex        = hex,
+        icon       = icon,
+        kind       = cat.kind or "ah",
+        vp         = cat.vp or 0,
+        sellPrice  = meta.sellPrice or 0,
     }
 end
 
@@ -194,6 +230,14 @@ function ns.EvaluateProfLevelingPlan(opts)
 
     local activeSteps = {}
     local madePool = {}
+    -- Pre-credit owned intermediate items when player wants existing stock subtracted
+    if useOwned then
+        for _, st in ipairs(rawSteps) do
+            if st.madeId and st.madeId > 0 and (owned[st.madeId] or 0) > 0 then
+                madePool[st.madeId] = owned[st.madeId]
+            end
+        end
+    end
     local totalCrafts = 0
     local matOrder = {}
     local matNeed = {}
@@ -284,13 +328,14 @@ function ns.EvaluateProfLevelingPlan(opts)
             local haveQty = useOwned and (owned[iid] or 0) or 0
             local buyQty = math.max(0, needQty - haveQty)
             local isVendor = (md.kind == "vendor")
+            local isBop = (md.kind == "bop")
             local unitCopper = 0
             local hasPrice = false
 
             if isVendor then
                 unitCopper = (md.vp > 0 and md.vp) or ((md.sellPrice > 0) and (md.sellPrice * 4)) or 0
                 hasPrice = (unitCopper > 0)
-            else
+            elseif not isBop then
                 local ah = ns.GetLiveAHPrice and ns.GetLiveAHPrice(iid, md.link)
                 if ah and ah > 0 then
                     unitCopper = ah
@@ -310,10 +355,12 @@ function ns.EvaluateProfLevelingPlan(opts)
             local entry = {
                 id         = iid,
                 name       = md.name,
+                clientName = md.clientName,
                 link       = md.link,
                 hex        = md.hex,
                 icon       = md.icon,
                 isVendor   = isVendor,
+                isBop      = isBop,
                 needQty    = needQty,
                 haveQty    = haveQty,
                 buyQty     = buyQty,
@@ -471,11 +518,12 @@ function ns.ExportProfPlanToAuctionator(plan)
 
     local terms = {}
     for _, m in ipairs(plan.ahList or {}) do
-        if (m.buyQty or 0) > 0 and m.name and m.name ~= "" then
+        local searchName = (m.clientName and m.clientName ~= "") and m.clientName or m.name
+        if (not m.isBop) and (m.buyQty or 0) > 0 and searchName and searchName ~= "" then
             local termStr = nil
             if api.ConvertToSearchString then
                 local okS, conv = pcall(api.ConvertToSearchString, "MykolaCompanion", {
-                    searchString = m.name,
+                    searchString = searchName,
                     isExact      = true,
                     quantity     = m.buyQty,
                 })
@@ -484,7 +532,7 @@ function ns.ExportProfPlanToAuctionator(plan)
                 end
             end
             if not termStr then
-                termStr = '"' .. m.name:gsub('"', '') .. '"'
+                termStr = '"' .. searchName:gsub('"', '') .. '"'
             end
             table.insert(terms, termStr)
         end

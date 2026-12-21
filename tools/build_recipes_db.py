@@ -281,8 +281,6 @@ def parse_sources() -> tuple[
                 effs.add("armor")
             if effs:
                 rec_skill = int(lm.group(1)) if lm else 1
-                if ym and int(ym.group(1)) >= 275 and rec_skill < 250:
-                    rec_skill = 250
                 cooked_foods.add(cooked_id)
                 food_effects[cooked_id].update(effs)
                 for eff in effs:

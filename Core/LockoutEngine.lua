@@ -19,8 +19,8 @@ ns.LOCKOUT_RAIDS = {
         mapID = 3052,
         phase = "P1",
         short = { en = "BAR", ru = "БАР", uk = "БАР" },
-        name  = { en = "The Barrow Deeps", ru = "Курганные недра", uk = "Курганні нетрі" },
-        pats  = { "barrow", "курган" },
+        name  = { en = "The Barrow Deeps", ru = "Обитель", uk = "Обитель" },
+        pats  = { "barrow", "курган", "обител" },
     },
     {
         key   = "HYJ",
@@ -173,19 +173,20 @@ ns.LOCKOUT_PROF_CDS = {
         key              = "TRANSMUTE",
         line             = ns.SKILL.ALCHEMY,
         minRank          = 225,
-        spells           = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 11479, 11480, 25146 },
+        spells           = { 17187, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566, 11479, 11480 },
         usesTradeSkillCD = true,
         short            = { en = "XMUT", ru = "ТРАНС", uk = "ТРАНС" },
         name             = { en = "Transmute (23-47h)", ru = "Трансмутация (23-47ч)", uk = "Трансмутація (23-47г)" },
         namePats         = { "transmute", "трансмут" },
     },
     {
-        key      = "SALT",
-        line     = ns.SKILL.LEATHERWORKING,
-        minRank  = 250,
-        items    = { 15846 },
-        short    = { en = "SALT", ru = "СОЛЬ", uk = "СІЛЬ" },
-        name     = { en = "Salt Shaker (71h)", ru = "Солонка (71ч)", uk = "Сільничка (71г)" },
+        key              = "SALT",
+        line             = ns.SKILL.LEATHERWORKING,
+        minRank          = 250,
+        items            = { 15846 },
+        requireItemOwned = true,
+        short            = { en = "SALT", ru = "СОЛЬ", uk = "СІЛЬ" },
+        name             = { en = "Salt Shaker (71h)", ru = "Солонка (71ч)", uk = "Сільничка (71г)" },
     },
     {
         key              = "SNOW",
@@ -238,10 +239,23 @@ function ns.FormatLockoutDuration(secs)
     return ns.L("LOCK_DUR_HM", h, m)
 end
 
+local TRACKED_CD_SPELLS = {}
+for _, def in ipairs(ns.LOCKOUT_PROF_CDS) do
+    if def.spells then
+        for _, sid in ipairs(def.spells) do
+            TRACKED_CD_SPELLS[sid] = true
+        end
+    end
+end
+
+function ns.IsTrackedCraftCdSpell(spellID)
+    return spellID and TRACKED_CD_SPELLS[tonumber(spellID) or spellID] or false
+end
+
 local function ComputeClockRemaining(startTime, duration)
     startTime = tonumber(startTime) or 0
     duration  = tonumber(duration) or 0
-    if startTime <= 0 or duration < 600 then return 0 end
+    if startTime <= 0 or duration < 3600 then return 0 end
     local nowGt = GetTime and GetTime() or 0
     if nowGt <= 0 then return 0 end
     local rem = (startTime + duration) - nowGt
@@ -323,12 +337,21 @@ function ns.GetSecondsUntilDailyReset()
 end
 
 function ns.GetDailyResetStart()
-    local now = time and time() or 0
+    local now = (GetServerTime and GetServerTime()) or (time and time()) or 0
     local left = ns.GetSecondsUntilDailyReset()
     if left <= 0 or left > 86400 then
         return now - (now % 86400)
     end
-    return now + left - 86400
+    local raw = now + left - 86400
+    -- Snap to nearest 60s to prevent 1-2s jitter between local/server clock ticks
+    return math.floor((raw + 30) / 60) * 60
+end
+
+function ns.IsSameResetDay(a, b)
+    a = tonumber(a) or 0
+    b = tonumber(b) or 0
+    if a <= 0 or b <= 0 then return false end
+    return math.abs(a - b) <= 180
 end
 
 local function GetOwnedRealCount()
@@ -430,7 +453,7 @@ local function ScanTradeSkillCooldowns(profCds, extraCds, profScanned, now)
             if C_TradeSkillUI.GetRecipeCooldown then
                 local okCd, cdSec = pcall(C_TradeSkillUI.GetRecipeCooldown, rid)
                 cdSec = okCd and tonumber(cdSec) or nil
-                if cdSec and cdSec >= 600 then
+                if cdSec and cdSec >= 3600 then
                     if matched then
                         if not matchedMaxCd[matched.key] or cdSec > matchedMaxCd[matched.key] then
                             matchedMaxCd[matched.key] = cdSec
@@ -468,14 +491,17 @@ local function ScanTradeSkillCooldowns(profCds, extraCds, profScanned, now)
     end
 end
 
-local function SyncUndermineRealsForChar(rec, dayStart)
+local function SyncUndermineRealsForChar(rec, dayStart, isLogout)
     local reals = type(rec.reals) == "table" and rec.reals or {}
-    if (tonumber(reals.dayStart) or 0) ~= dayStart then
+    if not ns.IsSameResetDay(reals.dayStart, dayStart) then
         reals = { dayStart = dayStart, dungeons = {} }
     end
     reals.dayStart = dayStart
     if type(reals.dungeons) ~= "table" then reals.dungeons = {} end
-    reals.owned = GetOwnedRealCount()
+    local ownedNow = GetOwnedRealCount()
+    if (not isLogout) or ownedNow > 0 or (tonumber(reals.owned) or 0) == 0 then
+        reals.owned = ownedNow
+    end
     reals.cap   = REAL_CAP
 
     -- Read optional ForeverDungeonJournal tracking if loaded
@@ -530,11 +556,32 @@ local function IdentifyCurrentRealDungeon(bossHint)
     return nil
 end
 
+local function IsMyLootLine(chatText)
+    if type(chatText) ~= "string" or chatText == "" then return false end
+    local low = ns.Utf8Lower and ns.Utf8Lower(chatText) or string.lower(chatText)
+    -- Reject teammate loot lines ("<Player> receives loot", "<Игрок> получает добычу")
+    local selfMarkers = {
+        "you receive loot", "you receive item", "you receive currency", "you create",
+        "вы получаете", "ваша добыча", "ви отримуєте", "ваша здобич",
+    }
+    for _, m in ipairs(selfMarkers) do
+        if low:find(m, 1, true) then return true end
+    end
+    return false
+end
+
 function ns.RecordUndermineReal(chatText)
+    if type(chatText) == "string" and not IsMyLootLine(chatText) then
+        return
+    end
     local qty = 1
     if type(chatText) == "string" then
-        local mult = chatText:match("x(%d+)") or chatText:match("×(%d+)")
-        if mult and tonumber(mult) then qty = tonumber(mult) end
+        local mult = chatText:match("[xX×хХ](%d+)")
+            or chatText:match("(%d+)%s*шт")
+            or chatText:match("%((%d+)%)")
+        if mult and tonumber(mult) and tonumber(mult) > 0 and tonumber(mult) <= 20 then
+            qty = tonumber(mult)
+        end
     end
     local charKey = GetCurrentCharKey()
     if not charKey then return end
@@ -572,7 +619,9 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         local _, en = UnitClass("player")
         classEn = en
     end
-    local level = UnitLevel and UnitLevel("player") or (prev.level or 1)
+    local isLogout = (reason == "PLAYER_LOGOUT")
+    local rawLvl = UnitLevel and tonumber(UnitLevel("player")) or 0
+    local level = (rawLvl and rawLvl > 0) and rawLvl or (prev.level or 1)
     local faction = UnitFactionGroup and UnitFactionGroup("player") or (prev.faction or "Alliance")
     local profSummary = ns.GetPrimaryProfSummary and ns.GetPrimaryProfSummary(false, true) or (prev.profSummary or "-")
 
@@ -592,26 +641,37 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         weekly        = type(prev.weekly) == "table" and prev.weekly or { active = {}, done = {} },
     }
 
-    -- 1. Raid Lockouts
+    -- 1. Raid Lockouts (filter strictly to raids; preserve previous on PLAYER_LOGOUT teardown)
+    local gotSaved = false
     if GetNumSavedInstances and GetSavedInstanceInfo then
         local numSaved = GetNumSavedInstances() or 0
-        for i = 1, numSaved do
-            local rName, instID, reset, _, locked, _, _, isRaid, maxPlayers, diffName, numEncounters, encounterProgress, _, instanceID = GetSavedInstanceInfo(i)
-            if locked and (tonumber(reset) or 0) > 0 and rName then
-                local matched = MatchRaidEntry(instanceID, rName)
-                local rKey = matched and matched.key or ("MAP_" .. tostring(instanceID or rName))
-                rec.raids[rKey] = {
-                    expire     = now + reset,
-                    killed     = tonumber(encounterProgress) or 0,
-                    total      = tonumber(numEncounters) or 0,
-                    instID     = instID,
-                    mapID      = instanceID,
-                    name       = rName,
-                    customName = (not matched) and rName or nil,
-                    maxPlayers = maxPlayers,
-                    diffName   = diffName,
-                    isRaid     = (isRaid == true),
-                }
+        if numSaved > 0 then
+            gotSaved = true
+            for i = 1, numSaved do
+                local rName, instID, reset, _, locked, _, _, isRaid, maxPlayers, diffName, numEncounters, encounterProgress, _, instanceID = GetSavedInstanceInfo(i)
+                if locked and (tonumber(reset) or 0) > 0 and rName and (isRaid == true) then
+                    local matched = MatchRaidEntry(instanceID, rName)
+                    local rKey = matched and matched.key or ("MAP_" .. tostring(instanceID or rName))
+                    rec.raids[rKey] = {
+                        expire     = now + reset,
+                        killed     = tonumber(encounterProgress) or 0,
+                        total      = tonumber(numEncounters) or 0,
+                        instID     = instID,
+                        mapID      = instanceID,
+                        name       = rName,
+                        customName = (not matched) and rName or nil,
+                        maxPlayers = maxPlayers,
+                        diffName   = diffName,
+                        isRaid     = true,
+                    }
+                end
+            end
+        end
+    end
+    if isLogout and not gotSaved and type(prev.raids) == "table" then
+        for rKey, rv in pairs(prev.raids) do
+            if type(rv) == "table" and (tonumber(rv.expire) or 0) > now then
+                rec.raids[rKey] = rv
             end
         end
     end
@@ -707,7 +767,7 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
     ScanTradeSkillCooldowns(rec.profCDs, rec.extraCraftCDs, rec.profScanned, now)
 
     -- 3. Undermine Real Dungeons (Daily Boss Lockouts)
-    SyncUndermineRealsForChar(rec, ns.GetDailyResetStart())
+    SyncUndermineRealsForChar(rec, ns.GetDailyResetStart(), isLogout)
 
     -- 4. Weekly Quests
     local wk = rec.weekly
@@ -744,7 +804,7 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
 
     if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
         local numQ = C_QuestLog.GetNumQuestLogEntries() or 0
-        if numQ > 0 then
+        if numQ > 0 or not isLogout then
             local activeList = {}
             for i = 1, numQ do
                 local okI, qInfo = pcall(C_QuestLog.GetInfo, i)
@@ -898,7 +958,7 @@ function ns.GetLockoutColumns(viewMode, phaseMode, chars)
         for _, r in ipairs(ns.LOCKOUT_RAIDS) do
             if r.key == dk.key then matched = r break end
         end
-        local shortTxt = matched and ns.GetLockoutLocalized(matched.short) or string.upper(string.sub(dk.name, 1, 4))
+        local shortTxt = matched and ns.GetLockoutLocalized(matched.short) or (ns.Utf8Sub and ns.Utf8Sub(dk.name, 4) or string.sub(dk.name, 1, 4))
         local fullTxt  = matched and ns.GetLockoutLocalized(matched.name) or dk.name
         table.insert(cols, {
             kind  = "RAID",
@@ -954,7 +1014,7 @@ function ns.GetLockoutBadgeStats()
         end
         if c.isCurrent and type(d.reals) == "table" then
             st.curRealsOwned = tonumber(d.reals.owned) or 0
-            if (tonumber(d.reals.dayStart) or 0) == dayStart then
+            if ns.IsSameResetDay(d.reals.dayStart, dayStart) then
                 for _, dv in pairs(d.reals.dungeons or {}) do
                     if type(dv) == "table" then
                         st.realsToday = st.realsToday + (tonumber(dv.count) or 0)

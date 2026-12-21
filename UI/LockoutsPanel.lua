@@ -216,7 +216,7 @@ end
 local function FillRealCell(cell, col, rec, dayStart, secDay)
     local def = col.def or {}
     local reals = type(rec.reals) == "table" and rec.reals or nil
-    local sameDay = reals and ((tonumber(reals.dayStart) or 0) == dayStart)
+    local sameDay = reals and (ns.IsSameResetDay and ns.IsSameResetDay(reals.dayStart, dayStart) or ((tonumber(reals.dayStart) or 0) == dayStart))
     local entry = sameDay and type(reals.dungeons) == "table" and reals.dungeons[col.key] or nil
     local cnt  = entry and (tonumber(entry.count) or 0) or 0
     local maxR = (entry and tonumber(entry.max)) or def.maxReals or 5

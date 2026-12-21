@@ -48,7 +48,7 @@ end
 
 local function NormalizeSpellKey(name, subText)
     local stripped = Trim(StripRankNumeral(name or "", subText))
-    return string.lower(stripped)
+    return ns.Utf8Lower and ns.Utf8Lower(stripped) or string.lower(stripped)
 end
 
 local function GetSpellNameSafe(spellID)
@@ -247,19 +247,18 @@ local function InspectMacroExplicitRank(macroBody)
             or clean:match("^/[uU][sS][eE]")
             or clean:match("^#[sS][hH][oO][wW]")
         if isCast then
-            -- Split conditional / sequence segments on ; or ,
-            for seg in clean:gmatch("[^;,]+") do
-                local afterCmd = seg:gsub("^#[^%s]+%s*", ""):gsub("^/[%a]+%s*", "")
-                -- Drop all [...] macro conditionals and leading target/bang flags
-                local noCond = afterCmd:gsub("%b[]", "")
-                local expr = Trim(noCond):gsub("^!", ""):gsub("^[rR][eE][sS][eE][tT]=[^%s]+%s*", "")
+            -- Drop all [...] macro conditionals BEFORE splitting conditional/sequence segments on ; or ,
+            local noCmd = clean:gsub("^#[^%s]+%s*", ""):gsub("^/[%a]+%s*", "")
+            local noCond = noCmd:gsub("%b[]", "")
+            for seg in noCond:gmatch("[^;,]+") do
+                local expr = Trim(seg):gsub("^!", ""):gsub("^[rR][eE][sS][eE][tT]=[^%s]+%s*", "")
                 local spName, rankParen = expr:match("^(.-)%s*%(([^)]*%d+[^)]*)%)%s*$")
                 if spName and rankParen then
                     local rankNum = ParseRankNumber(rankParen)
                     local key = NormalizeSpellKey(spName, nil)
                     local known = key ~= "" and spellBookIndex[key]
                     if known and rankNum and rankNum > 0 and rankNum < known.maxRank then
-                        if not worstMatch or (known.maxRank - rankNum) > (worstMatch.maxRank - worstMatch.slotRank) then
+                        if not worstMatch or (known.maxRank - rankNum) > (worstMatch.known.maxRank - worstMatch.slotRank) then
                             worstMatch = {
                                 known    = known,
                                 slotRank = rankNum,
@@ -350,7 +349,7 @@ local function InspectActionSlot(slot, ignoredMap)
                 macroIndex   = id,
                 macroName    = macroName or ("#" .. tostring(id)),
                 isIgnored    = (ignoredMap[slot] == sid),
-            }, nil
+            }, resolvedIsMaxKey
         end
         return nil, resolvedIsMaxKey
     end
@@ -463,6 +462,9 @@ end
 function ns.ToggleIgnoreBarSlot(entry)
     if not entry or not entry.slot then return end
     ns.EnsureSettings()
+    if type(MykolaCharacterData.ignoredBarRanks) ~= "table" then
+        MykolaCharacterData.ignoredBarRanks = {}
+    end
     local map = MykolaCharacterData.ignoredBarRanks
     if map[entry.slot] == entry.spellID then
         map[entry.slot] = nil
@@ -472,6 +474,9 @@ function ns.ToggleIgnoreBarSlot(entry)
         print(ns.L("PREFIX") .. ns.L("MSG_BAR_IGNORED_SET", entry.name or "?", entry.slot))
     end
     ns.ScanActionBars()
+    if MykolaCharacterData and ns.BuildOutdatedBarsSnapshot then
+        MykolaCharacterData.outdatedBars = ns.BuildOutdatedBarsSnapshot()
+    end
     if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
     if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
 end
@@ -482,6 +487,9 @@ function ns.ResetIgnoredBarSlots()
     MykolaCharacterData.ignoredBarRanks = {}
     print(ns.L("PREFIX") .. ns.L("MSG_BAR_IGNORED_RESET", count))
     ns.ScanActionBars()
+    if MykolaCharacterData and ns.BuildOutdatedBarsSnapshot then
+        MykolaCharacterData.outdatedBars = ns.BuildOutdatedBarsSnapshot()
+    end
     if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
     if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
 end
@@ -530,7 +538,7 @@ function ns.UpgradeSelectedBarSlots(selectedSlotsSet)
     local upgradedCount = 0
 
     for _, it in ipairs(lastScanEntries) do
-        if not it.isMacro and it.maxSpellID and (not selectedSlotsSet or selectedSlotsSet[it.slot]) then
+        if not it.isMacro and it.status == "FORGOT" and it.maxSpellID and (not selectedSlotsSet or selectedSlotsSet[it.slot]) then
             ClearCursor()
             local okPick = pcall(pickupFn, it.maxSpellID)
             local cursorType = okPick and GetCursorInfo()

@@ -986,7 +986,7 @@ local function AppendFoodTooltip(tooltip, itemID)
         tierKey = "TIP_FOOD_TIER_FEAST"
         r, g, b = 1.00, 0.80, 0.20
     elseif foodEval.tier == F_TIER.SECONDARY then
-        tierKey = "TIP_FOOD_TIER_SECONDARY"
+        tierKey = foodEval.isSubTop and "TIP_FOOD_TIER_GOOD" or "TIP_FOOD_TIER_SECONDARY"
         r, g, b = 0.62, 0.82, 0.98
     end
 
@@ -1019,8 +1019,8 @@ local function AppendRecipeTooltip(tooltip, itemID, itemLink)
     local recipeClass = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
     if not (getInst and select(6, getInst(itemLink or itemID)) == recipeClass) then return end
 
-    local tipLines = CollectLiveTooltipLines(tooltip)
-    local rEval = ns.EvaluateRecipeForPlayer(itemID, itemLink, nil, tipLines)
+    -- Do NOT pass live tooltip lines (polluted by other addons) into static recipe cache
+    local rEval = ns.EvaluateRecipeForPlayer(itemID, itemLink, nil, nil)
     if not rEval then return end
 
     local profStr = (rEval.profName and rEval.profName ~= "" and rEval.profName) or ns.L("TAB_PROFS")
@@ -1029,7 +1029,9 @@ local function AppendRecipeTooltip(tooltip, itemID, itemLink)
         return
     end
     if rEval.wrongArmor then
-        local armStr = (rEval.armorLocKey and ns.L(rEval.armorLocKey)) or "?"
+        local armStr = (rEval.armorLocKey and ns.L(rEval.armorLocKey))
+            or (rEval.weaponType and ns.L("TIP_REC_WEAPON"))
+            or "?"
         tooltip:AddLine(ns.L("PREFIX") .. ns.L("TIP_REC_WRONG_ARMOR", profStr, armStr), 0.62, 0.62, 0.62, true)
         return
     end
@@ -1152,7 +1154,7 @@ local function AppendBisTooltip(tooltip, itemID, itemLink)
     for i = 1, math.min(3, #matches) do
         local m = matches[i]
         local spTitle = ns.GetBisSpecTitle and ns.GetBisSpecTitle(m.specKey) or m.specKey
-        local rankStr = (m.rank == 1 or m.panel) and "#1 BiS" or ("Alt #" .. tostring(math.max(1, (m.rank or 2) - 1)))
+        local rankStr = (m.rank == 1 or m.panel) and "#1 BiS" or ns.L("BIS_BADGE_ALT", math.max(1, (m.rank or 2) - 1))
         if m.rank == 1 or m.panel then hasTop = true end
         table.insert(parts, string.format("%s (%s)", spTitle, rankStr))
     end
@@ -1297,14 +1299,19 @@ local function FormatSpecGearSegment(det, isActive)
         badge = ns.L("GEAR_TIP_EQ")
     elseif type(det.deltaPct) == "number" then
         if det.deltaPct > 0 then
-            badge = string.format("+%d%%", det.deltaPct)
+            badge = "|cff44ee88" .. ns.L("GEAR_TIP_BETTER_PCT", det.deltaPct) .. "|r"
         elseif det.deltaPct < 0 then
-            badge = string.format("%d%%", det.deltaPct)
+            badge = "|cffd87868" .. ns.L("GEAR_TIP_WORSE_PCT", math.abs(det.deltaPct)) .. "|r"
         else
-            badge = "="
+            badge = "|cffcfc3ad" .. ns.L("GEAR_TIP_EQUAL") .. "|r"
         end
     else
         badge = "?"
+    end
+    if det.vs2HMode == "WITH_OH" then
+        badge = badge .. " |cff909090" .. ns.L("GEAR_TIP_VS2H_OH") .. "|r"
+    elseif det.vs2HMode == "NO_OH" then
+        badge = badge .. " |cffffaa44" .. ns.L("GEAR_TIP_VS2H_NOOH") .. "|r"
     end
     if (not det.isBest) and det.isFuture and (det.reqLevel or 0) > 0 then
         badge = badge .. string.format(" (%s)", ns.L("TALENT_LVL_SHORT", tostring(det.reqLevel)))
@@ -1340,20 +1347,22 @@ local function ResolveTooltipOwnerLocKey(tooltip, itemID)
 end
 
 local function AppendGearSpecTooltip(tooltip, itemID, itemLink)
-    if not (itemID and ns.GetGearTooltipInfo) then return false end
+    if not (itemID and ns.GetGearTooltipInfo) then return false, false end
     local locKey = ResolveTooltipOwnerLocKey(tooltip, itemID)
     local info = ns.GetGearTooltipInfo(itemID, itemLink, locKey)
-    if not info then return false end
+    if not info then return false, false end
 
-    local parts = {}
     local aSeg = FormatSpecGearSegment(info.active, true)
     local oSeg = FormatSpecGearSegment(info.off, false)
-    if aSeg then table.insert(parts, aSeg) end
-    if oSeg then table.insert(parts, oSeg) end
-    if #parts > 0 then
-        tooltip:AddLine(ns.L("PREFIX") .. ns.L("GEAR_TIP_PREFIX") .. " " .. table.concat(parts, " |cff6e6659/|r "), 0.90, 0.94, 1.00, true)
+    local isEqAny = ((info.active and info.active.isEquipped) or (info.off and info.off.isEquipped)) and true or false
+    if aSeg and oSeg then
+        -- Render each spec on its own line so negative numbers never split across wrapped lines!
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("GEAR_TIP_PREFIX") .. " " .. aSeg, 0.90, 0.94, 1.00, true)
+        tooltip:AddLine("  " .. oSeg, 0.90, 0.94, 1.00, true)
+    elseif aSeg or oSeg then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("GEAR_TIP_PREFIX") .. " " .. (aSeg or oSeg), 0.90, 0.94, 1.00, true)
     end
-    return info.isBestAny and true or false
+    return info.isBestAny and true or false, isEqAny
 end
 
 local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink, keepSpecPiece)
@@ -1438,11 +1447,20 @@ local function AppendGearDisenchantTooltip(tooltip, itemID, itemLink, keepSpecPi
         table.insert(parts, "|cff" .. col .. e.txt .. "|r")
     end
 
-    local keepTag = keepSpecPiece and (" |cff44ee88[" .. ns.L("TAB_KEEP") .. "]|r") or ""
-    tooltip:AddLine(
-        ns.L("PREFIX") .. "|cff" .. winHex .. ns.L(winKey) .. ":|r " .. table.concat(parts, " |cff6e6659/|r ") .. keepTag,
-        1, 1, 1, true
-    )
+    local isProtected = keepSpecPiece
+    local keepTag = isProtected and (" |cff44ee88[" .. ns.L("TAB_KEEP") .. "]|r") or ""
+    if isProtected then
+        -- Neutral value summary on equipped / best-spec / BiS gear (never suggest vendoring/DE-ing it!)
+        tooltip:AddLine(
+            ns.L("PREFIX") .. table.concat(parts, " |cff6e6659/|r ") .. keepTag,
+            0.84, 0.82, 0.76, true
+        )
+    else
+        tooltip:AddLine(
+            ns.L("PREFIX") .. "|cff" .. winHex .. ns.L(winKey) .. ":|r " .. table.concat(parts, " |cff6e6659/|r "),
+            1, 1, 1, true
+        )
+    end
 
     if deNet > 0 then
         local deInfo = GetDisenchantRangeInfo(infoLink or itemLink or itemID, classID, quality, cutRate)
@@ -1494,15 +1512,45 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
                 end
             else
                 local meta = ns.GetItemMeta(itemID, itemLink)
-                local ahUnit = ns.GetLiveAHPrice(itemID, itemLink)
-                local ahEv = ns.EvaluateAuctionProfit(itemID, 1, meta.sellPrice or 0, ahUnit)
+                local ovr = MykolaCharacterData and MykolaCharacterData.overrides and MykolaCharacterData.overrides[itemID]
+                local cook = ns.COOKING_DB and ns.COOKING_DB[itemID]
+                local ench = ns.ENCHANTING_DB and ns.ENCHANTING_DB[itemID]
+                local cloth = ns.TAILORING_CLOTH_DB and ns.TAILORING_CLOTH_DB[itemID]
+                local isBound = IsTooltipItemBound(tooltip, nil)
+                local isKeepMat = (ovr == "KEEP")
+                    or (cook and cook.raidFood and (profRanks[ns.SKILL.COOKING] or 0) > 0)
+                    or (ench and ench.alwaysKeep and (profRanks[ns.SKILL.ENCHANTING] or 0) > 0)
+                    or (cloth and cloth.alwaysKeep and ((profRanks[ns.SKILL.TAILORING] or 0) > 0 or (profRanks[ns.SKILL.FIRST_AID] or 0) > 0))
+                    or (ns.EvaluateFoodForPlayer and (function() local fe = ns.EvaluateFoodForPlayer(itemID); return fe and fe.tier and fe.tier >= (F_TIER and F_TIER.SECONDARY or 1) end)())
+                    or ns.IsProtectedTradeGood(itemID, profRanks)
                 local verdict
-                if ahEv.profitable then
-                    verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. " (+" .. ns.FormatMoneyPlain(ahEv.netGain) .. ")|r"
-                elseif ns.IsProtectedTradeGood(itemID, profRanks) then
-                    verdict = "|cffffcc55" .. ns.L("TIP_PROTECTED_MAT") .. "|r"
+                if ovr == "VENDOR" then
+                    verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. " [*]|r"
+                elseif ovr == "AUCTION" then
+                    verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. " [*]|r"
+                elseif isKeepMat then
+                    verdict = "|cff44ee88" .. ns.L("TAB_KEEP") .. "|r"
                 else
-                    verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. "|r"
+                    local stackCnt = 1
+                    if tooltip.GetOwner then
+                        local own = tooltip:GetOwner()
+                        if own and type(own.GetID) == "function" and own.GetParent then
+                            local b, sl = GetButtonBagAndSlot(own, nil)
+                            if b and sl and C_Container and C_Container.GetContainerItemInfo then
+                                local okC, ci = pcall(C_Container.GetContainerItemInfo, b, sl)
+                                if okC and type(ci) == "table" and (ci.stackCount or 0) > 1 then
+                                    stackCnt = ci.stackCount
+                                end
+                            end
+                        end
+                    end
+                    local ahUnit = (not isBound) and ns.GetLiveAHPrice(itemID, itemLink) or 0
+                    local ahEv = ns.EvaluateAuctionProfit(itemID, stackCnt, meta.sellPrice or 0, ahUnit)
+                    if (not isBound) and ahEv.profitable then
+                        verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. " (+" .. ns.FormatMoneyPlain(ahEv.netGain) .. ")|r"
+                    else
+                        verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. "|r"
+                    end
                 end
 
                 if profEval.outgrown and profEval.outgrownName then
@@ -1517,11 +1565,20 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
     if ns.LIBRARY_BOOKS and ns.LIBRARY_BOOKS[itemID] then
         tooltip:AddLine(ns.L("PREFIX") .. ns.L("REASON_BOOK") .. " -> " .. ns.L("TAB_KEEP"), 1.00, 0.80, 0.32, true)
     end
-    local isSpecBestGear = AppendGearSpecTooltip(tooltip, itemID, itemLink)
-    AppendGearDisenchantTooltip(tooltip, itemID, itemLink, isSpecBestGear)
+    local isSpecBestGear, isEqGear = AppendGearSpecTooltip(tooltip, itemID, itemLink)
+    local isBisMatch = false
+    if itemID and ns.GetItemBisMatches then
+        local bm = ns.GetItemBisMatches(itemID, nil, itemLink)
+        if bm and #bm > 0 then isBisMatch = true end
+    end
+    AppendGearDisenchantTooltip(tooltip, itemID, itemLink, isSpecBestGear or isEqGear or isBisMatch)
     AppendFoodTooltip(tooltip, itemID)
     AppendRecipeTooltip(tooltip, itemID, itemLink)
-    AppendQuestTailTooltip(tooltip, itemID)
+    local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[itemID]
+    local showForever = not (ns.EnsureSettings and ns.EnsureSettings().showForeverTooltips == false)
+    if not (showForever and fi and fi.kind == "STARTER") then
+        AppendQuestTailTooltip(tooltip, itemID)
+    end
     AppendForeverTooltip(tooltip, itemID)
     AppendBisTooltip(tooltip, itemID, itemLink)
 end

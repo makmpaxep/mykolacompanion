@@ -9,14 +9,17 @@ local sidePanel = nil
 local reopenTab = nil
 local buildMenu = nil
 local importFrame = nil
-local trackedButtons = {}
+local trackedButtons = setmetatable({}, { __mode = "k" })
+local buttonOverlays = setmetatable({}, { __mode = "k" })
+local talentTipAdded = setmetatable({}, { __mode = "k" })
 
 local function ElevateOverlayFrame(frame, psf, tf, offset)
     if not frame then return end
+    local psfStrata = (psf and psf.GetFrameStrata and psf:GetFrameStrata()) or "MEDIUM"
     local psfLv = (psf and psf.GetFrameLevel and tonumber(psf:GetFrameLevel())) or 1
     local tfLv = (tf and tf.GetFrameLevel and tonumber(tf:GetFrameLevel())) or 1
-    local lv = math.max(psfLv, tfLv) + (offset or 600)
-    if frame.SetFrameStrata then frame:SetFrameStrata("DIALOG") end
+    local lv = math.max(psfLv, tfLv) + (offset or 40)
+    if frame.SetFrameStrata then frame:SetFrameStrata(psfStrata) end
     if frame.SetFrameLevel then frame:SetFrameLevel(lv) end
     return lv
 end
@@ -42,7 +45,7 @@ local function MakeEdge(parent, p1, p2, w, h)
 end
 
 local function GetOrCreateTalentOverlay(btn)
-    local o = btn._mykolaTalentOverlay
+    local o = buttonOverlays[btn]
     if o then return o end
 
     o = CreateFrame("Frame", nil, btn)
@@ -89,14 +92,14 @@ local function GetOrCreateTalentOverlay(btn)
     o.nextTag = nextTag
 
     o:Hide()
-    btn._mykolaTalentOverlay = o
+    buttonOverlays[btn] = o
     trackedButtons[btn] = true
     return o
 end
 
 local function HideAllTalentOverlays()
     for btn in pairs(trackedButtons) do
-        local o = btn._mykolaTalentOverlay
+        local o = buttonOverlays[btn]
         if o then o:Hide() end
     end
 end
@@ -375,7 +378,8 @@ local function CreateOrUpdateSidePanel(tf, eval)
 
     for _, sb in ipairs(sidePanel.stepBtns) do sb:Hide() end
     local panelH = sidePanel:GetHeight() or 580
-    local maxSteps = math.max(3, math.floor((panelH + y - 44) / 43))
+    local maxSteps = math.max(0, math.floor((panelH + y - 48) / 43))
+    sidePanel.stepHdr:SetShown(maxSteps > 0)
     local shown = 0
     for _, st in ipairs((eval and eval.steps) or {}) do
         if not st.done then
@@ -819,12 +823,12 @@ local function ApplyButtonOverlay(btn, eval, showOverlays)
     local getNode = btn and btn.GetNodeID
     local nodeID = (type(getNode) == "function" and btn:GetNodeID()) or (type(btn.nodeInfo) == "table" and btn.nodeInfo.ID)
     if not (showOverlays and eval and eval.byNode and nodeID) then
-        if btn._mykolaTalentOverlay then btn._mykolaTalentOverlay:Hide() end
+        if buttonOverlays[btn] then buttonOverlays[btn]:Hide() end
         return
     end
     local rec = eval.byNode[nodeID]
     if not rec then
-        if btn._mykolaTalentOverlay then btn._mykolaTalentOverlay:Hide() end
+        if buttonOverlays[btn] then buttonOverlays[btn]:Hide() end
         return
     end
 
@@ -869,6 +873,9 @@ local function ApplyButtonOverlay(btn, eval, showOverlays)
 end
 
 function ns.RefreshTalentOverlays()
+    if InCombatLockdown and InCombatLockdown() then
+        return
+    end
     local psf = rawget(_G, "PlayerSpellsFrame")
     local tf = psf and psf.TalentsFrame
     if not (tf and tf.IsShown and tf:IsShown()) then
@@ -925,12 +932,12 @@ local function FindHoveredTalentNodeID()
 end
 
 local function AppendTalentTooltip(tooltip)
-    if not (tooltip and not tooltip._mykolaTalentTipAdded and ns.GetTalentNodeAdvice) then return end
+    if not (tooltip and not talentTipAdded[tooltip] and ns.GetTalentNodeAdvice) then return end
     local nodeID = FindHoveredTalentNodeID()
     if not nodeID then return end
     local rec, eval = ns.GetTalentNodeAdvice(nodeID)
     if not (rec and eval and eval.build) then return end
-    tooltip._mykolaTalentTipAdded = true
+    talentTipAdded[tooltip] = true
 
     local buildTitle = ns.GetBuildTitle(eval.build)
     tooltip:AddLine(" ")
@@ -944,6 +951,9 @@ local function AppendTalentTooltip(tooltip)
     elseif rec.state == "EXTRA" then
         tooltip:AddLine(ns.L("PREFIX") .. "|cffff6644" .. ns.L("TIP_TALENT_EXTRA", rec.cur or 0, rec.target or 0, buildTitle) .. "|r", 1.0, 0.48, 0.35, true)
     end
+    if tooltip.IsShown and tooltip:IsShown() and tooltip.Show then
+        tooltip:Show()
+    end
 end
 
 local function InitTalentTooltipHook()
@@ -951,7 +961,7 @@ local function InitTalentTooltipHook()
     tipHooked = true
     if GameTooltip and GameTooltip.HookScript then
         GameTooltip:HookScript("OnTooltipCleared", function(self)
-            self._mykolaTalentTipAdded = nil
+            talentTipAdded[self] = nil
         end)
         GameTooltip:HookScript("OnShow", function(self)
             AppendTalentTooltip(self)

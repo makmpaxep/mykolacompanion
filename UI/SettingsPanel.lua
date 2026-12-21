@@ -90,6 +90,10 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         b:SetPoint("TOPLEFT", pane, "TOPLEFT", 124 + (idx - 1) * 162, -11)
         b:SetScript("OnClick", function()
             ns.SetLang(opt.code)
+            if ns.InvalidateQuestCache then ns.InvalidateQuestCache() end
+            if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache(true) end
+            if ns.ScanActionBars then ns.ScanActionBars() end
+            if ns.RefreshTalentOverlays then ns.RefreshTalentOverlays() end
             ns.RefreshUI()
             if ns.RefreshExportModal then ns.RefreshExportModal() end
         end)
@@ -323,6 +327,8 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         end
         s.lang = keepLang
         if ns.SetMinimapButtonShown then ns.SetMinimapButtonShown(true) end
+        if ns.UpdateMinimapButtonPosition then ns.UpdateMinimapButtonPosition() end
+        if ns.ClearRouteWaypoint then ns.ClearRouteWaypoint() end
         if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
         if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
         if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
@@ -331,6 +337,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         if ns.RefreshTalentOverlays then ns.RefreshTalentOverlays() end
         print(ns.L("PREFIX") .. ns.L("MSG_SETTINGS_RESET"))
         ns.RefreshUI()
+        if ns.RefreshExportModal then ns.RefreshExportModal() end
     end)
     SetBtnTooltip(bReset, nil, "SET_TIP_RESET")
     bReset:Hide()

@@ -24,7 +24,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **38** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`876`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,178` / `ProfLevelingDB` `117`/`151` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор аддона** (`.toc` з **38** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`887`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,178` / `ProfLevelingDB` `117`/`151` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
@@ -53,7 +53,7 @@ description: >-
   ```powershell
   python tools/build_forever_items_db.py
   ```
-* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,178` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `117` рес., `151` крок):**
+* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,228` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `117` рес., `152` кроки):**
   ```powershell
   python tools/build_bis_db.py
   python tools/build_prof_calc_db.py

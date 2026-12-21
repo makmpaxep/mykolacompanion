@@ -609,20 +609,26 @@ local function UpdateRecipeRow(row, node, bagCounts, bankCounts, itemNames, isCa
     badge:Show()
 
     local skillWidget = GetSkillUpWidget(row)
+    local labelWidget = GetLabelWidget(row)
+    local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
     if skillWidget then
-        local labelWidget = GetLabelWidget(row)
-        local rightOff = (specShown and hasCount and -40) or (hasCount and -28) or -20
         row._mkbShifted = true
         row._mkbRightTrimmed = nil
         skillWidget:ClearAllPoints()
-        skillWidget:SetPoint("LEFT", row, "LEFT", 4, 0)
+        skillWidget:SetPoint("LEFT", row, "LEFT", 18, 0)
         if labelWidget then
             labelWidget:ClearAllPoints()
-            labelWidget:SetPoint("LEFT", row, "LEFT", 33, 0)
+            labelWidget:SetPoint("LEFT", row, "LEFT", 46, 0)
             labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
         end
     else
         RestoreRowWidgets(row, specShown, hasCount)
+        if labelWidget then
+            row._mkbShifted = true
+            labelWidget:ClearAllPoints()
+            labelWidget:SetPoint("LEFT", row, "LEFT", 18, 0)
+            labelWidget:SetPoint("RIGHT", row, "RIGHT", rightOff, 0)
+        end
     end
 end
 
@@ -734,15 +740,14 @@ SLASH_MYKOLABDG1 = "/mykolabdg"
 SlashCmdList["MYKOLABDG"] = DebugSelectedRecipe
 
 local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("BANKFRAME_OPENED")
-eventFrame:RegisterEvent("BANKFRAME_CLOSED")
-eventFrame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
-eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
-eventFrame:RegisterEvent("TRADE_SKILL_SHOW")
-eventFrame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
-eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
-eventFrame:RegisterEvent("TRAIT_CONFIG_UPDATED")
-eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+for _, evName in ipairs({
+    "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
+    "BAG_UPDATE_DELAYED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
+    "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED",
+    "PLAYER_LEVEL_UP", "TRAIT_CONFIG_UPDATED", "GET_ITEM_INFO_RECEIVED",
+}) do
+    pcall(eventFrame.RegisterEvent, eventFrame, evName)
+end
 eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "GET_ITEM_INFO_RECEIVED" then
         if arg1 and pendingSpecItems[arg1] then
@@ -757,7 +762,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         schematicCache = {}
         specMapDirty = true
-    elseif event == "PLAYER_SPECIALIZATION_CHANGED" or event == "TRAIT_CONFIG_UPDATED" then
+    elseif event == "PLAYER_SPECIALIZATION_CHANGED" or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_LEVEL_UP" or event == "TRAIT_CONFIG_UPDATED" then
         if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
         specMapDirty = true
         ns.ScheduleProfessionBadgesRefresh(0.15)

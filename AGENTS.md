@@ -56,10 +56,10 @@ python tools/build_route_db.py
 # Rebuild Data/ForeverItemsDB.lua (602 standalone Forever secrets, camp utilities, keys, currencies & custom item-starts)
 python tools/build_forever_items_db.py
 
-# Rebuild Data/PreBisDB.lua (22 WoW Forever specs, 1178 standalone Level 60 Pre-Raid + Phase 1 Raids/T1 BiS items from ForeverChanges & FDJ)
+# Rebuild Data/PreBisDB.lua (22 WoW Forever specs, 1228 standalone Level 60 Pre-Raid + Phase 1 Raids/T1 BiS items from ForeverChanges & FDJ)
 python tools/build_bis_db.py
 
-# Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 117 reagents/vendors, 151 steps, ForeverChanges + AtlasLootClassic)
+# Rebuild Data/ProfLevelingDB.lua (8 crafting profs 1-300, 117 reagents/vendors, 152 steps, ForeverChanges + AtlasLootClassic)
 python tools/build_prof_calc_db.py
 ```
 
@@ -104,6 +104,6 @@ python tools/build_prof_calc_db.py
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
    * Bank transfers are strictly one-way into verified empty slots (never swap).
 4. **Locale & Build Parity:**
-   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`876`** keys).
+   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`887`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
 5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.

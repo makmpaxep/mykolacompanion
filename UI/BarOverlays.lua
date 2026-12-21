@@ -151,7 +151,7 @@ local function CollectActionButtonFrames()
     local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
     if isLoaded then
         if isLoaded("Bartender4") then
-            for i = 1, 120 do AddBtn("BT4Button" .. i) end
+            for i = 1, MAX_EXT_BUTTONS do AddBtn("BT4Button" .. i) end
         elseif isLoaded("ElvUI") then
             for b = 1, 15 do
                 for j = 1, 12 do AddBtn("ElvUI_Bar" .. b .. "Button" .. j) end

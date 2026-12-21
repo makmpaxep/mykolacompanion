@@ -75,10 +75,10 @@ function ns.SaveSnapshot(eventName)
         MykolaCharacterData.bagItems = ns.ToCompactItems(bagsDetailed)
     end
 
-    -- Bank scan if currently open
+    -- Bank scan if currently open (preserve cached bank on PLAYER_LOGOUT teardown)
     if BankFrame and BankFrame:IsShown() then
         local bankDetailed = ns.ScanBankDetailed()
-        if #bankDetailed > 0 then
+        if #bankDetailed > 0 or eventName ~= "PLAYER_LOGOUT" then
             MykolaCharacterData.bankItems    = ns.ToCompactItems(bankDetailed)
             MykolaCharacterData.bankLastScan = time and time() or 0
         end
@@ -189,13 +189,15 @@ function ns.SaveSnapshot(eventName)
         end
     end
 
-    -- Pre-Raid BiS progress summary (lightweight counter for AI bridge)
-    if ns.BuildBisRows and ns.GetSavedBisClassAndSpec then
-        local _, bisStats = ns.BuildBisRows({ slotFilter = "ALL" })
+    -- Pre-Raid / Phase 1 BiS progress summary (skip PLAYER_LOGOUT teardown so 0/16 never overwrites real counts)
+    if eventName ~= "PLAYER_LOGOUT" and ns.BuildBisRows and ns.GetSavedBisClassAndSpec then
+        local curPhase = ns.GetSavedBisPhase and ns.GetSavedBisPhase() or "P0"
+        local _, bisStats = ns.BuildBisRows({ phase = curPhase, slotFilter = "ALL" })
         if bisStats then
             MykolaCharacterData.bisSummary = {
                 classFile     = bisStats.classFile,
                 specKey       = bisStats.specKey,
+                phase         = curPhase,
                 bisOwnedSlots = bisStats.bisOwnedSlots or 0,
                 altOwnedSlots = bisStats.altOwnedSlots or 0,
                 totalSlots    = bisStats.totalSlots or 16,
@@ -249,9 +251,9 @@ local function AggregateBucketItems(list)
                 name   = StripWoWMarkup(it.name or "?"),
                 count  = tonumber(it.count) or 1,
                 reason = reason,
-                qTitle = it.questTitle and StripWoWMarkup(it.questTitle) or nil,
-                qID    = it.questID,
-                tier   = it.tier,
+                qTitle    = it.questTitle and StripWoWMarkup(it.questTitle) or nil,
+                qID       = it.questID,
+                questTier = it.questTier,
             }
             byKey[k] = rec
             table.insert(out, rec)
@@ -337,9 +339,9 @@ local function DescribeSpecialItem(itemID, itemName, playerFacShort)
     local meta = ns.GetItemMeta and ns.GetItemMeta(itemID) or {}
     local classID = meta.classID
     local quality = meta.quality or 1
-    local lowName = type(itemName) == "string" and string.lower(itemName) or ""
+    local lowName = type(itemName) == "string" and (ns.Utf8Lower and ns.Utf8Lower(itemName) or string.lower(itemName)) or ""
     local paddedName = " " .. lowName .. " "
-    if classID == 13 or (classID ~= 0 and classID ~= 7 and (paddedName:match("[%s%p]ключ[%s%p]") or lowName:find("ключ от ", 1, true) or lowName:find("ключ к ", 1, true) or paddedName:match("[^%a]keys?[^%a]"))) then
+    if classID == 13 or (classID ~= 0 and classID ~= 7 and (paddedName:match("[%s%p]ключ[%s%p]") or lowName:find("ключ от ", 1, true) or lowName:find("ключ к ", 1, true) or lowName:find("ключ від ", 1, true) or lowName:find("ключ до ", 1, true) or paddedName:match("[^%a]keys?[^%a]"))) then
         return "Key (never vendor)", 89
     end
     if classID == 9 then
@@ -535,7 +537,9 @@ end
 
 -- Build compact or detailed AI-ready prompt directly from SavedVariables + local Forever DBs
 function ns.BuildAIPromptText(detailedMode)
-    ns.SaveSnapshot("AI_EXPORT")
+    if not (InCombatLockdown and InCombatLockdown()) then
+        ns.SaveSnapshot("AI_EXPORT")
+    end
     local d = MykolaCharacterData or {}
     local lines = {}
     local function Add(s) table.insert(lines, s) end
@@ -696,12 +700,14 @@ function ns.BuildAIPromptText(detailedMode)
         end
     end
 
-    -- Pre-Raid BiS Progress + #1 Targets
+    -- Pre-Raid / Phase 1 BiS Progress + #1 Targets
+    local bisPhase = ns.GetSavedBisPhase and ns.GetSavedBisPhase() or "P0"
+    local bisLbl = (bisPhase == "P1") and "Phase 1 BiS" or "Pre-BiS"
     if ns.BuildBisRows then
-        local okB, bRows, bStats = pcall(ns.BuildBisRows, { slotFilter = "ALL" })
+        local okB, bRows, bStats = pcall(ns.BuildBisRows, { phase = bisPhase, slotFilter = "ALL" })
         if okB and type(bStats) == "table" and bStats.specKey then
-            Add(string.format("- **Pre-BiS (%s):** %d/%d #1 BiS owned (+%d alt slots)",
-                bStats.specKey, bStats.bisOwnedSlots or 0,
+            Add(string.format("- **%s (%s):** %d/%d #1 BiS owned (+%d alt slots)",
+                bisLbl, bStats.specKey, bStats.bisOwnedSlots or 0,
                 bStats.totalSlots or 16, bStats.altOwnedSlots or 0))
             local targets = {}
             local bySlot = {}
@@ -732,8 +738,9 @@ function ns.BuildAIPromptText(detailedMode)
             end
         end
     elseif type(d.bisSummary) == "table" and d.bisSummary.specKey then
-        Add(string.format("- **Pre-BiS (%s):** %d/%d BiS owned (+%d alt slots)",
-            d.bisSummary.specKey, d.bisSummary.bisOwnedSlots or 0,
+        local sumLbl = (d.bisSummary.phase == "P1") and "Phase 1 BiS" or "Pre-BiS"
+        Add(string.format("- **%s (%s):** %d/%d BiS owned (+%d alt slots)",
+            sumLbl, d.bisSummary.specKey, d.bisSummary.bisOwnedSlots or 0,
             d.bisSummary.totalSlots or 16, d.bisSummary.altOwnedSlots or 0))
     end
 
@@ -744,7 +751,7 @@ function ns.BuildAIPromptText(detailedMode)
             local rank = ns.GetProfRank and ns.GetProfRank(pMeta.line) or 0
             local isSecondary = (pMeta.line == 129 or pMeta.line == 185)
             if rank and rank > 0 and rank < 300 and (detailedMode or not isSecondary) then
-                local okP, plan = pcall(ns.EvaluateProfLevelingPlan, { profKey = pMeta.key })
+                local okP, plan = pcall(ns.EvaluateProfLevelingPlan, { profKey = pMeta.key, fromZero = false, useBuffer = true, useOwned = true })
                 if okP and type(plan) == "table" and #(plan.steps or {}) > 0 then
                     local stParts = {}
                     local maxSteps = detailedMode and 8 or 4
@@ -794,9 +801,10 @@ function ns.BuildAIPromptText(detailedMode)
         local tLim = detailedMode and 30 or 10
         for i = 1, math.min(#aggTails, tLim) do
             local it = aggTails[i]
+            local tailTag = (it.questTier == (ns.QUEST_TAIL_TIER and ns.QUEST_TAIL_TIER.TAIL or 2)) and "DONE_TAIL" or "FORGOTTEN_OPEN"
             table.insert(tParts, string.format("[%s] [%d] %s x%d -> %s ([%s] %s)",
                 it.loc, it.id or 0, it.name, it.count,
-                it.tier == 1 and "DONE_TAIL" or "FORGOTTEN_OPEN",
+                tailTag,
                 tostring(it.qID or "?"), it.qTitle or it.reason or "?"))
         end
         if #aggTails > tLim then

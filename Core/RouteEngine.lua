@@ -261,13 +261,35 @@ end
 
 function ns.GetPlayerWorldPosition()
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+
+    -- Inside a dungeon/raid instance, resolve outdoor entrance from ROUTE_DUNGEONS
+    -- so Dijkstra runs on continent 0 (EK) or 1 (Kalimdor) instead of instance cont ID.
+    local inInst, instType = false, nil
+    if IsInInstance then
+        local okIn, flag, kind = pcall(IsInInstance)
+        if okIn then
+            inInst = flag and true or false
+            instType = kind
+        end
+    end
+    if inInst and (instType == "party" or instType == "raid") and GetInstanceInfo then
+        local _, _, _, _, _, _, _, instID = GetInstanceInfo()
+        local dung = instID and ns.ROUTE_DUNGEONS and ns.ROUTE_DUNGEONS[instID]
+        if dung and dung.map and dung.x and dung.y then
+            local c, wx, wy = ns.ToWorldPos(dung.map, dung.x, dung.y)
+            if c and (c == 0 or c == 1) then
+                return dung.map, c, wx, wy
+            end
+        end
+    end
+
     if mapID and C_Map.GetPlayerMapPosition then
         local pos = C_Map.GetPlayerMapPosition(mapID, "player")
         if pos and pos.GetXY then
             local x, y = pos:GetXY()
             if x and y and (x > 0 or y > 0) then
                 local c, wx, wy = ns.ToWorldPos(mapID, x * 100, y * 100)
-                if c then
+                if c and (c == 0 or c == 1) then
                     return mapID, c, wx, wy
                 end
             end
@@ -282,7 +304,7 @@ function ns.GetPlayerWorldPosition()
                     local px, py = pPos:GetXY()
                     if px and py and (px > 0 or py > 0) then
                         local c, wx, wy = ns.ToWorldPos(parent, px * 100, py * 100)
-                        if c then return parent, c, wx, wy end
+                        if c and (c == 0 or c == 1) then return parent, c, wx, wy end
                     end
                 end
             end
@@ -292,7 +314,7 @@ function ns.GetPlayerWorldPosition()
     local d = MykolaCharacterData
     if d and d.mapID and d.coordX and d.coordY then
         local c, wx, wy = ns.ToWorldPos(d.mapID, d.coordX, d.coordY)
-        if c then return d.mapID, c, wx, wy end
+        if c and (c == 0 or c == 1) then return d.mapID, c, wx, wy end
     end
     return mapID, nil, nil, nil
 end
@@ -597,18 +619,26 @@ local function ComputeTravel(fromCont, fromWX, fromWY, toCont, toWX, toWY, idsTb
         if e and p then
             if e.kind == "FLY" then
                 usedFlight = true
-                lastFPName = e.label
+                if not lastFPName then
+                    lastFPName = e.label
+                end
             elseif e.kind == "BOAT" then
-                boatLabel = e.label
+                if not boatLabel then
+                    boatLabel = e.label
+                end
             elseif e.kind == "HEARTH" then
                 usedHearth = true
             elseif e.kind == "RIDE_FROM" then
-                lastRideYards = Dist2D(vertices[p].wx, vertices[p].wy, toWX, toWY)
+                if lastRideYards == 0 then
+                    lastRideYards = Dist2D(vertices[p].wx, vertices[p].wy, toWX, toWY)
+                end
                 if not lastFPName and vertices[p].kind == "FP" then
                     lastFPName = vertices[p].name
                 end
             elseif e.kind == "RIDE" then
-                lastRideYards = directYards
+                if lastRideYards == 0 then
+                    lastRideYards = directYards
+                end
             end
         end
         cur = p
@@ -764,12 +794,36 @@ local function ResolveQuestTarget(q, showIncomplete)
     if spotRow then
         local inst = spotRow[4]
         local dung = inst and ns.ROUTE_DUNGEONS and ns.ROUTE_DUNGEONS[inst]
+        local res = {
+            mapID    = spotRow[1],
+            x        = spotRow[2],
+            y        = spotRow[3],
+            inst     = inst,
+            kind     = inst and "ACTIVE_DUNGEON" or "ACTIVE",
+            endMapID = endRow and endRow[1] or nil,
+            endX     = endRow and endRow[2] or nil,
+            endY     = endRow and endRow[3] or nil,
+            endNpcID = endRow and endRow[4] or nil,
+        }
         if dung and dung.map and (spotRow[1] == 0 or not spotRow[2]) then
-            return { mapID = dung.map, x = dung.x, y = dung.y, inst = inst, kind = "ACTIVE_DUNGEON" }
+            res.mapID = dung.map
+            res.x     = dung.x
+            res.y     = dung.y
+            res.kind  = "ACTIVE_DUNGEON"
         end
-        return { mapID = spotRow[1], x = spotRow[2], y = spotRow[3], inst = inst, kind = inst and "ACTIVE_DUNGEON" or "ACTIVE" }
+        return res
     elseif endRow then
-        return { mapID = endRow[1], x = endRow[2], y = endRow[3], npcID = endRow[4], kind = "ACTIVE" }
+        return {
+            mapID    = endRow[1],
+            x        = endRow[2],
+            y        = endRow[3],
+            npcID    = endRow[4],
+            kind     = "ACTIVE",
+            endMapID = endRow[1],
+            endX     = endRow[2],
+            endY     = endRow[3],
+            endNpcID = endRow[4],
+        }
     end
     return nil
 end
@@ -820,12 +874,15 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
 
     local byZone = {}
     local readyTotal, shownCount, missingZoneFP = 0, 0, 0
-
     for _, q in ipairs(liveQuests) do
         if q.isComplete then
             readyTotal = readyTotal + 1
         end
-        local tgt = ResolveQuestTarget(q, showIncomplete)
+    end
+    local effectiveShowIncomplete = showIncomplete or (readyTotal == 0)
+
+    for _, q in ipairs(liveQuests) do
+        local tgt = ResolveQuestTarget(q, effectiveShowIncomplete)
         local routeCat = tgt and ClassifyRouteQuestCat(q, tgt) or nil
         if tgt and tgt.mapID and tgt.x and tgt.y and MatchesRouteCatFilter(routeCat, catFilter) then
             local tCont, tWX, tWY = ns.ToWorldPos(tgt.mapID, tgt.x, tgt.y)
@@ -847,6 +904,7 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
                         cont     = tCont,
                         fpStatus = fpStatus,
                         fpName   = fpName,
+                        hasReady = false,
                         quests   = {},
                         sumWX    = 0,
                         sumWY    = 0,
@@ -854,8 +912,13 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
                     }
                     byZone[tgt.mapID] = grp
                 end
+                if q.isComplete then
+                    grp.hasReady = true
+                end
 
                 local npcName = GetNpcDisplayName(tgt.npcID)
+                local endNpcName = GetNpcDisplayName(tgt.endNpcID)
+                local endZoneName = (tgt.endMapID and tgt.endMapID > 0) and ns.GetRouteZoneDisplayName(tgt.endMapID) or nil
                 local dungName = GetDungeonDisplayName(tgt.inst)
                 local qDistYds = (tWX and pWX and pCont == tCont) and Dist2D(pWX, pWY, tWX, tWY) or 999999
                 table.insert(grp.quests, {
@@ -868,6 +931,10 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
                     x               = tgt.x,
                     y               = tgt.y,
                     npcName         = npcName,
+                    endNpcName      = endNpcName,
+                    endZoneName     = endZoneName,
+                    endX            = tgt.endX,
+                    endY            = tgt.endY,
                     dungName        = dungName,
                     wx              = tWX,
                     wy              = tWY,
@@ -946,6 +1013,7 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
         GreedySort(otherList, c1, x1, y1)
     else
         table.sort(groups, function(a, b)
+            if a.hasReady ~= b.hasReady then return a.hasReady end
             if a.sameCont ~= b.sameCont then return a.sameCont end
             local sa = a.travel and a.travel.secs or 999999
             local sb = b.travel and b.travel.secs or 999999
@@ -998,6 +1066,10 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
                 x               = q.x,
                 y               = q.y,
                 npcName         = q.npcName,
+                endNpcName      = q.endNpcName,
+                endZoneName     = q.endZoneName,
+                endX            = q.endX,
+                endY            = q.endY,
                 dungName        = q.dungName,
                 zoneName        = grp.zoneName,
                 directYards     = q.directYards,

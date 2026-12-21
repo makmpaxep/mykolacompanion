@@ -283,7 +283,8 @@ function ns.ParseForeverTalentCode(rawInput, fallbackClass)
 
     -- Extract talent code portion after talent-calc/<class>/ or directly
     local code = text:match("talent%-calc/[^/]+/([^/%s?#]+)") or text:match("([vV]?%d*%-*%d*%-*%d+[_t0-9]*)") or text
-    code = code:gsub("^[vV]%d+", "")
+    -- Strip ONLY the single version digit (e.g. "v2"), NEVER greedy digits into Tree 1!
+    code = code:gsub("^[vV]%d", "")
     code = code:gsub("_.*$", "")
     if code == "" or not code:match("^[0-9%-]+$") then
         return nil, "TALENT_IMPORT_BAD"
@@ -334,8 +335,13 @@ function ns.ParseForeverTalentCode(rawInput, fallbackClass)
     end
 
     local splitStr = string.format("%d/%d/%d", counts[1], counts[2], counts[3])
+    -- Simple deterministic hash so distinct custom builds with the same split never collide
+    local h = 5381
+    for i = 1, #code do
+        h = (h * 33 + string.byte(code, i)) % 65536
+    end
     return {
-        id            = "CUSTOM_" .. classFile .. "_" .. counts[1] .. "_" .. counts[2] .. "_" .. counts[3],
+        id            = string.format("CUSTOM_%s_%d_%d_%d_%04X", classFile, counts[1], counts[2], counts[3], h),
         classFile     = classFile,
         role          = "CUSTOM",
         split         = splitStr,
@@ -450,7 +456,8 @@ local function ReadLiveTreeState(classFile)
                     for _, nid in ipairs(nodeIDs) do
                         local okN, info = pcall(CT.GetNodeInfo, configID, nid)
                         if okN and type(info) == "table" and info.isVisible ~= false then
-                            local cur = tonumber(info.currentRank) or tonumber(info.ranksPurchased) or 0
+                            local cur = tonumber(info.currentRank) or 0
+                            if cur <= 0 then cur = tonumber(info.ranksPurchased) or 0 end
                             liveByNode[nid] = {
                                 cur          = cur,
                                 max          = tonumber(info.maxRanks) or 1,
@@ -543,11 +550,11 @@ function ns.EvaluateTalentPlan(classFileOverride, buildIDOverride)
                 break
             end
         end
-        -- Priority 2: any uncompleted target node Blizzard currently allows buying (if player changed order)
+        -- Priority 2: any uncompleted step in build.order Blizzard currently allows buying (if player changed order)
         if not nextNodeID then
             for idx, st in ipairs(build.order or {}) do
                 local rec = byNode[st.node]
-                if rec and rec.cur < rec.target and rec.canBuy then
+                if rec and rec.cur < st.target and rec.canBuy then
                     nextStepIdx = idx
                     nextNodeID  = st.node
                     break
@@ -580,9 +587,12 @@ function ns.EvaluateTalentPlan(classFileOverride, buildIDOverride)
     local stepsOut = {}
     for idx, st in ipairs(build.order or {}) do
         local rec = byNode[st.node] or {}
-        if not rec.stepIdx then rec.stepIdx = idx end
-        if not rec.lvl then rec.lvl = st.lvl end
         local stepDone = isPlayerLive and ((rec.cur or 0) >= (st.target or 1))
+        if not rec.stepIdx or (not stepDone and (rec.cur or 0) < (st.target or 1) and not rec.activeStepSet) then
+            rec.stepIdx = idx
+            rec.lvl = st.lvl
+            if not stepDone then rec.activeStepSet = true end
+        end
         table.insert(stepsOut, {
             idx     = idx,
             nodeID  = st.node,
