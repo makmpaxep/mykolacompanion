@@ -129,108 +129,114 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.secUI = secUI
 
     pane.toggles = {
-        MakeToggle(pane, 14, -88, "SET_CB_MINIMAP",
+        MakeToggle(pane, 14, -86, "SET_CB_MINIMAP",
             function() return not (ns.EnsureSettings().minimapHidden == true) end,
             function(on) if ns.SetMinimapButtonShown then ns.SetMinimapButtonShown(on) end end),
-        MakeToggle(pane, 322, -88, "SET_CB_FOREVER_TIPS",
+        MakeToggle(pane, 322, -86, "SET_CB_FOREVER_TIPS",
             function() return ns.EnsureSettings().showForeverTooltips ~= false end,
             function(on) ns.EnsureSettings().showForeverTooltips = on end),
-        MakeToggle(pane, 14, -111, "SET_CB_GEAR_TIPS",
+        MakeToggle(pane, 14, -107, "SET_CB_GEAR_TIPS",
             function() return ns.EnsureSettings().showGearTooltips ~= false end,
             function(on) ns.EnsureSettings().showGearTooltips = on end),
-        MakeToggle(pane, 322, -111, "SET_CB_BAG_OV",
+        MakeToggle(pane, 322, -107, "SET_CB_BAG_OV",
             function() return ns.EnsureSettings().showBagOverlays ~= false end,
             function(on)
                 ns.EnsureSettings().showBagOverlays = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end),
-        MakeToggle(pane, 14, -134, "SET_CB_FOOD_CORNERS",
+        MakeToggle(pane, 14, -128, "SET_CB_FOOD_CORNERS",
             function() return ns.EnsureSettings().showFoodMarkers ~= false end,
             function(on)
                 ns.EnsureSettings().showFoodMarkers = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end),
-        MakeToggle(pane, 322, -134, "SET_CB_QUEST_CORNERS",
+        MakeToggle(pane, 322, -128, "SET_CB_QUEST_CORNERS",
             function() return ns.EnsureSettings().showQuestMarkers ~= false end,
             function(on)
                 ns.EnsureSettings().showQuestMarkers = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end),
-        MakeToggle(pane, 14, -157, "SET_CB_BAR_OV",
+        MakeToggle(pane, 14, -149, "SET_CB_BAR_OV",
             function() return ns.EnsureSettings().showBarOverlays ~= false end,
             function(on)
                 ns.EnsureSettings().showBarOverlays = on
                 if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
             end),
-        MakeToggle(pane, 322, -157, "SET_CB_TRAIN_ALERT",
+        MakeToggle(pane, 322, -149, "SET_CB_TRAIN_ALERT",
             function() return ns.EnsureSettings().notifyOnTrain ~= false end,
             function(on) ns.EnsureSettings().notifyOnTrain = on end),
-        MakeToggle(pane, 14, -180, "SET_CB_RECIPE_MARKERS",
+        MakeToggle(pane, 14, -170, "SET_CB_RECIPE_MARKERS",
             function() return ns.EnsureSettings().showRecipeMarkers ~= false end,
             function(on)
                 ns.EnsureSettings().showRecipeMarkers = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
                 if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
             end, SetBtnTooltip, "SET_TIP_RECIPE_MARKERS"),
-        MakeToggle(pane, 322, -180, "SET_CB_RECIPE_OWN_ONLY",
+        MakeToggle(pane, 322, -170, "SET_CB_RECIPE_OWN_ONLY",
             function() return ns.EnsureSettings().recipeOnlyOwnProfs ~= false end,
             function(on)
                 ns.EnsureSettings().recipeOnlyOwnProfs = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
                 if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
             end, SetBtnTooltip, "SET_TIP_RECIPE_OWN_ONLY"),
-        MakeToggle(pane, 14, -203, "SET_CB_SPEC_BAG_TINT",
+        MakeToggle(pane, 14, -191, "SET_CB_SPEC_BAG_TINT",
             function() return ns.EnsureSettings().showSpecBagTint ~= false end,
             function(on)
                 ns.EnsureSettings().showSpecBagTint = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end, SetBtnTooltip, "SET_TIP_SPEC_BAG_TINT"),
-        MakeToggle(pane, 322, -203, "SET_CB_ROUTE_PIN",
+        MakeToggle(pane, 322, -191, "SET_CB_ROUTE_PIN",
             function() return ns.EnsureSettings().routeSetWaypoint ~= false end,
             function(on)
                 ns.EnsureSettings().routeSetWaypoint = on
                 if (not on) and ns.ClearRouteWaypoint then ns.ClearRouteWaypoint() end
             end, SetBtnTooltip, "TIP_ROUTE_PIN"),
-        MakeToggle(pane, 14, -226, "SET_CB_GEAR_SPEC_MARKS",
+        MakeToggle(pane, 14, -212, "SET_CB_GEAR_SPEC_MARKS",
             function() return ns.EnsureSettings().showGearSpecMarkers ~= false end,
             function(on)
                 ns.EnsureSettings().showGearSpecMarkers = on
                 if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end, SetBtnTooltip, "SET_TIP_GEAR_SPEC_MARKS"),
-        MakeToggle(pane, 322, -226, "SET_CB_PROF_SPEC_MARKS",
+        MakeToggle(pane, 322, -212, "SET_CB_PROF_SPEC_MARKS",
             function() return ns.EnsureSettings().showProfListSpecMarks ~= false end,
             function(on)
                 ns.EnsureSettings().showProfListSpecMarks = on
                 if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
             end, SetBtnTooltip, "SET_TIP_PROF_SPEC_MARKS"),
-        MakeToggle(pane, 14, -249, "SET_CB_REMEMBER_TAB",
+        MakeToggle(pane, 14, -233, "SET_CB_REMEMBER_TAB",
             function() return ns.EnsureSettings().rememberLastTab ~= false end,
             function(on) ns.EnsureSettings().rememberLastTab = on end,
             SetBtnTooltip, "SET_TIP_REMEMBER_TAB"),
-        MakeToggle(pane, 14, -341, "SET_CB_AUTOLOG_RAID",
+        MakeToggle(pane, 14, -316, "SET_CB_AUTOLOG_RAID",
             function() return ns.EnsureSettings().autoCombatLogRaid == true end,
             function(on)
                 ns.EnsureSettings().autoCombatLogRaid = on
                 if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("SETTING") end
             end, SetBtnTooltip, "SET_TIP_AUTOLOG_RAID"),
-        MakeToggle(pane, 322, -341, "SET_CB_AUTOLOG_DUNG",
+        MakeToggle(pane, 322, -316, "SET_CB_AUTOLOG_DUNG",
             function() return ns.EnsureSettings().autoCombatLogDungeons == true end,
             function(on)
                 ns.EnsureSettings().autoCombatLogDungeons = on
                 if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("SETTING") end
             end, SetBtnTooltip, "SET_TIP_AUTOLOG_DUNG"),
+        MakeToggle(pane, 14, -339, "SET_CB_HIDE_BAGNON_ARROWS",
+            function() return ns.EnsureSettings().hideBagnonUpgradeArrows == true end,
+            function(on)
+                ns.EnsureSettings().hideBagnonUpgradeArrows = on
+                if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+            end, SetBtnTooltip, "SET_TIP_HIDE_BAGNON_ARROWS"),
     }
 
     local lblCorner = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -251)
+    lblCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -235)
     lblCorner:SetWidth(134)
     lblCorner:SetJustifyH("LEFT")
     lblCorner:SetTextColor(0.86, 0.80, 0.68)
     pane.lblCorner = lblCorner
 
     local bCorner = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -247)
+    bCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -231)
     bCorner:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.markerCorner = NextStep(CORNER_ORDER, s.markerCorner or "TOPRIGHT")
@@ -242,14 +248,14 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.btnCorner = bCorner
 
     local lblCursor = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -281)
+    lblCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -262)
     lblCursor:SetWidth(138)
     lblCursor:SetJustifyH("LEFT")
     lblCursor:SetTextColor(0.86, 0.80, 0.68)
     pane.lblCursor = lblCursor
 
     local bCursor = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -277)
+    bCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -258)
     bCursor:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.cursorTooltip = NextStep(CURSOR_ORDER, s.cursorTooltip or "RIGHT")
@@ -259,14 +265,14 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.btnCursor = bCursor
 
     local lblGearOffspec = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -281)
+    lblGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -262)
     lblGearOffspec:SetWidth(134)
     lblGearOffspec:SetJustifyH("LEFT")
     lblGearOffspec:SetTextColor(0.86, 0.80, 0.68)
     pane.lblGearOffspec = lblGearOffspec
 
     local bGearOffspec = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -277)
+    bGearOffspec:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -258)
     bGearOffspec:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         local opts = ns.GetGearSpecOptionsForPlayer and ns.GetGearSpecOptionsForPlayer() or { "AUTO", "OFF" }
@@ -279,14 +285,14 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.btnGearOffspec = bGearOffspec
 
     local lblAhMin = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -311)
+    lblAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -290)
     lblAhMin:SetWidth(138)
     lblAhMin:SetJustifyH("LEFT")
     lblAhMin:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhMin = lblAhMin
 
     local bAhMin = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -307)
+    bAhMin:SetPoint("TOPLEFT", pane, "TOPLEFT", 154, -286)
     bAhMin:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.ahMinProfitCopper = NextStep(AH_MIN_STEPS, s.ahMinProfitCopper or 500)
@@ -296,14 +302,14 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
     pane.btnAhMin = bAhMin
 
     local lblAhRatio = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    lblAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -311)
+    lblAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -290)
     lblAhRatio:SetWidth(134)
     lblAhRatio:SetJustifyH("LEFT")
     lblAhRatio:SetTextColor(0.86, 0.80, 0.68)
     pane.lblAhRatio = lblAhRatio
 
     local bAhRatio = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
-    bAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -307)
+    bAhRatio:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -286)
     bAhRatio:SetScript("OnClick", function()
         local s = ns.EnsureSettings()
         s.ahMinVendorRatio = NextStep(AH_RATIO_STEPS, s.ahMinVendorRatio or 1.25, 0.05)

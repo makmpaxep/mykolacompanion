@@ -15,6 +15,20 @@ ADDON_DIR = TOOLS_DIR.parent
 MEALBOOK_PATH = ADDON_DIR.parent / "Mealbook" / "Recipes_Forever.lua"
 
 
+# Unobtainable Season of Discovery (P6 AQ / P8 New Avalon) & unimplemented Mealbook entries
+UNOBTAINABLE_COOKING_SPELLS = {
+    1255241,  # Cleansing Stew (requires missing #252948)
+    1270632,  # Critter Cookie (unobtainable)
+    1225758,  # Prowler Steak (SoD P8, requires missing #239016 Holy Salts)
+    1225759,  # Filet o' Flank (SoD P8, requires missing #239016 Holy Salts)
+    1225760,  # Sunrise Omelette (SoD P8, requires missing #239016 Holy Salts)
+    1225762,  # Specklefin Feast (SoD P8, requires missing #239017 Exquisite Spices)
+    1225763,  # Grand Lobster Banquet (SoD P8, requires missing #239017 Exquisite Spices)
+    470359,   # Darkclaw Bisque (SoD P6 AQ, requires missing #227813)
+    470370,   # Smoked Redgill (SoD P6 AQ)
+}
+
+
 def _extract_ids(lua_src: str, var_name: str) -> set[int]:
     m = re.search(rf"ns\.{var_name}\s*=\s*\{{(.*?)\n\}}", lua_src, re.S)
     if not m:
@@ -39,6 +53,8 @@ def main() -> int:
     forever_ings: dict[int, tuple[int, str, bool]] = {}
     recipe_count = 0
     for m in re.finditer(r"\[(\d+)\]\s*=\s*\{([^\n]+)\},\s*--\s*(.+)", rec_block):
+        if int(m.group(1)) in UNOBTAINABLE_COOKING_SPELLS:
+            continue
         recipe_count += 1
         body = m.group(2)
         rname = m.group(3).strip()
@@ -77,8 +93,8 @@ def main() -> int:
     print(f"Покрито в MykolaCompanion: COOKING_DB={len(in_cook)}, VENDOR_SPICES={len(in_spice)}, ALWAYS_AUCTION_DB={len(in_auc)}")
     print(f"Ігноровано (безпечні напої/фрукти/дрова у вендорів, які гравець п'є): {len(vendor_drinks_wood)}")
 
-    # Ignore known quest/special non-meat reagents: 252948 (Cleansing Stew), 1475 (Small Venom Sac), 8959 (unknown halibut)
-    known_special = {252948, 1475, 8959}
+    # Ignore known quest/special non-meat reagents: 1475 (Small Venom Sac), 8959 (unknown halibut)
+    known_special = {1475, 8959}
     unexpected = [x for x in missing_non_vendor if x[0] not in known_special]
     print(f"Спец-інгредієнти поза авто-списком ({len(missing_non_vendor)}): {[x[:3] for x in missing_non_vendor]}")
     if unexpected:

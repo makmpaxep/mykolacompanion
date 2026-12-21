@@ -331,57 +331,57 @@ local F_TIER = ns.FOOD_TIER
 local CLASS_FOOD_PROFILES = {
     PRIEST = {
         defaultTree = 3,
-        [1] = { primary = { healing = true },  secondary = { spirit = true, intellect = true, spell = true } }, -- Disc
-        [2] = { primary = { healing = true },  secondary = { spirit = true, intellect = true } },               -- Holy
-        [3] = { primary = { spell = true },    secondary = { intellect = true, spirit = true } },               -- Shadow
+        [1] = { primary = { healing = true },  secondary = { spirit = true, intellect = true, spell = true, crit = true } }, -- Disc
+        [2] = { primary = { healing = true },  secondary = { spirit = true, intellect = true, crit = true } },               -- Holy
+        [3] = { primary = { spell = true },    secondary = { intellect = true, spirit = true, crit = true } },               -- Shadow
     },
     MAGE = {
         defaultTree = 3,
-        [1] = { primary = { spell = true }, secondary = { intellect = true, spirit = true } },
-        [2] = { primary = { spell = true }, secondary = { intellect = true, spirit = true } },
-        [3] = { primary = { spell = true }, secondary = { intellect = true, spirit = true } },
+        [1] = { primary = { spell = true }, secondary = { intellect = true, spirit = true, crit = true } },
+        [2] = { primary = { spell = true }, secondary = { intellect = true, spirit = true, crit = true } },
+        [3] = { primary = { spell = true }, secondary = { intellect = true, spirit = true, crit = true } },
     },
     WARLOCK = {
         defaultTree = 1,
-        [1] = { primary = { spell = true }, secondary = { intellect = true } },
-        [2] = { primary = { spell = true }, secondary = { intellect = true } },
-        [3] = { primary = { spell = true }, secondary = { intellect = true } },
+        [1] = { primary = { spell = true }, secondary = { intellect = true, crit = true } },
+        [2] = { primary = { spell = true }, secondary = { intellect = true, crit = true } },
+        [3] = { primary = { spell = true }, secondary = { intellect = true, crit = true } },
     },
     WARRIOR = {
         defaultTree = 1,
-        [1] = { primary = { strength = true, attack = true }, secondary = { agility = true } },                  -- Arms
-        [2] = { primary = { strength = true, attack = true }, secondary = { agility = true } },                  -- Fury
-        [3] = { primary = { stamina = true, armor = true },   secondary = { strength = true, agility = true } }, -- Prot
+        [1] = { primary = { strength = true, attack = true }, secondary = { agility = true, crit = true } },                  -- Arms
+        [2] = { primary = { strength = true, attack = true }, secondary = { agility = true, crit = true } },                  -- Fury
+        [3] = { primary = { stamina = true, armor = true },   secondary = { strength = true, agility = true } },              -- Prot
     },
     PALADIN = {
         defaultTree = 3,
-        [1] = { primary = { healing = true },                 secondary = { intellect = true, spirit = true } },                   -- Holy
+        [1] = { primary = { healing = true },                 secondary = { intellect = true, spirit = true, crit = true } },  -- Holy
         [2] = { primary = { stamina = true, armor = true },   secondary = { spell = true, strength = true, intellect = true } }, -- Prot
-        [3] = { primary = { strength = true, attack = true }, secondary = { agility = true, spell = true } },                    -- Ret
+        [3] = { primary = { strength = true, attack = true }, secondary = { agility = true, spell = true, crit = true } },     -- Ret
     },
     HUNTER = {
         defaultTree = 1,
-        [1] = { primary = { agility = true, attack = true }, secondary = { intellect = true } },
-        [2] = { primary = { agility = true, attack = true }, secondary = { intellect = true } },
-        [3] = { primary = { agility = true, attack = true }, secondary = { intellect = true } },
+        [1] = { primary = { agility = true, attack = true }, secondary = { intellect = true, crit = true } },
+        [2] = { primary = { agility = true, attack = true }, secondary = { intellect = true, crit = true } },
+        [3] = { primary = { agility = true, attack = true }, secondary = { intellect = true, crit = true } },
     },
     ROGUE = {
         defaultTree = 2,
-        [1] = { primary = { agility = true, attack = true }, secondary = { strength = true } },
-        [2] = { primary = { agility = true, attack = true }, secondary = { strength = true } },
-        [3] = { primary = { agility = true, attack = true }, secondary = { strength = true } },
+        [1] = { primary = { agility = true, attack = true }, secondary = { strength = true, crit = true } },
+        [2] = { primary = { agility = true, attack = true }, secondary = { strength = true, crit = true } },
+        [3] = { primary = { agility = true, attack = true }, secondary = { strength = true, crit = true } },
     },
     SHAMAN = {
         defaultTree = 2,
-        [1] = { primary = { spell = true },                                   secondary = { intellect = true, spirit = true } },                -- Ele
-        [2] = { primary = { strength = true, attack = true, agility = true }, secondary = { stamina = true, intellect = true, armor = true } }, -- Enh / Tank
-        [3] = { primary = { healing = true },                                 secondary = { intellect = true, spirit = true } },                -- Resto
+        [1] = { primary = { spell = true },                                   secondary = { intellect = true, spirit = true, crit = true } },                  -- Ele
+        [2] = { primary = { strength = true, attack = true, agility = true }, secondary = { stamina = true, intellect = true, armor = true, crit = true } },   -- Enh / Tank
+        [3] = { primary = { healing = true },                                 secondary = { intellect = true, spirit = true, crit = true } },                  -- Resto
     },
     DRUID = {
         defaultTree = 2,
-        [1] = { primary = { spell = true },                  secondary = { intellect = true, spirit = true } },                  -- Balance
-        [2] = { primary = { strength = true, agility = true, attack = true }, secondary = { stamina = true, armor = true } },    -- Feral Cat (Bear overrides dynamically)
-        [3] = { primary = { healing = true },                secondary = { spirit = true, intellect = true } },                  -- Resto
+        [1] = { primary = { spell = true },                  secondary = { intellect = true, spirit = true, crit = true } },                  -- Balance
+        [2] = { primary = { strength = true, agility = true, attack = true }, secondary = { stamina = true, armor = true, crit = true } },    -- Feral Cat (Bear overrides dynamically)
+        [3] = { primary = { healing = true },                secondary = { spirit = true, intellect = true, crit = true } },                  -- Resto
     },
 }
 
@@ -396,6 +396,7 @@ local FOOD_EFFECT_LOC_KEYS = {
     attack    = "FOOD_EFF_ATTACK",
     armor     = "FOOD_EFF_ARMOR",
     feast     = "FOOD_EFF_FEAST",
+    crit      = "FOOD_EFF_CRIT",
 }
 
 local cachedFoodProfile = nil
@@ -496,6 +497,7 @@ end
 
 local FOOD_EFF_CAP = {
     armor = 225,
+    crit  = 240,
 }
 
 local function GetMinFoodSkillForLevel(lvl)
@@ -507,19 +509,33 @@ local function GetMinFoodSkillForLevel(lvl)
     return 1
 end
 
+local cachedMaxFoodSkill = nil
 local function GetMaxFoodSkillMap()
+    if cachedMaxFoodSkill then
+        return cachedMaxFoodSkill
+    end
     local maxByEff = {}
     if ns.FOOD_SKILL then
-        for _, skEntry in pairs(ns.FOOD_SKILL) do
+        for iid, skEntry in pairs(ns.FOOD_SKILL) do
             if type(skEntry) == "table" then
                 for eff, sk in pairs(skEntry) do
                     if type(sk) == "number" and sk > (maxByEff[eff] or 0) then
                         maxByEff[eff] = sk
                     end
                 end
+            elseif type(skEntry) == "number" then
+                local effs = ns.FOOD_EFFECTS and ns.FOOD_EFFECTS[iid]
+                if type(effs) == "table" then
+                    for _, eff in ipairs(effs) do
+                        if skEntry > (maxByEff[eff] or 0) then
+                            maxByEff[eff] = skEntry
+                        end
+                    end
+                end
             end
         end
     end
+    cachedMaxFoodSkill = maxByEff
     return maxByEff
 end
 
@@ -571,7 +587,16 @@ function ns.EvaluateFoodForPlayer(itemID, ignoreLevelFilter)
             elseif eff == "feast" then
                 t = F_TIER.FEAST
             elseif profile.altPrimary[eff] then
-                t = F_TIER.ALT_SPEC
+                local topSkill = maxByEff and (maxByEff[eff] or 0) or 0
+                if (not ignoreLevelFilter) and topSkill >= 275 and effSkill > 0 and effSkill < 275 then
+                    t = F_TIER.SECONDARY
+                    subTop = true
+                elseif (not ignoreLevelFilter) and topSkill >= 200 and lvlMin < 250 and effSkill > 0 and effSkill < (lvlMin + 25) and topSkill >= (lvlMin + 25) then
+                    t = F_TIER.SECONDARY
+                    subTop = true
+                else
+                    t = F_TIER.ALT_SPEC
+                end
             elseif profile.secondary[eff] then
                 t = F_TIER.SECONDARY
             end

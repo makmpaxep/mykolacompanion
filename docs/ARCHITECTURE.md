@@ -33,16 +33,16 @@ flowchart TD
 |---|---|
 | `Init.lua` | Версія `5.1.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, `Utf8Lower`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
-| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**961 ключ**) |
+| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**964 ключі**) |
 | `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `ZONE_CHANGED_NEW_AREA`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 15 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolacrates`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
 
 ### Бази даних (`Data/`)
 | Файл | Призначення |
 |---|---|
-| `Data/CookingDB.lua` | **82** кулінарні інгредієнти WoW Forever у `COOKING_DB` (`maxGrey` до `365`, `raidFood = true` для `250–300+`, `alwaysAH`) + **5** `VENDOR_SPICES` |
+| `Data/CookingDB.lua` | **79** кулінарних інгредієнтів WoW Forever у `COOKING_DB` (`maxGrey` до `365`, `raidFood = true` для `240–300+`, `alwaysAH`) + **5** `VENDOR_SPICES` (очищено від SoD) |
 | `Data/ProfessionsDB.lua` | **38** книг бібліотеки Штормграду (`LIBRARY_BOOKS`), **6** квестових тригерів (`QUEST_PROTECTED`), **25** реагентів Інчанту (Тир 1–5 + `247786`), **12** позицій тканини (`TAILORING_CLOTH_DB`), **8** шовків/перлів (`PROTECTED_CRAFT_MATS`), **98** `ALWAYS_AUCTION_DB` (трава, руда, зливки, камені, шкіра, стихії, самоцвіти, риба) |
 | `Data/WaylaidCratesDB.lua` | Автономна база **30** ящиків *Waylaid Crates* (`Merchant's Favor`), усіх матеріалів та точок здачі `A`/`H` |
-| `Data/RecipesDB.lua` | **478** позицій реагентів (`REAGENT_SKILLS`) із точними проміжками кольорів для всіх професій, **174** `FOOD_EFFECTS` + **`FOOD_SKILL`** (мінімальний тир рецепта їжі для фільтрації за рівнем гравця), **48** `VENDOR_FILLERS` та **9** `ORE_TO_BARS` (згенеровані через `build_recipes_db.py`) |
+| `Data/RecipesDB.lua` | **475** позицій реагентів (`REAGENT_SKILLS`) із точними проміжками кольорів для всіх професій, **166** `FOOD_EFFECTS` + **`FOOD_SKILL`** (мінімальний тир рецепта їжі, включно з `crit` 240+, без 9 SoD-рецептів), **48** `VENDOR_FILLERS` та **9** `ORE_TO_BARS` (згенеровані через `build_recipes_db.py`) |
 | `Data/TalentBuildsDB.lua` | Точні Forever `16001` дерева (`FOREVER_CLASS_TREE_IDS`, `FOREVER_CLASS_NODES` з `spellByNode`/`maxByNode`) і **32 куровані 51-очкові білди** для всіх **9 класів** |
 | `Data/QuestItemsDB.lua` | Автогенерована карта зв'язків предметів і квестів: **3,095** `QUEST_ITEM_LINKS` + **2,864** `QUEST_META` (фракція, рівень, повторюваність, RU/EN назва, ознака стартера), зібрана через `build_quest_db.py` (разом із `EXTRA_QUESTS` / `EXTRA_REPEATABLE` / `EXTRA_OBJECTIVES` / `LEARNED_OBJECTIVES`) |
 | `Data/QuestRouteDB.lua` | Карта логістики квестів WoW Forever: **55** зон, **35** данжів (`en/ru/uk`), **67** перельотів, **23** морських/повітряних транспортів (`en/ru/uk`), **1,661** НПС, **4,804** точок здачі (`ENDS`) та **5,171** стартова/квестова точка (`SPOTS`), зібрана через `build_route_db.py` |
@@ -88,13 +88,13 @@ flowchart TD
 | Шлях | Призначення |
 |---|---|
 | `tools/mykola_cli.py` | CLI-комбайн: `status` (з лімітом 40 квестів), `audit` (4 категорії разом із `ХВОСТИ`), `lookup` (пошук по `CookingDB`/`ProfessionsDB`/`RecipesDB`/`TalentBuildsDB`/`PreBisDB`/`ProfLevelingDB`/`ForeverItemsDB`/`QuestItemsDB`/`QuestRouteDB` + `Spoken ruRU` / `DonData` / `Mealbook` / `Camelot` / `FDJ`), **`sync` (`--apply --web` — dev-only аудит оновлень сусідніх аддонів і перезбірка застарілих БД)**, `validate`, **`package`** (збірка релізного ZIP у `dist/`) |
-| `tools/build_recipes_db.py` | Генератор `Data/RecipesDB.lua` (`478` реагентів, `48` філерів, `9` руд→зливків, `174` `FOOD_EFFECTS` + `FOOD_SKILL`) з `AtlasLootClassic`, `Mealbook` і `ForeverFishing` |
+| `tools/build_recipes_db.py` | Генератор `Data/RecipesDB.lua` (`475` реагентів, `48` філерів, `9` руд→зливків, `166` `FOOD_EFFECTS` + `FOOD_SKILL`) з `AtlasLootClassic`, `Mealbook` (`123` живих рецепти, 9 SoD виключено) і `ForeverFishing` |
 | `tools/build_quest_db.py` | Генератор `Data/QuestItemsDB.lua` (`3,095` зв'язки, `2,864` квестів, вкл. `EXTRA_QUESTS`, `EXTRA_REPEATABLE`, `EXTRA_OBJECTIVES`, `LEARNED_OBJECTIVES`, `EXTRA_FLAGS` і чистку гомогліфів) з `DonData` та `Spoken ruRU` |
 | `tools/build_route_db.py` | Генератор `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,661` НПС, `4,804` точок здачі, `5,171` стартова/квестова точка) з `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU` |
 | `tools/build_forever_items_db.py` | Генератор `Data/ForeverItemsDB.lua` (`602` записів: куровані секрети, табір `Camping 101`, креслення, `Merchant Favor`, стартери квестів без помилкового `fac` на `Craftsman's Writ`) із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro` |
 | `tools/build_bis_db.py` | Генератор `Data/PreBisDB.lua` (`22` спеки Forever, `1,228` предметів: Пре-Рейд `P0` + Фаза 1 Рейди `Onyxia / Barrow Deeps / Hyjal` і Т1 сети `SETS3`) з `foreverchanges.pro` та `Dropdon`/`FDJ` |
 | `tools/build_prof_calc_db.py` | Генератор `Data/ProfLevelingDB.lua` (`8` крафт-проф 1–300, `117` реагентів/вендорів, `152` кроки) з `foreverchanges.pro` та `AtlasLootClassic` |
-| `tools/sync_forever_db.py` | Контроль 100% покриття кулінарних інгредієнтів із `Mealbook/Recipes_Forever.lua` (132 рецепти) |
+| `tools/sync_forever_db.py` | Контроль 100% покриття кулінарних інгредієнтів із `Mealbook/Recipes_Forever.lua` (123 живих рецепти, 9 SoD виключено) |
 | `GEMINI.md`, `AGENTS.md`, `.agents/` | Системні інструкції Колі та універсальний контракт для інших ШІ-асистентів |
 | `README.md`, `docs/`, `docs/CURSEFORGE.md` | Документація для CurseForge (готовий опис сторінки), гравців і розробників |
 | `.pkgmeta` | Конфіг CurseForge Packager (вирізає `docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) |

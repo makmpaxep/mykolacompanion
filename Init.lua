@@ -186,6 +186,7 @@ ns.DEFAULT_SETTINGS = {
     lastTab             = "VENDOR",
     showGearSpecMarkers = true,
     markerCorner        = "TOPRIGHT",
+    hideBagnonUpgradeArrows = false,
     gearOffSpec         = "AUTO", -- "AUTO" | "OFF" | specKey
     showQuestMarkers    = true,
     showBarOverlays     = true,

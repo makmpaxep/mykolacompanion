@@ -815,7 +815,7 @@ def cmd_validate(_args: argparse.Namespace) -> int:
         if isinstance(body, dict) and "vendorAfter" in body and eid != 247786:
             errors.append(f"Неочікуваний vendorAfter у ENCHANTING_DB[{eid}]")
 
-    must_keep = [12184, 6362, 4603, 12202, 12203, 3712, 3404, 3730, 5471, 12223, 12207, 7974, 12037]
+    must_keep = [12184, 4603, 12202, 12203, 3712, 3404, 3730, 5471, 12223, 12207, 7974, 12037, 13755, 13756, 13759, 13760, 13888, 13889, 13893, 18255, 20424, 21024, 249796]
     for cid in must_keep:
         entry = dbs["COOKING_DB"].get(cid)
         if not isinstance(entry, dict):

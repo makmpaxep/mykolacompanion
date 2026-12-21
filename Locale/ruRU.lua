@@ -469,6 +469,7 @@ ns.Locales.ru = {
     FOOD_EFF_ATTACK         = "Сила атаки",
     FOOD_EFF_ARMOR          = "Броня",
     FOOD_EFF_FEAST          = "Пир (всем)",
+    FOOD_EFF_CRIT           = "Крит",
     TIP_FOOD_COOKED         = "Еда (%s) -> %s",
     TIP_FOOD_RAW            = "Для готовки (%s) -> %s",
     TIP_FOOD_TIER_PRIMARY   = "ТОП для твоего активного спека",
@@ -1034,4 +1035,6 @@ ns.Locales.ru = {
     MSG_COMBATLOG_RAID_ON    = "Авто-лог боёв в рейдах: ВКЛ.",
     MSG_COMBATLOG_RAID_OFF   = "Авто-лог боёв в рейдах: ВЫКЛ.",
     MSG_COMBATLOG_STATUS     = "CombatLog: %s | Advanced: %s | Авто-рейд: %s | Авто-данж: %s",
+    SET_CB_HIDE_BAGNON_ARROWS = "Скрыть стрелки Pawn в Bagnon",
+    SET_TIP_HIDE_BAGNON_ARROWS = "Прячет зелёные стрелки улучшений Pawn в сумках и банке Bagnon/Combuctor. Подсказки Pawn в тултипах, сравнение и советы на квестах/луте работают как раньше.",
 }

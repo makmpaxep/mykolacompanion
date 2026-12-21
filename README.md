@@ -2,7 +2,7 @@
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `961` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `964` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -20,7 +20,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 
 ### 2. 🎨 Skill-Up Borders, Dual-Spec Gear Markers, Food Tiers & Unified `16001` Bank Overlays
 * **Border-only profession skill-up highlights** & **subtle specialty-bag slot tinting** (`ReagentBag`, Enchanting, Herb, Mining, etc.) across Bags, Reagent Bag (`5`), Bagnon, and WoW Forever's unified `16001` `BankFrame` / `BankPanel` / `AccountBankPanel`:
-  * **Orange-Red:** Optimal skill-up (`+1`) for your current profession ranks (`478` reagents in `RecipesDB.lua` + live `C_TradeSkillUI` cache).
+  * **Orange-Red:** Optimal skill-up (`+1`) for your current profession ranks (`475` reagents in `RecipesDB.lua` + live `C_TradeSkillUI` cache).
   * **Yellow / Green:** Medium / Easy crafting skill-ups.
   * **Soft Orange:** Needed soon at upcoming skill ranks (< `300`).
 * **Top-Left Dual-Spec Best-Owned Gear Markers (`Core/GearEngine.lua`):** evaluates every armor/weapon/accessory across your **Character (`17` paperdoll slots), Bags, and Bank**:
@@ -29,7 +29,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
   * **Two Side-by-Side Squares (Cyan + Violet):** Best owned piece for **both** specs at once.
   * **Gold 1px Rim:** Stronger **"future upgrade"** waiting for higher level (`reqLevel > playerLevel` or Mail/Plate before lvl `40`).
   * Equipped + Bag items compete directly; Bank items are highlighted only if they beat what you carry on-person; tooltips display `%` vs equipped and a `[Keep]` protection tag.
-* **Top-Left Level-Aware Food & Cooking Corner Marker** (`174` entries in `FOOD_EFFECTS` + `FOOD_SKILL` tier filter): **Cyan** (best stat for active spec), **Violet** (top stat for an alt spec of your class), **Gold** (`FEAST` group/raid dishes & mats), **Soft Blue** (helpful utility stat; Stamina restricted to tank specs). Automatically filters by player level so lvl 58–60 characters only highlight 250+ endgame food (+225 *Plated Armorfish*), while lower-level alts still see level-appropriate dishes.
+* **Top-Left Level-Aware Food & Cooking Corner Marker** (`166` entries in `FOOD_EFFECTS` + `FOOD_SKILL` tier filter): **Cyan** (best stat for active spec), **Violet** (top stat for an alt spec of your class), **Gold** (`FEAST` group/raid dishes & mats), **Soft Blue** (helpful utility stat; Stamina restricted to tank specs). Automatically filters by player level so lvl 58–60 characters only highlight 250+ endgame food (+225 *Plated Armorfish*), while lower-level alts still see level-appropriate dishes.
 * **Top-Left Recipe Spec Markers (Vendors, Bags, Bank & Tooltips):** highlights unlearned useful recipes for all 9 classes/specs (**Cyan** = Main Spec, **Violet** = Off-Spec, **Gold** = Raid/Group, **Soft Blue** = Useful Class/Bag utility), filters out wrong armor/weapons and `"Already known"` recipes, and defaults to **Only my professions** (toggleable in `SETTINGS`).
 * **Bottom-Left Quest Corner Marker:** **Red** (completed quest leftover) / **Yellow** (forgotten quest item not in log).
 * **WoW Forever Secrets, Camp & Starter Encyclopedia (`ForeverItemsDB.lua` — `602` entries):** hover any Forever secret puzzle item (e.g., 4 Echoes → *Scarlet Banner*, *Cozy Sleeping Bag*, *Student Fodder*), **Camping 101** profession campfire objects & blueprints (`39` + `26`), *Tarnished Undermine Real* / *Blackmaw Pouch* / dungeon keys, **Merchant Favor** recipes (`315`), or custom item-started quests (`210`, with bright red opposite-faction warnings on AH/bags and clean neutral *Craftsman's Writ* handling) to see what it is, where it turns in, and whether it's already completed (toggle `/mykola forever`, guarded from `VENDOR`).

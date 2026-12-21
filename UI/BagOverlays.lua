@@ -9,10 +9,11 @@ local FRAMES_MAX = 13
 local BANK_SLOTS = 28
 local BAG_ADDON_PREFIXES = { "BagnonContainerItem", "BagnonItemSlot", "BagnonBankItem" }
 local addonAdapters = {
-    bagnonHooked     = {},
-    bagnonButtons    = setmetatable({}, { __mode = "k" }),
-    baganatorInit    = false,
-    elvHooked        = false,
+    bagnonHooked        = {},
+    bagnonUpgradeHooked = {},
+    bagnonButtons       = setmetatable({}, { __mode = "k" }),
+    baganatorInit       = false,
+    elvHooked           = false,
 }
 
 local hooksInstalled = false
@@ -492,20 +493,41 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         return
     end
 
+    local itemID
+    if equipSlot and GetInventoryItemID then
+        local okId, eqId = pcall(GetInventoryItemID, "player", equipSlot)
+        if okId then itemID = eqId end
+    else
+        itemID = ResolveButtonItemID(btn, fallbackBag)
+    end
+
     -- 0. Specialty container slot tint (works on empty slots too & even if skill borders are disabled)
+    --    For Bagnon/Combuctor: opaque empty-slot texture sits on BORDER above BACKGROUND,
+    --    so tint ONLY empty slots on ARTWORK (never tint filled item icons!).
+    local isBagnonBtn = (type(btn.GetBag) == "function")
     local shownTint = false
     if activeShowBagTint and not equipSlot and not btn.isBag and not btn.InventorySlotName then
-        local slotBag = ReadExplicitBag(btn)
-        if type(slotBag) ~= "number" and type(fallbackBag) == "number" then
-            slotBag = fallbackBag
-        end
-        local tColor = GetBagTintColor(slotBag)
-        if tColor then
-            local tex = GetOrCreateBagTint(btn)
-            tex:SetColorTexture(tColor[1], tColor[2], tColor[3], tColor[4] or 0.24)
-            tex:Show()
-            activeBagTints[tex] = true
-            shownTint = true
+        if (not isBagnonBtn) or (not itemID) then
+            local slotBag = ReadExplicitBag(btn)
+            if type(slotBag) ~= "number" and type(fallbackBag) == "number" then
+                slotBag = fallbackBag
+            end
+            local tColor = GetBagTintColor(slotBag)
+            if tColor then
+                local tex = GetOrCreateBagTint(btn)
+                if tex.SetDrawLayer then
+                    if isBagnonBtn then
+                        tex:SetDrawLayer("ARTWORK", 1)
+                    else
+                        tex:SetDrawLayer("BACKGROUND", 7)
+                    end
+                end
+                local alpha = isBagnonBtn and math.min(0.42, (tColor[4] or 0.30) + 0.08) or (tColor[4] or 0.24)
+                tex:SetColorTexture(tColor[1], tColor[2], tColor[3], alpha)
+                tex:Show()
+                activeBagTints[tex] = true
+                shownTint = true
+            end
         end
     end
     if not shownTint and existingTint then
@@ -520,13 +542,6 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         return
     end
 
-    local itemID
-    if equipSlot and GetInventoryItemID then
-        local okId, eqId = pcall(GetInventoryItemID, "player", equipSlot)
-        if okId then itemID = eqId end
-    else
-        itemID = ResolveButtonItemID(btn, fallbackBag)
-    end
     if not itemID then
         if existing then existing:Hide() end
         if existingFood then existingFood:Hide() end
@@ -1052,6 +1067,11 @@ function ns.RefreshBagOverlays()
                     if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
                     if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
                 else
+                    if settings.hideBagnonUpgradeArrows == true then
+                        if btn.UpgradeIcon then btn.UpgradeIcon:Hide() end
+                    elseif type(btn.UpdateUpgradeIcon) == "function" then
+                        pcall(btn.UpdateUpgradeIcon, btn)
+                    end
                     local bBag = (type(btn.GetBag) == "function" and SafeCallNum(btn, "GetBag"))
                         or (type(btn.bag) == "number" and btn.bag)
                     local bSlot = SafePosNum(btn, "GetID")
@@ -1984,6 +2004,9 @@ local function InitBagAddonAdapters()
                     return
                 end
                 local settings = ns.EnsureSettings()
+                if settings.hideBagnonUpgradeArrows == true and btn.UpgradeIcon then
+                    btn.UpgradeIcon:Hide()
+                end
                 local enabled = settings.showBagOverlays ~= false
                 local showFood = enabled and (settings.showFoodMarkers ~= false)
                 activeShowQuest = enabled and (settings.showQuestMarkers ~= false)
@@ -1998,6 +2021,14 @@ local function InitBagAddonAdapters()
                     return
                 end
                 UpdateButton(btn, bBag, ns.GetProfRanksSnapshot(), enabled, showFood)
+            end)
+        end
+        if itemCls and type(itemCls.UpdateUpgradeIcon) == "function" and not addonAdapters.bagnonUpgradeHooked[addonKey] then
+            addonAdapters.bagnonUpgradeHooked[addonKey] = true
+            hooksecurefunc(itemCls, "UpdateUpgradeIcon", function(btn)
+                if btn and btn.UpgradeIcon and ns.EnsureSettings().hideBagnonUpgradeArrows == true then
+                    btn.UpgradeIcon:Hide()
+                end
             end)
         end
     end

@@ -469,6 +469,7 @@ ns.Locales.en = {
     FOOD_EFF_ATTACK         = "Attack Power",
     FOOD_EFF_ARMOR          = "Armor",
     FOOD_EFF_FEAST          = "Feast (All)",
+    FOOD_EFF_CRIT           = "Crit",
     TIP_FOOD_COOKED         = "Food (%s) -> %s",
     TIP_FOOD_RAW            = "Cooking (%s) -> %s",
     TIP_FOOD_TIER_PRIMARY   = "Best for your active spec",
@@ -1034,4 +1035,6 @@ ns.Locales.en = {
     MSG_COMBATLOG_RAID_ON    = "Auto combat log in Raids: ON.",
     MSG_COMBATLOG_RAID_OFF   = "Auto combat log in Raids: OFF.",
     MSG_COMBATLOG_STATUS     = "CombatLog: %s | Advanced: %s | Auto Raid: %s | Auto Dungeon: %s",
+    SET_CB_HIDE_BAGNON_ARROWS = "Hide Pawn green arrows in Bagnon",
+    SET_TIP_HIDE_BAGNON_ARROWS = "Hides the green upgrade arrows drawn by Bagnon/Combuctor via Pawn on bag & bank slots. Pawn's tooltips, comparison window, and quest/loot advisors keep working normally.",
 }

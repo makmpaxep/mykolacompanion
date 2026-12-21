@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate Data/RecipesDB.lua from installed WoW Forever addons:
   - AtlasLootClassic/Data/Profession.lua (PROFESSION_DATA.CLASSIC: 2,184 Classic + Forever recipes across all profs)
-  - Mealbook/Recipes_Forever.lua (132 verified WoW Forever Cooking recipes with exact learn/yellow/grey)
+  - Mealbook/Recipes_Forever.lua (123 live verified WoW Forever Cooking recipes; 9 unobtainable SoD/unimplemented entries excluded)
   - ForeverFishing/MasterChefData.lua (Forever Camping recipes across all 12 professions)
 
 Compiles exact per-(itemID, skillLine) skill-up color runs:
@@ -159,12 +159,35 @@ NON_FOOD_CRAFT_REAGS = {
 VALID_FOOD_EFFECTS = {
     "agility",
     "attack",
+    "crit",
     "healing",
     "intellect",
     "spell",
     "spirit",
     "stamina",
     "strength",
+}
+
+# Unobtainable Season of Discovery (P6 AQ / P8 New Avalon) & unimplemented Mealbook entries
+# verified absent from SkillData_Cooking.lua, Dropdon, and live WoW Forever AH:
+UNOBTAINABLE_COOKING_SPELLS = {
+    1255241,  # Cleansing Stew (requires missing #252948)
+    1270632,  # Critter Cookie (unobtainable)
+    1225758,  # Prowler Steak (SoD P8, requires missing #239016 Holy Salts)
+    1225759,  # Filet o' Flank (SoD P8, requires missing #239016 Holy Salts)
+    1225760,  # Sunrise Omelette (SoD P8, requires missing #239016 Holy Salts)
+    1225762,  # Specklefin Feast (SoD P8, requires missing #239017 Exquisite Spices)
+    1225763,  # Grand Lobster Banquet (SoD P8, requires missing #239017 Exquisite Spices)
+    470359,   # Darkclaw Bisque (SoD P6 AQ, requires missing #227813)
+    470370,   # Smoked Redgill (SoD P6 AQ)
+}
+
+# Verified WoW Forever food buff fixes where Mealbook has "none" or "other":
+COOKING_EFFECT_OVERRIDES = {
+    250081: {"stamina"},  # Clam Linguine (sk 275, +20 Stamina; Mealbook had "none")
+    13928:  {"crit"},     # Grilled Squid (sk 240, +1% Crit; Mealbook had "other")
+    13929:  {"crit"},     # Hot Smoked Bass (sk 240, +1% Crit; Mealbook had "other")
+    286152: {"armor"},    # Plated Armorfish (sk 225, +Armor; Mealbook had "other")
 }
 
 
@@ -257,11 +280,14 @@ def parse_sources() -> tuple[
         for r in reags:
             by_item[r][line].append((o, y, g, tr))
 
-    # 2. Mealbook/Recipes_Forever.lua (132 verified WoW Forever Cooking recipes!)
+    # 2. Mealbook/Recipes_Forever.lua (123 live verified WoW Forever Cooking recipes!)
     mb_txt = MEALBOOK_PATH.read_text(encoding="utf-8", errors="ignore")
     rec_block = mb_txt[mb_txt.find("recipes = {"):mb_txt.find("recipeItems = {")]
     mb_count = 0
     for m in re.finditer(r"\[(\d+)\]\s*=\s*\{([^\n]+)\}", rec_block):
+        spell_id = int(m.group(1))
+        if spell_id in UNOBTAINABLE_COOKING_SPELLS:
+            continue
         body = m.group(2)
         lm = re.search(r"learn\s*=\s*(\d+)", body)
         ym = re.search(r"yellow\s*=\s*(\d+)", body)
@@ -277,8 +303,8 @@ def parse_sources() -> tuple[
             effs = {e for e in re.findall(r'"([^"]+)"', em.group(1)) if e in VALID_FOOD_EFFECTS}
             if chm and chm.group(1) == "feast":
                 effs.add("feast")
-            if cooked_id == 286152:  # Plated Armorfish
-                effs.add("armor")
+            if cooked_id in COOKING_EFFECT_OVERRIDES:
+                effs.update(COOKING_EFFECT_OVERRIDES[cooked_id])
             if effs:
                 rec_skill = int(lm.group(1)) if lm else 1
                 cooked_foods.add(cooked_id)

@@ -1,29 +1,22 @@
--- Data/CookingDB.lua: Complete WoW Forever Cooking Ingredient DB (132 Forever recipes)
+-- Data/CookingDB.lua: Complete WoW Forever Cooking Ingredient DB (123 live Forever recipes)
 local _, ns = ...
 
 ns.COOKING_DB = {
-    -- Endgame & WoW Forever Custom Feasts / 250-300+ (NEVER vendor)
-    [12184]  = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FEAST",         rArg = "Specklefin Feast + 275" },
-    [6362]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FEAST",         rArg = "Specklefin Feast" },
-    [4603]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FEAST_ALT" },
-    [12202]  = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "250-310 Prowler/Swiftstrike" },
-    [12203]  = { maxGrey = 315, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "250-315 Filet/Flank" },
-    [3712]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Grand Lobster Banquet" },
-    [3404]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Grand Lobster Banquet" },
+    -- Endgame & WoW Forever Custom 240-300+ Raid Food (NEVER vendor)
+    [12184]  = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Prehistoric Pulled Raptor" },
+    [12202]  = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Swiftstrike Steak" },
+    [12203]  = { maxGrey = 315, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-315 Flank au Poivre" },
+    [3712]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Savory Turtle Stew" },
+    [3404]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Soaring Pamplona" },
     [3730]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Bear Bruscitti" },
-    [5471]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "225-310 Stag Steak" },
+    [5471]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "225-310 Steaming Stag Steak" },
     [12223]  = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275-310 Bat Hachee" },
-    [12207]  = { maxGrey = 305, raidFood = true, rKey = "DB_COOK_QUEST_FOREVER", rArg = "Sunrise Omelette" },
     [7974]   = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_QUEST_FOREVER", rArg = "Clam Linguine 275" },
-    [12206]  = { maxGrey = 305, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "225-305" },
-    [12208]  = { maxGrey = 305, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "225-305" },
-    [13754]  = { maxGrey = 305, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "225-305" },
     [13755]  = { maxGrey = 320, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "240-320" },
     [13756]  = { maxGrey = 320, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "240-320" },
-    [13758]  = { maxGrey = 365, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "225-365 + Smoked Redgill" },
     [13759]  = { maxGrey = 330, raidFood = true, rKey = "DB_COOK_ENDGAME_MANA",  rArg = "250-330" },
     [13760]  = { maxGrey = 330, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "250-330" },
-    [13888]  = { maxGrey = 365, raidFood = true, rKey = "DB_COOK_ENDGAME_FEAST", rArg = "275-365" },
+    [13888]  = { maxGrey = 355, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "275-355" },
     [13889]  = { maxGrey = 355, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "275-355" },
     [13890]  = { maxGrey = 255, raidFood = false, rKey = "DB_COOK_FOREVER_MID",  rArg = "225-255 Plated Armorfish" },
     [13893]  = { maxGrey = 355, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "275-355" },
@@ -31,13 +24,16 @@ ns.COOKING_DB = {
     [20424]  = { maxGrey = 365, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "285-365" },
     [21024]  = { maxGrey = 365, raidFood = true, rKey = "DB_COOK_ENDGAME",       rArg = "300" },
     [249796] = { maxGrey = 285, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "275 Sweetpaw Jam" },
-    [239016] = { maxGrey = 280, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "250 Holy Salts" },
-    [239017] = { maxGrey = 310, raidFood = true, rKey = "DB_COOK_FEAST",         rArg = "Exquisite Spices" },
-    [227813] = { maxGrey = 365, raidFood = true, rKey = "DB_COOK_FOREVER_RAID",  rArg = "300 Darkclaw Bisque" },
     [8150]   = { maxGrey = 365, alwaysAH = true, rKey = "DB_COOK_ENDGAME_ALCH" },
     [9061]   = { maxGrey = 365, alwaysAH = true, rKey = "DB_COOK_ENDGAME_ENG" },
 
-    -- Mid-tier Cooking (225-280)
+    -- Mid/Upper-tier Cooking (225-305)
+    [4603]   = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
+    [12206]  = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
+    [12207]  = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
+    [12208]  = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
+    [13754]  = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
+    [13758]  = { maxGrey = 305, rKey = "DB_COOK_ENDGAME",     rArg = "225-305" },
     [12037]  = { maxGrey = 280, rKey = "DB_COOK_MID",         rArg = "175-280" },
     [12204]  = { maxGrey = 280, rKey = "DB_COOK_MID",         rArg = "200-280" },
     [12205]  = { maxGrey = 280, rKey = "DB_COOK_MID",         rArg = "200-280" },
@@ -47,6 +43,7 @@ ns.COOKING_DB = {
     [8365]   = { maxGrey = 255, rKey = "DB_COOK_MID",         rArg = "175-255" },
     [21153]  = { maxGrey = 255, alwaysAH = true, rKey = "DB_COOK_MID_MANA",    rArg = "175-255" },
     [730]    = { maxGrey = 240, rKey = "DB_COOK_FOREVER_MID", rArg = "200-240 Briny Stew" },
+    [6362]   = { maxGrey = 230, rKey = "DB_COOK_MID",         rArg = "175-230" },
     [3731]   = { maxGrey = 230, rKey = "DB_COOK_MID",         rArg = "150-230" },
     [769]    = { maxGrey = 230, rKey = "DB_COOK_FOREVER_MID", rArg = "185-230 Paletusk" },
 
