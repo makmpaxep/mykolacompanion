@@ -1,6 +1,6 @@
 # 🏗️ Архітектура системи `MykolaCompanion` v5.1.0
 
-> Технічний устрій модульного WoW-аддона (**38** Lua-модулів + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
+> Технічний устрій модульного WoW-аддона (**41** Lua-модуль + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["38 Lua-модулів MykolaCompanion v5.1.0"]
+    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["41 Lua-модуль MykolaCompanion v5.1.0"]
     Core -->|"/reload, логаут, /mykolasync"| SV["WTF/.../SavedVariables/MykolaCompanion.lua + MykolaAccountData"]
     Core -->|"У грі: Оверлеї (Сумки / Уніфікований Банк / Персонаж / Торговець / Профи / Бари / Таланти N)"| PlayerUI["Підсвітка слотів, кутові мітки Шмоту/Їжі/Рецептів/Квестів, тултіпи ForeverItemsDB, MykolaTalentSidePanel"]
     Core -->|"Події TAXIMAP_OPENED + позиція гравця"| RouteEng["Core/RouteEngine.lua + Data/QuestRouteDB.lua"]
@@ -24,7 +24,7 @@ flowchart TD
 
 ---
 
-## 2. Структура файлів (`38` модулів у `.toc` + `Media/` + `tools/` + `docs/`)
+## 2. Структура файлів (`41` модуль у `.toc` + `Media/` + `tools/` + `docs/`)
 
 Усі Lua-модулі завантажуються у строгому порядку з [MykolaCompanion.toc](../MykolaCompanion.toc) через спільний неймспейс `local _, ns = ...` (це утримує кількість top-level `local` у межах `< 150`, глибоко нижче ліміту Lua 5.1 у `200`).
 
@@ -33,14 +33,15 @@ flowchart TD
 |---|---|
 | `Init.lua` | Версія `5.1.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, `Utf8Lower`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
-| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**887 ключів**) |
-| `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 14 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
+| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**961 ключ**) |
+| `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `ZONE_CHANGED_NEW_AREA`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 15 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolacrates`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
 
 ### Бази даних (`Data/`)
 | Файл | Призначення |
 |---|---|
 | `Data/CookingDB.lua` | **82** кулінарні інгредієнти WoW Forever у `COOKING_DB` (`maxGrey` до `365`, `raidFood = true` для `250–300+`, `alwaysAH`) + **5** `VENDOR_SPICES` |
 | `Data/ProfessionsDB.lua` | **38** книг бібліотеки Штормграду (`LIBRARY_BOOKS`), **6** квестових тригерів (`QUEST_PROTECTED`), **25** реагентів Інчанту (Тир 1–5 + `247786`), **12** позицій тканини (`TAILORING_CLOTH_DB`), **8** шовків/перлів (`PROTECTED_CRAFT_MATS`), **98** `ALWAYS_AUCTION_DB` (трава, руда, зливки, камені, шкіра, стихії, самоцвіти, риба) |
+| `Data/WaylaidCratesDB.lua` | Автономна база **30** ящиків *Waylaid Crates* (`Merchant's Favor`), усіх матеріалів та точок здачі `A`/`H` |
 | `Data/RecipesDB.lua` | **478** позицій реагентів (`REAGENT_SKILLS`) із точними проміжками кольорів для всіх професій, **174** `FOOD_EFFECTS` + **`FOOD_SKILL`** (мінімальний тир рецепта їжі для фільтрації за рівнем гравця), **48** `VENDOR_FILLERS` та **9** `ORE_TO_BARS` (згенеровані через `build_recipes_db.py`) |
 | `Data/TalentBuildsDB.lua` | Точні Forever `16001` дерева (`FOREVER_CLASS_TREE_IDS`, `FOREVER_CLASS_NODES` з `spellByNode`/`maxByNode`) і **32 куровані 51-очкові білди** для всіх **9 класів** |
 | `Data/QuestItemsDB.lua` | Автогенерована карта зв'язків предметів і квестів: **3,095** `QUEST_ITEM_LINKS` + **2,864** `QUEST_META` (фракція, рівень, повторюваність, RU/EN назва, ознака стартера), зібрана через `build_quest_db.py` (разом із `EXTRA_QUESTS` / `EXTRA_REPEATABLE` / `EXTRA_OBJECTIVES` / `LEARNED_OBJECTIVES`) |
@@ -55,6 +56,8 @@ flowchart TD
 | `Core/Professions.lua` | Зчитування живих професій через Forever `16001` API `GetProfessions()` / `GetProfessionInfo()` із фолбеком на `GetSkillLineInfo` і `MealbookChar` + локалізація `GetLocalizedProfName` / `GetProfTooltipLines` для компактної шапки |
 | `Core/ProfessionEngine.lua` | Оцінювач кольору скіл-апу (`EvalRuns`: `ORANGE > YELLOW > GREEN > FUTURE > NONE`), live-кеш `CaptureLiveProfessionRecipes()` (`C_TradeSkillUI`), профіль їжі (`CLASS_FOOD_PROFILES`, `EvaluateFoodForPlayer` з фільтром тиру `FOOD_SKILL` за рівнем гравця `GetMinFoodSkillForLevel`) і **аналізатор рецептів для всіх 9 класів/спеків/проф** (`EvaluateRecipeForPlayer`, `InvalidateRecipeCache` з перевіркою типу броні/зброї, магічних шкіл, `"Уже известно"` і фільтра `recipeOnlyOwnProfs`) |
 | `Core/ProfCalcEngine.lua` | Динамічний калькулятор прокачки 1–300 (`cur -> 300` або `1 -> 300`), вирахування проміжних заготовок і залишків у сумках+банку, `+20%` буфер, ціни `Auctionator` vs NPC, UA/RU/EN текстовий звіт (без кирилиці в EN) і 1-клік експорт в **`Auctionator.API.v1.CreateShoppingList`** |
+| `Core/WaylaidCratesEngine.lua` | Рейтинг **30** *Waylaid Crates* за ціною за 1 `Merchant's Favor` через живі ціни `Auctionator`, облік сумок+банку, текстовий план і експорт списку покупок в `Auctionator` |
+| `Core/CombatLogger.lua` | Безпечний авто-логер боїв (`LoggingCombat` + `advancedCombatLogging=1` із відкладенням під час бою) для `classic.warcraftlogs.com` і `foreverlogs.gg` |
 | `Core/BisEngine.lua` | Трекер Пре-Рейд (`P0`) та Фаза 1: Рейди + Т1 (`P1`) BiS (22 спеки з поділом Arms/Fury, автовизначення активного спеку + збереження вибору, перевірка надітого/сумок/банку з точним суфіксним зіставленням `DoesItemMatchBisUid` / `ownedByName`, локалізація UA/RU/EN) |
 | `Core/GearEngine.lua` | Оцінювач найкращої власної екіпіровки під Дуал-спек (`Active Spec` vs `Off-Spec`): сканує `CharacterFrame` (17 слотів), Сумки й Банк (варіант A: надіте+сумки конкурують напряму, банк підсвічується лише якщо кращий), розбирає Forever `ruRU`/`enUS` тултипи, враховує суфіксні BiS-бонуси, речі «на виріст» та дає `%` до надітого (`/mykola geardebug`) |
 | `Core/LockoutEngine.lua` | Акаунт-трекер КД (`MykolaAccountData`): рейдові КД (`P1/P2/P3/All`), `12` данжів Реалу Нижньої шахти (Східні королівства та Калімдор), КД крафтів Forever (Місячна тканина 95г, Трансмут 23–47г + кеш `TradeSkillUI`, Сільничка 71г, Снігороб 9000 23г) і тижневі квести |
@@ -76,7 +79,7 @@ flowchart TD
 | `UI/LockoutsPanel.lua` | Вкладка `LOCKOUTS` («КД», `/mykolacd`): акаунт-матриця твинків із перемикачем *Рейди* (фільтр фаз) / *Профи й Вікліки* / *Данжі (Реали Нижньої шахти по 2 материках)* + видалення твинків і ручне оновлення |
 | `UI/MainWindow.lua` | Головне вікно у стилі FDJ (`674x712` / `648x591` інсет, `8px` симетрія, плоскі бронзові кнопки `CreateFlatButton`, завжди видимий скролбар `AttachForeverScrollBar`, фіксований `CloseButton`) із **2 рядами ілюстрованих банерів `152x58`** (Ряд 1: `ITEMS` меню `VENDOR`/`AUCTION`/`KEEP`, `TAILS`, `PROFS`, `LOCKOUTS`; Ряд 2: `ROUTE`, `BARS`, `BUILDS`, `BIS`) та футером (`SETTINGS`, `[?]`, підсумок, `ШІ`, `Reload`), компактною шапкою професій, `Ctrl+ЛКМ` приміркою в Гардеробній, пошуком, фільтрами та taint-free ПКМ-меню |
 | `UI/MinimapButton.lua` | Перетягувана кнопка біля мінікарти з живим лічильником категорій і застарілих скілів у тултіпі |
-| `UI/BagOverlays.lua` | Кольорові рамки-бордери крафту + підсвітка спец-сумок (`showSpecBagTint`) + **верхній-лівий квадрат Найкращого Шмоту (`GearEngine`: Персонаж 17 слотів / Сумки / Банк, золота рамка «на виріст»), Їжі та Рецептів** + **нижній-лівий квадрат Квестів** у сумках, `ReagentBag 5`, Bagnon, `BankFrame`/`BankPanel` (`ScanBankChildren`, `/mykola bankdebug`) і `MerchantFrame` + підказки в тултіпах (38 книг бібліотеки, енциклопедія `AppendForeverTooltip`, `AppendGearSpecTooltip` + тег `[Залишити]`, `AppendRecipeTooltip`, вердикт `Диз vs Аук vs Вендор`) та якір тултипів біля курсора `GameTooltip_SetDefaultAnchor` (`/mykola cursor`) |
+| `UI/BagOverlays.lua` | Кольорові рамки-бордери крафту + підсвітка спец-сумок (`showSpecBagTint`) + **верхній кут (`markerCorner`: `TOPRIGHT` за замовчуванням / `TOPLEFT`) Найкращого Шмоту (`GearEngine`: Персонаж 17 слотів / Сумки / Банк, золота рамка «на виріст»), Їжі та Рецептів** + **нижній-лівий квадрат Квестів** у сумках, `ReagentBag 5`, `BankFrame`/`BankPanel` (`ScanBankChildren`, `/mykola bankdebug`), `MerchantFrame` та ізольованих адаптерах **Bagnon / Combuctor, Baganator, ElvUI Bags** + підказки в тултіпах (38 книг бібліотеки, енциклопедія `AppendForeverTooltip`, `AppendWaylaidCrateTooltip`, `AppendGearSpecTooltip` + тег `[Залишити]`, `AppendRecipeTooltip`, вердикт `Диз vs Аук vs Вендор`) та якір тултипів біля курсора `GameTooltip_SetDefaultAnchor` (`/mykola cursor`) |
 | `UI/ProfessionBadges.lua` | Бейджі `Сумки` / `Банк` + кількість можливих крафтів і **квадратики спеку праворуч у найсильнішого рецепта категорії (`BuildSpecWinnerMap`, `showProfListSpecMarks`)** прямо в списку рецептів `Blizzard_Professions` |
 | `UI/BarOverlays.lua` | Червоно-оранжеві рамки та стрілка апгрейду (і фіолетовий маркер `M` для макросів) на панелях Blizzard / Bartender4 / ElvUI / Dominos + поради в `TooltipDataProcessor` |
 | `UI/TalentOverlays.lua` | Інтеграція в `Blizzard_PlayerSpells`: верхня смужка `MykolaTalentAdvisorBar`, права панель `MykolaTalentSidePanel` (`296px`, іконки білдів `30x30`, кроків `26x26`, шрифти `11–14pt`), меню білдів, модал імпорту `v2`, підсвітка рангів `cur/target` і тегів `NEXT` прямо на дереві |

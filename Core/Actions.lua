@@ -166,7 +166,7 @@ function ns.PullCategoryFromBank(targetBucket, onlyBooks, selectedIDs)
         print(ns.L("PREFIX_ERR") .. ns.L("ERR_COMBAT_LOCKED"))
         return
     end
-    if not (BankFrame and BankFrame:IsShown()) then
+    if not (ns.IsBankOpen and ns.IsBankOpen()) then
         print(ns.L("PREFIX_ERR") .. ns.L("ERR_BANK_CLOSED"))
         return
     end
@@ -239,7 +239,7 @@ function ns.DepositCategoryToBank(targetBucket, selectedIDs)
         print(ns.L("PREFIX_ERR") .. ns.L("ERR_COMBAT_LOCKED"))
         return
     end
-    if not (BankFrame and BankFrame:IsShown()) then
+    if not (ns.IsBankOpen and ns.IsBankOpen()) then
         print(ns.L("PREFIX_ERR") .. ns.L("ERR_BANK_CLOSED"))
         return
     end
@@ -303,7 +303,7 @@ function ns.SellVendorJunk(selectedIDs)
         return
     end
     if ClearCursor then ClearCursor() end
-    if BankFrame and BankFrame:IsShown() then
+    if ns.IsBankOpen and ns.IsBankOpen() then
         print(ns.L("PREFIX_ERR") .. ns.L("ERR_BANK_AND_VEND"))
         return
     end

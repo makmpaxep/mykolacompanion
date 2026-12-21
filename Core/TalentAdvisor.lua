@@ -88,6 +88,16 @@ function ns.GetBuildIcon(build)
     return ns.GetSpellIconTexture(spID)
 end
 
+local function GetCustomByClassStore()
+    if type(MykolaAccountData) ~= "table" then
+        MykolaAccountData = {}
+    end
+    if type(MykolaAccountData.customTalentBuilds) ~= "table" then
+        MykolaAccountData.customTalentBuilds = {}
+    end
+    return MykolaAccountData.customTalentBuilds
+end
+
 local function EnsureTalentStore()
     if type(MykolaCharacterData) ~= "table" then
         MykolaCharacterData = {}
@@ -98,8 +108,26 @@ local function EnsureTalentStore()
     local tb = MykolaCharacterData.talentBuilds
     if type(tb.selectedBySpec) ~= "table" then tb.selectedBySpec = {} end
     if type(tb.previewByClass) ~= "table" then tb.previewByClass = {} end
-    if type(tb.customByClass)  ~= "table" then tb.customByClass  = {} end
-    return tb
+    local acctCustom = GetCustomByClassStore()
+    if type(tb.customByClass) == "table" and next(tb.customByClass) ~= nil then
+        for cls, list in pairs(tb.customByClass) do
+            if type(list) == "table" then
+                acctCustom[cls] = acctCustom[cls] or {}
+                local seen = {}
+                for _, ex in ipairs(acctCustom[cls]) do
+                    if ex and ex.id then seen[ex.id] = true end
+                end
+                for _, oldB in ipairs(list) do
+                    if oldB and oldB.id and not seen[oldB.id] then
+                        table.insert(acctCustom[cls], oldB)
+                        seen[oldB.id] = true
+                    end
+                end
+            end
+        end
+        tb.customByClass = {}
+    end
+    return tb, acctCustom
 end
 
 function ns.GetPlayerClassFile()
@@ -156,13 +184,13 @@ function ns.GetTalentDisplayInfo(classFile, nodeID, liveInfo)
 end
 
 function ns.GetBuildsForClass(classFile)
-    local tb = EnsureTalentStore()
+    local _, acctCustom = EnsureTalentStore()
     local list = {}
     local presets = (ns.TALENT_BUILDS and ns.TALENT_BUILDS[classFile]) or {}
     for _, b in ipairs(presets) do
         table.insert(list, b)
     end
-    local custom = tb.customByClass[classFile]
+    local custom = acctCustom[classFile]
     if type(custom) == "table" then
         for _, c in ipairs(custom) do
             table.insert(list, c)
@@ -364,11 +392,11 @@ function ns.ImportCustomBuild(rawInput, targetClass, customName)
             parsed.customTitle = trimmed .. " (" .. parsed.split .. ")"
         end
     end
-    local tb = EnsureTalentStore()
-    local arr = tb.customByClass[parsed.classFile]
+    local _, acctCustom = EnsureTalentStore()
+    local arr = acctCustom[parsed.classFile]
     if type(arr) ~= "table" then
         arr = {}
-        tb.customByClass[parsed.classFile] = arr
+        acctCustom[parsed.classFile] = arr
     end
     local replaced = false
     for idx, existing in ipairs(arr) do
@@ -386,8 +414,8 @@ function ns.ImportCustomBuild(rawInput, targetClass, customName)
 end
 
 function ns.DeleteCustomBuild(classFile, buildID)
-    local tb = EnsureTalentStore()
-    local arr = tb.customByClass[classFile]
+    local _, acctCustom = EnsureTalentStore()
+    local arr = acctCustom[classFile]
     if type(arr) ~= "table" then return end
     for i = #arr, 1, -1 do
         if arr[i].id == buildID then
@@ -405,7 +433,7 @@ function ns.DeleteCustomBuild(classFile, buildID)
     if ns.RefreshTalentOverlays then ns.RefreshTalentOverlays() end
 end
 
-function ns.ExportBuildToUrl(build)
+function ns.ExportBuildToCode(build)
     if not (build and build.nodes and ns.FOREVER_CLASS_NODES) then return "" end
     local clsData = ns.FOREVER_CLASS_NODES[build.classFile]
     if not (clsData and clsData.trees) then return "" end
@@ -427,7 +455,11 @@ function ns.ExportBuildToUrl(build)
     else
         body = sub[1] .. "-" .. sub[2] .. "-" .. sub[3]
     end
-    return "https://www.wowhead.com/forever/talent-calc/" .. string.lower(build.classFile) .. "/v2" .. body .. "_t0"
+    return "v2" .. body .. "_t0"
+end
+
+function ns.ExportBuildToUrl(build)
+    return ns.ExportBuildToCode(build)
 end
 
 local function ReadLiveTreeState(classFile)
@@ -478,6 +510,30 @@ local function ReadLiveTreeState(classFile)
         if okU and type(p) == "number" then unspentPts = p end
     end
     return liveByNode, spentTotal, unspentPts, true
+end
+
+function ns.ExportCurrentTalentsToCode(classFile)
+    local cls = classFile or ns.GetPlayerClassFile()
+    if cls ~= ns.GetPlayerClassFile() then return "" end
+    local liveByNode, spentTotal = ReadLiveTreeState(cls)
+    if not spentTotal or spentTotal <= 0 then return "" end
+    local nodes = {}
+    for nid, info in pairs(liveByNode) do
+        if info and (info.cur or 0) > 0 then
+            nodes[nid] = info.cur
+        end
+    end
+    if not next(nodes) then return "" end
+    return ns.ExportBuildToCode({ classFile = cls, nodes = nodes })
+end
+
+function ns.SaveCurrentTalentsAsBuild(customName)
+    local cls = ns.GetPlayerClassFile()
+    local code = ns.ExportCurrentTalentsToCode(cls)
+    if not code or code == "" then
+        return nil, "TALENT_SAVE_EMPTY"
+    end
+    return ns.ImportCustomBuild(code, cls, customName)
 end
 
 function ns.EvaluateTalentPlan(classFileOverride, buildIDOverride)

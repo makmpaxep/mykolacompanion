@@ -24,7 +24,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **38** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`887`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,178` / `ProfLevelingDB` `117`/`151` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор аддона** (`.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`961`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```

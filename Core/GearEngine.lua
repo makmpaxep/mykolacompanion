@@ -1155,8 +1155,7 @@ local function CollectPool(activeSpec, offSpec, classFile, playerLevel)
             end
         end
 
-        local bf = rawget(_G, "BankFrame")
-        if bf and bf.IsShown and bf:IsShown() then
+        if ns.IsBankOpen and ns.IsBankOpen() then
             local bankBags = ns.GetBankBagIDs and ns.GetBankBagIDs() or {}
             for _, bag in ipairs(bankBags) do
                 local okN, n = pcall(getNumSlots, bag)

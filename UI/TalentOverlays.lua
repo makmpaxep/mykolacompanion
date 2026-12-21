@@ -616,10 +616,28 @@ function ns.ShowTalentImportModal(defaultClass, onImportedCallback, prefillText)
         f.nameLbl = nameLbl
 
         local nameBox = CreateFrame("EditBox", "MykolaTalentImportName", f, "InputBoxTemplate")
-        nameBox:SetSize(250, 20)
+        nameBox:SetSize(196, 20)
         nameBox:SetPoint("LEFT", nameLbl, "RIGHT", 8, 0)
         nameBox:SetAutoFocus(false)
         f.nameBox = nameBox
+
+        local btnFillCur = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        btnFillCur:SetSize(140, 20)
+        btnFillCur:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+        btnFillCur:SetPoint("TOP", nameBox, "TOP", 0, 0)
+        btnFillCur:SetScript("OnClick", function()
+            local cls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or f._targetClass
+            local code = ns.ExportCurrentTalentsToCode and ns.ExportCurrentTalentsToCode(cls) or ""
+            if not code or code == "" then
+                f.statusLbl:SetText("|cffffaa44" .. ns.L("TALENT_SAVE_EMPTY") .. "|r")
+                return
+            end
+            f._targetClass = cls
+            f.codeBox:SetText(code)
+            f.statusLbl:SetText("")
+            f.nameBox:SetFocus()
+        end)
+        f.btnFillCurrent = btnFillCur
 
         local codeLbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         codeLbl:SetPoint("TOPLEFT", 12, -88)
@@ -692,13 +710,18 @@ function ns.ShowTalentImportModal(defaultClass, onImportedCallback, prefillText)
     importFrame.codeLbl:SetText(ns.L("TALENT_IMPORT_CODE_LBL"))
     importFrame.btnApply:SetText(ns.L("TALENT_IMPORT_APPLY"))
     importFrame.btnCancel:SetText(ns.L("EXP_CLOSE"))
+    if importFrame.btnFillCurrent then
+        importFrame.btnFillCurrent:SetText(ns.L("TALENT_BTN_USE_CURRENT"))
+    end
     importFrame.nameBox:SetText("")
     importFrame.codeBox:SetText(prefillText or "")
     importFrame.statusLbl:SetText("")
     importFrame:Show()
-    importFrame.codeBox:SetFocus()
     if prefillText and prefillText ~= "" then
+        importFrame.codeBox:SetFocus()
         importFrame.codeBox:HighlightText()
+    else
+        importFrame.codeBox:SetFocus()
     end
 end
 

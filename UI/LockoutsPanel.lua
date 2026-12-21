@@ -514,7 +514,7 @@ function ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
         pane.refreshScroll = refreshScroll
     end
 
-    local bRef = ns.CreateFlatButton(inset, 312, 26, "GREEN")
+    local bRef = ns.CreateFlatButton(inset, 205, 26, "GREEN")
     bRef:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bRef:SetScript("OnClick", function()
         if RequestRaidInfo then pcall(RequestRaidInfo) end
@@ -525,7 +525,34 @@ function ns.CreateLockoutsPane(f, inset, SetBtnTooltip)
     bRef:Hide()
     f.btnLockRefresh = bRef
 
-    local bRem = ns.CreateFlatButton(inset, 312, 26, "RED")
+    local bLog = ns.CreateFlatButton(inset, 206, 26, "DEFAULT")
+    bLog:SetPoint("LEFT", bRef, "RIGHT", 8, 0)
+    bLog:SetScript("OnClick", function()
+        if ns.ToggleCombatLoggingManual then
+            ns.ToggleCombatLoggingManual()
+        end
+    end)
+    bLog:SetScript("OnEnter", function(self)
+        local active = ns.IsCombatLoggingActive and ns.IsCombatLoggingActive()
+        local adv = ns.IsAdvancedCombatLogEnabled and ns.IsAdvancedCombatLogEnabled()
+        local s = ns.EnsureSettings()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(ns.L("LOCK_TIP_LOG_TITLE"), 1, 0.85, 0.25)
+        GameTooltip:AddLine(ns.L(active and "LOCK_TIP_LOG_STATE_ON" or "LOCK_TIP_LOG_STATE_OFF"),
+            active and 1.0 or 0.72, active and 0.35 or 0.80, active and 0.30 or 0.72, true)
+        GameTooltip:AddLine(ns.L("LOCK_TIP_LOG_ADV", adv and "ON" or "OFF"),
+            adv and 0.45 or 1.0, adv and 0.92 or 0.65, adv and 0.55 or 0.30, true)
+        GameTooltip:AddLine(ns.L("LOCK_TIP_LOG_AUTO",
+            s.autoCombatLogRaid and "ON" or "OFF",
+            s.autoCombatLogDungeons and "ON" or "OFF"), 0.82, 0.88, 0.96, true)
+        GameTooltip:AddLine(ns.L("LOCK_TIP_LOG_PATH"), 0.65, 0.65, 0.65, true)
+        GameTooltip:Show()
+    end)
+    bLog:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bLog:Hide()
+    f.btnLockCombatLog = bLog
+
+    local bRem = ns.CreateFlatButton(inset, 205, 26, "RED")
     bRem:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bRem:SetScript("OnClick", function(self)
         local chars = ns.GetLockoutCharacters and ns.GetLockoutCharacters() or {}
@@ -559,7 +586,7 @@ end
 
 function ns.ApplyLockoutsFonts(f)
     if not (f and ns.ApplyFont) then return end
-    for _, btn in ipairs({ f.btnLockRaids, f.btnLockDungeons, f.btnLockProfs, f.btnLockRefresh, f.btnLockRemoveAlt }) do
+    for _, btn in ipairs({ f.btnLockRaids, f.btnLockDungeons, f.btnLockProfs, f.btnLockRefresh, f.btnLockCombatLog, f.btnLockRemoveAlt }) do
         if btn then ns.ApplyFont(btn, "TAB") end
     end
     if f.lockResetText then ns.ApplyFont(f.lockResetText, "SMALL") end
@@ -632,6 +659,13 @@ function ns.RefreshLockoutsPane(f)
     end
 
     if f.btnLockRefresh then f.btnLockRefresh:SetText(ns.L("LOCK_BTN_REFRESH")) end
+    if f.btnLockCombatLog then
+        local logOn = ns.IsCombatLoggingActive and ns.IsCombatLoggingActive()
+        f.btnLockCombatLog:SetText(ns.L(logOn and "LOCK_BTN_LOG_ON" or "LOCK_BTN_LOG_OFF"))
+        if ns.SetButtonVariant then
+            ns.SetButtonVariant(f.btnLockCombatLog, logOn and "RED" or "DEFAULT")
+        end
+    end
     if f.btnLockRemoveAlt then f.btnLockRemoveAlt:SetText(ns.L("LOCK_BTN_REMOVE_ALT")) end
 
     local pane = f.lockoutsPane

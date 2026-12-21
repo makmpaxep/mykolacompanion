@@ -257,6 +257,14 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
         return b, r, false, ahPrice, false, DIFF.NONE, ev
     end
 
+    -- 7b. Protected WoW Forever Waylaid Crates (Merchant's Favor — never auto-vendor!)
+    local wc = ns.WAYLAID_CRATE_BY_ID and ns.WAYLAID_CRATE_BY_ID[id]
+    if wc then
+        local base = ns.L("REASON_WAYLAID_CRATE", wc.favor or 0)
+        local b, r, ev = DecideAuctionOrVendor(id, count, vendorPrice, ahPrice, true, base)
+        return b, r, false, ahPrice, false, DIFF.NONE, ev
+    end
+
     -- 8. Any other known Trade Goods reagent (classID == 7) from RecipesDB that player outgrew or doesn't own the prof for
     -- SAFETY: Strictly require classID == 7 (Tradegoods) so consumables (potions/lures/bandages), gear, bags & recipes are NEVER touched!
     local isTradeGood = (entry.classID == 7) or (Enum and Enum.ItemClass and entry.classID == Enum.ItemClass.Tradegoods)
@@ -383,7 +391,7 @@ function ns.CollectCategorizedView()
 
     AddEntries(ns.ScanBagsDetailed(), "BAG", false)
 
-    if BankFrame and BankFrame:IsShown() then
+    if ns.IsBankOpen and ns.IsBankOpen() then
         AddEntries(ns.ScanBankDetailed(), "BANK", false)
     elseif MykolaCharacterData and type(MykolaCharacterData.bankItems) == "table" then
         local cachedBank = {}

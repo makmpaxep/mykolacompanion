@@ -23,14 +23,17 @@ Data\QuestRouteDB.lua
 Data\ForeverItemsDB.lua
 Data\PreBisDB.lua
 Data\ProfLevelingDB.lua
+Data\WaylaidCratesDB.lua
 Core\Professions.lua
 Core\ProfessionEngine.lua
 Core\ProfCalcEngine.lua
+Core\WaylaidCratesEngine.lua
 Core\QuestEngine.lua
 Core\RouteEngine.lua
 Core\BisEngine.lua
 Core\GearEngine.lua
 Core\LockoutEngine.lua
+Core\CombatLogger.lua
 Core\Scanner.lua
 Core\Snapshot.lua
 Core\Classifier.lua

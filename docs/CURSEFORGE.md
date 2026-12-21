@@ -2,7 +2,7 @@
 
 > **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`887` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`961` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -16,7 +16,7 @@
 | **`Auctionator`** | **Optional (Recommended)** | Enables live Auction House net-profit calculations (`-5%` AH cut + deposit risk), **Disenchant vs Auction vs Vendor** gear verdicts, live prices in the 1–300 Profession Calculator, and **1-click Shopping List creation** (`CreateShoppingList`). |
 | **`Mealbook` / `OpenMap` / `OpenXP`** | **Optional (Silent Fallback)** | Automatically bootstraps already-discovered flight paths (`OpenMapCharDB` / `OpenXPCharDB`) and fallback cooking rank (`MealbookChar`) if installed. |
 
-Compatible with **Blizzard default bags/bars**, **Bagnon**, **Bartender4**, **ElvUI**, **Dominos**, and WoW Forever's unified `16001` Bank & **5th Reagent Bag**.
+Compatible with **Blizzard default bags/bars**, **Bagnon / Combuctor (`BagBrother`)**, **Baganator** (official API), **ElvUI Bags**, **Bartender4**, **Dominos**, and WoW Forever's unified `16001` Bank & **5th Reagent Bag** (isolated adapters — offline/cached alt banks stay clean). If using **TipTac / ElvUI Tooltip**, leave **Cursor Tooltip** off in Settings; Pawn & talent overlays can be toggled individually.
 
 ---
 
@@ -70,24 +70,26 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ### 6. 🌟 WoW Forever Talent Builds Advisor (`BUILDS` & `N`)
 * Includes **32 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
-* Adds an embedded top advisor bar in `PlayerSpellsFrame`, a high-readability right-side drawer (`MykolaTalentSidePanel`) with spell/spec icons and tooltips, `cur/target` + **`NEXT`** overlays directly on talent nodes, and full **Forever `v2` talent string / URL import & export**.
+* Adds an embedded top advisor bar in `PlayerSpellsFrame`, a high-readability right-side drawer (`MykolaTalentSidePanel`) with spell/spec icons and tooltips, `cur/target` + **`NEXT`** overlays directly on talent nodes, and **account-wide custom builds** (**Save My Build** / **Use Current**) with clean **Forever `v2` talent code import & export**.
 
-### 7. 🧪 1–300 Profession Leveling & Auctionator Shopping List (`PROFS`)
-* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `117` reagents & `151` steps).
+### 7. 🧪 1–300 Profession Leveling, Waylaid Crates & Auctionator Shopping List (`PROFS`)
+* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `117` reagents & `152` steps).
 * Calculates dynamic needs from your current profession skill (`cur -> 300`) or `1 -> 300`, accounts for intermediate crafted materials (`made along the way`), subtracts bags/Reagent Bag/bank stock, toggles `+20%` RNG buffer, and separates NPC vendor costs from live **Auctionator** totals.
-* **Send to Auctionator (1 Click):** exports all missing AH reagents directly into a dedicated **Auctionator Shopping List** (`Mykola: Prof (from->to)`) with exact quantities, or copies a clean formatted plan via `ExportModal`.
+* **Waylaid Crates (Merchant's Favor) Sub-Tab (`/mykolacrates`):** ranks all **30** crates by live Auctionator cost per Favor (with material-first rows, `All / Large 30–40 / In Bags` filters, target Favor goal, bags/bank deduction, live crate tooltips, turn-in NPC coords, and full `VENDOR` protection).
+* **Send to Auctionator (1 Click):** exports missing leveling reagents or the selected crate + best material directly into a dedicated **Auctionator Shopping List** with exact quantities, or copies a clean formatted plan via `ExportModal`.
 
-### 8. 🔒 Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`)
+### 8. 🔒 Account-Wide Lockouts, Undermine Reals, Craft CDs & Auto Combat Logger (`LOCKOUTS`)
 * Cross-alt matrix saved in `MykolaAccountData` for every character you log in on:
   * **Raids tab:** tracks saved Raid lockouts across all alts with a **Phase filter (`P1 / P2 / P3 / All`)** + exact reset countdowns.
   * **Dungeons & Prof CDs / Weeklies:** tracks the **12 daily Undermine Real dungeons** split cleanly across **Eastern Kingdoms & Kalimdor** (*ForeverDungeonJournal*), Forever crafting cooldowns (**Mooncloth 95h**, **Transmute 23–47h**, **Salt Shaker 71h**, **Snowmaster 9000 23h**), and weekly quests.
+  * **Auto Combat Logger (`classic.warcraftlogs.com` / `foreverlogs.gg`):** opt-in toggles in `SETTINGS` for **Raids** and **5-man Dungeons** (never battlegrounds/arenas), auto-enables `advancedCombatLogging=1` outside combat, and adds a live **`REC` manual toggle button** in `LOCKOUTS` (`/mykola log`).
 
 ### 9. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
 * Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,228` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
 ### 10. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)
-* **Settings (`/mykolasettings`):** **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, **Open on last used tab** (`rememberLastTab`), cursor tooltip anchoring, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap toggle, Forever/Disenchant/Overlay toggles, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and a selectable **GitHub** copy-box.
+* **Settings (`/mykolasettings`):** **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, **Open on last used tab** (`rememberLastTab`), **Square Corner switcher** (`Top-Right` default / `Top-Left`, avoids Pawn arrows), **Auto Combat Log toggles** (Raids / 5-man Dungeons), cursor tooltip anchoring, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap toggle, Forever/Disenchant/Overlay toggles, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and a selectable **GitHub** copy-box.
 * **Color Legend & FAQ (`[?]` / `/mykolafaq`):** live rendered slot swatches showing every corner marker, border, rim, and bag tint side-by-side, Q&A nuances, and the full hotkeys & slash-command cheatsheet.
 
 ### 11. 🤖 Zero-Dependency AI Telemetry Bridge (`ExportModal`)
@@ -100,8 +102,9 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 | Command | Action |
 |---|---|
-| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `cd`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
-| `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & AH Cost Calculator (`PROFS`) |
+| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
+| `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & Waylaid Crates (`PROFS`) |
+| `/mykolacrates`, `/ящики`, `/скрині` | Open Waylaid Crates (Merchant's Favor) AH calculator (`PROFS`) |
 | `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid & Phase 1 BiS Gear Tracker (`BIS`) |
 | `/mykolacd`, `/кд`, `/локи` | Open Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`) |
 | `/mykolafaq`, `/справка`, `/довідка` | Open Visual Color Legend, FAQ & Controls Cheatsheet (`[?]`) |

@@ -8,6 +8,12 @@ local EDGE = 2
 local FRAMES_MAX = 13
 local BANK_SLOTS = 28
 local BAG_ADDON_PREFIXES = { "BagnonContainerItem", "BagnonItemSlot", "BagnonBankItem" }
+local addonAdapters = {
+    bagnonHooked     = {},
+    bagnonButtons    = setmetatable({}, { __mode = "k" }),
+    baganatorInit    = false,
+    elvHooked        = false,
+}
 
 local hooksInstalled = false
 local hookedBankObjs = {}
@@ -290,14 +296,27 @@ local function ApplyBorderColor(overlay, color)
     end
 end
 
--- Shared corner-square factory: TOPLEFT = food/cooking, BOTTOMLEFT = quest tails (leaves TOPRIGHT for Leveldon, BOTTOMRIGHT for stack counts)
+-- Shared corner-square factory: food/cooking/recipes use configurable TOPRIGHT/TOPLEFT, quest tails stay BOTTOMLEFT
+local function GetMarkerCorner()
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    return (s and s.markerCorner == "TOPLEFT") and "TOPLEFT" or "TOPRIGHT"
+end
+
 local function GetOrCreateCornerMarker(btn, propName, point, offX, offY)
     local c = btn[propName]
-    if c then return c end
+    if c then
+        if c._pt ~= point then
+            c:ClearAllPoints()
+            c:SetPoint(point, btn, point, offX, offY)
+            c._pt = point
+        end
+        return c
+    end
 
     c = CreateFrame("Frame", nil, btn)
     c:SetSize(10, 10)
     c:SetPoint(point, btn, point, offX, offY)
+    c._pt = point
     if c.SetFrameLevel and btn.GetFrameLevel then
         c:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 15)
     end
@@ -341,13 +360,23 @@ local function CreateGearSquare(parent, offX)
     return sq
 end
 
-local function GetOrCreateGearMarker(btn)
+local function GetOrCreateGearMarker(btn, point)
+    local pt = point or GetMarkerCorner()
+    local ox = (pt == "TOPRIGHT") and -1 or 1
     local gc = btn._mykolaGearCorner
-    if gc then return gc end
+    if gc then
+        if gc._pt ~= pt then
+            gc:ClearAllPoints()
+            gc:SetPoint(pt, btn, pt, ox, -1)
+            gc._pt = pt
+        end
+        return gc
+    end
 
     gc = CreateFrame("Frame", nil, btn)
     gc:SetSize(20, 10)
-    gc:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    gc:SetPoint(pt, btn, pt, ox, -1)
+    gc._pt = pt
     if gc.SetFrameLevel and btn.GetFrameLevel then
         gc:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 15)
     end
@@ -496,14 +525,16 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         existing:Hide()
     end
 
-    -- 2. Independent Top-Left square for class/spec-relevant food, cooking ingredients, OR unlearned useful recipes
+    -- 2. Independent corner square (TOPRIGHT default / TOPLEFT option) for class/spec-relevant food, cooking, OR unlearned recipes
+    local mCorner = GetMarkerCorner()
+    local mOffX = (mCorner == "TOPRIGHT") and -1 or 1
     local shownFood = false
     if enabled and not equipSlot and showFood and ns.EvaluateFoodForPlayer then
         local foodEval = ns.EvaluateFoodForPlayer(itemID)
         local fColor = foodEval and foodEval.tier and foodEval.tier > (F_TIER and F_TIER.NONE or 0)
             and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[foodEval.tier]
         if fColor then
-            local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", "TOPLEFT", 1, -1)
+            local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", mCorner, mOffX, -1)
             fc.fill:SetColorTexture(fColor[1], fColor[2], fColor[3], fColor[4] or 1.0)
             fc:Show()
             activeFoodCorners[fc] = true
@@ -519,7 +550,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
             local rColor = recEval and recEval.tier and recEval.tier > (F_TIER and F_TIER.NONE or 0)
                 and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[recEval.tier]
             if rColor then
-                local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", "TOPLEFT", 1, -1)
+                local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", mCorner, mOffX, -1)
                 fc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
                 fc:Show()
                 activeFoodCorners[fc] = true
@@ -559,15 +590,30 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         local gMark = ns.GetGearMarkForSlot(gBag, gSlot, equipSlot)
         local gCols = ns.GEAR_SPEC_COLORS
         if gMark and gCols and (gMark.active or gMark.off) then
-            local gc = GetOrCreateGearMarker(btn)
+            local gc = GetOrCreateGearMarker(btn, mCorner)
+            gc.c1:ClearAllPoints()
+            gc.c2:ClearAllPoints()
             if gMark.active and gMark.off then
+                if mCorner == "TOPRIGHT" then
+                    gc.c1:SetPoint("TOPRIGHT", gc, "TOPRIGHT", -10, 0)
+                    gc.c2:SetPoint("TOPRIGHT", gc, "TOPRIGHT", 0, 0)
+                else
+                    gc.c1:SetPoint("TOPLEFT", gc, "TOPLEFT", 0, 0)
+                    gc.c2:SetPoint("TOPLEFT", gc, "TOPLEFT", 10, 0)
+                end
                 ApplyGearSquare(gc.c1, gCols.ACTIVE, gMark.activeFuture)
                 ApplyGearSquare(gc.c2, gCols.OFF, gMark.offFuture)
-            elseif gMark.active then
-                ApplyGearSquare(gc.c1, gCols.ACTIVE, gMark.activeFuture)
-                gc.c2:Hide()
             else
-                ApplyGearSquare(gc.c1, gCols.OFF, gMark.offFuture)
+                if mCorner == "TOPRIGHT" then
+                    gc.c1:SetPoint("TOPRIGHT", gc, "TOPRIGHT", 0, 0)
+                else
+                    gc.c1:SetPoint("TOPLEFT", gc, "TOPLEFT", 0, 0)
+                end
+                if gMark.active then
+                    ApplyGearSquare(gc.c1, gCols.ACTIVE, gMark.activeFuture)
+                else
+                    ApplyGearSquare(gc.c1, gCols.OFF, gMark.offFuture)
+                end
                 gc.c2:Hide()
             end
             gc:Show()
@@ -855,10 +901,23 @@ function ns.RefreshBagOverlays()
     local hasAddonBtns = rawget(_G, BAG_ADDON_PREFIXES[1] .. "1")
         or rawget(_G, BAG_ADDON_PREFIXES[2] .. "1")
         or rawget(_G, BAG_ADDON_PREFIXES[3] .. "1")
+    local elvBags = rawget(_G, "ElvUI_ContainerFrame")
+    local elvBank = rawget(_G, "ElvUI_BankContainerFrame")
+    local elvOpen = (elvBags and elvBags.IsShown and elvBags:IsShown())
+        or (elvBank and elvBank.IsShown and elvBank:IsShown())
+    local hasBagnonLive = false
+    for btn in pairs(addonAdapters.bagnonButtons) do
+        if btn and btn.IsShown and btn:IsShown() then
+            hasBagnonLive = true
+            break
+        end
+    end
     local anyOpen = (combined and combined:IsShown())
         or (bankFrame and bankFrame:IsShown())
         or (accountBank and accountBank:IsShown())
         or (activeShowGear and charFrame and charFrame:IsShown())
+        or elvOpen
+        or hasBagnonLive
         or hasAddonBtns
     if not anyOpen then
         for i = 1, maxFrames do
@@ -949,17 +1008,79 @@ function ns.RefreshBagOverlays()
         ScanBankChildren(accountBank, mainBank, profRanks, enabled, showFood, {}, 0)
     end
 
-    -- Support popular bag addons if installed
-    for _, prefix in ipairs(BAG_ADDON_PREFIXES) do
-        if rawget(_G, prefix .. "1") then
-            for j = 1, 240 do
-                local btn = rawget(_G, prefix .. j)
-                if not btn then break end
-                if btn:IsShown() then
-                    UpdateButton(btn, nil, profRanks, enabled, showFood)
+    -- Isolated adapters for popular bag addons (zero impact on Blizzard bags/bank)
+    if next(addonAdapters.bagnonButtons) ~= nil then
+        for btn in pairs(addonAdapters.bagnonButtons) do
+            if btn and btn.IsShown and btn:IsShown() then
+                local isCached = false
+                if type(btn.IsCached) == "function" then
+                    local okC, cVal = pcall(btn.IsCached, btn)
+                    isCached = okC and (cVal == true)
+                end
+                if isCached then
+                    if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
+                    if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
+                    if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
+                    if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
+                    if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+                else
+                    local bBag = (type(btn.GetBag) == "function" and SafeCallNum(btn, "GetBag"))
+                        or (type(btn.bag) == "number" and btn.bag)
+                    local bSlot = SafePosNum(btn, "GetID")
+                    if type(bBag) == "number" and bSlot then
+                        UpdateButton(btn, bBag, profRanks, enabled, showFood)
+                    else
+                        if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
+                        if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
+                        if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
+                        if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
+                        if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+                    end
                 end
             end
         end
+    else
+        for _, prefix in ipairs(BAG_ADDON_PREFIXES) do
+            if rawget(_G, prefix .. "1") then
+                for j = 1, 240 do
+                    local btn = rawget(_G, prefix .. j)
+                    if not btn then break end
+                    if btn:IsShown() then
+                        UpdateButton(btn, nil, profRanks, enabled, showFood)
+                    end
+                end
+            end
+        end
+    end
+
+    if elvBags and elvBags.IsShown and elvBags:IsShown() then
+        local bagList = ns.GetBagIDs and ns.GetBagIDs() or { 0, 1, 2, 3, 4, 5 }
+        for _, b in ipairs(bagList) do
+            for s = 1, 40 do
+                local btn = rawget(_G, "ElvUI_ContainerFrameBag" .. b .. "Slot" .. s)
+                if not btn then break end
+                if btn:IsShown() then
+                    UpdateButton(btn, b, profRanks, enabled, showFood)
+                end
+            end
+        end
+    end
+    if elvBank and elvBank.IsShown and elvBank:IsShown() then
+        local bankBags = ns.GetBankBagIDs and ns.GetBankBagIDs() or { -1, 6, 7, 8, 9, 10, 11 }
+        for _, b in ipairs(bankBags) do
+            for s = 1, 98 do
+                local btn = rawget(_G, "ElvUI_BankContainerFrameBag" .. b .. "Slot" .. s)
+                if not btn then break end
+                if btn:IsShown() then
+                    UpdateButton(btn, b, profRanks, enabled, showFood)
+                end
+            end
+        end
+    end
+
+    local bgn = rawget(_G, "Baganator")
+    if bgn and bgn.API and type(bgn.API.RequestItemButtonsRefresh) == "function" then
+        pcall(bgn.API.RequestItemButtonsRefresh)
     end
 end
 
@@ -1128,6 +1249,35 @@ local function AppendForeverTooltip(tooltip, itemID)
                 tooltip:AddLine(ns.L("PREFIX") .. facTag .. tagCol .. "[" .. ns.L("FOREVER_TAG_STARTER") .. "]|r " .. ns.L("FI_STARTER_SIMPLE", qTitle, fi.q, lvlPart), r, g, b, true)
             end
         end
+    end
+end
+
+local function AppendWaylaidCrateTooltip(tooltip, itemID)
+    local s = ns.EnsureSettings and ns.EnsureSettings()
+    if s and s.showForeverTooltips == false then return end
+    local wc = ns.WAYLAID_CRATE_BY_ID and ns.WAYLAID_CRATE_BY_ID[itemID]
+    if not (wc and ns.EvaluateWaylaidCrate) then return end
+    local ev = ns.EvaluateWaylaidCrate(wc)
+    if not ev then return end
+    local best = ev.bestOpt
+    if ev.hasFullPrice and best then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("CRATE_TIP_BEST",
+            ev.favor, best.qty, best.name, ns.FormatMoneyPlain(best.matCopper), ns.FormatMoneyPlain(ev.perFavor)),
+            0.40, 0.95, 0.62, true)
+    elseif best and best.hasPrice then
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("CRATE_TIP_FILL_ONLY",
+            ev.favor, best.qty, best.name, ns.FormatMoneyPlain(best.matCopper), ns.FormatMoneyPlain(ev.fillPerFavor)),
+            0.85, 0.92, 0.55, true)
+    else
+        tooltip:AddLine(ns.L("PREFIX") .. ns.L("CRATE_TIP_NO_PRICE", ev.favor), 0.90, 0.80, 0.45, true)
+    end
+    if ev.bestOwnedOpt then
+        local bo = ev.bestOwnedOpt
+        tooltip:AddLine(ns.L("CRATE_TIP_OWNED_READY", bo.qty, bo.name, bo.haveQty), 0.35, 0.95, 0.55, true)
+    end
+    local ti = ns.GetWaylaidTurnInInfo and ns.GetWaylaidTurnInInfo()
+    if ti then
+        tooltip:AddLine(ns.L("CRATE_TIP_TURNIN", ti.npc, ti.zone, ti.x, ti.y), 0.72, 0.82, 0.94, true)
     end
 end
 
@@ -1580,6 +1730,7 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
         AppendQuestTailTooltip(tooltip, itemID)
     end
     AppendForeverTooltip(tooltip, itemID)
+    AppendWaylaidCrateTooltip(tooltip, itemID)
     AppendBisTooltip(tooltip, itemID, itemLink)
 end
 
@@ -1725,7 +1876,9 @@ function ns.RefreshMerchantOverlays()
                 local rColor = rEval and rEval.tier and rEval.tier > (F_TIER and F_TIER.NONE or 0)
                     and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[rEval.tier]
                 if rColor then
-                    local rc = GetOrCreateCornerMarker(btn, "_mykolaRecipeCorner", "TOPLEFT", 1, -1)
+                    local mPt = GetMarkerCorner()
+                    local mOx = (mPt == "TOPRIGHT") and -1 or 1
+                    local rc = GetOrCreateCornerMarker(btn, "_mykolaRecipeCorner", mPt, mOx, -1)
                     rc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
                     rc:Show()
                     activeMerchantCorners[rc] = true
@@ -1774,10 +1927,203 @@ function ns.EnsureMerchantOverlayHooks()
     end
 end
 
+local function HideAllSlotOverlays(btn)
+    if not btn then return end
+    if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
+    if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
+    if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
+    if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
+    if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+end
+
+local function InitBagAddonAdapters()
+    -- 1. Bagnon / Combuctor (BagBrother Item:Update hook)
+    for _, addonKey in ipairs({ "Bagnon", "Combuctor" }) do
+        local mod = rawget(_G, addonKey)
+        local itemCls = mod and mod.Item
+        if itemCls and type(itemCls.Update) == "function" and not addonAdapters.bagnonHooked[addonKey] then
+            addonAdapters.bagnonHooked[addonKey] = true
+            hooksecurefunc(itemCls, "Update", function(btn)
+                if not btn then return end
+                addonAdapters.bagnonButtons[btn] = true
+                local isCached = false
+                if type(btn.IsCached) == "function" then
+                    local okC, cVal = pcall(btn.IsCached, btn)
+                    isCached = okC and (cVal == true)
+                end
+                if isCached then
+                    HideAllSlotOverlays(btn)
+                    return
+                end
+                local settings = ns.EnsureSettings()
+                local enabled = settings.showBagOverlays ~= false
+                local showFood = enabled and (settings.showFoodMarkers ~= false)
+                activeShowQuest = enabled and (settings.showQuestMarkers ~= false)
+                activeShowRecipes = (settings.showRecipeMarkers ~= false)
+                activeShowBagTint = (settings.showSpecBagTint ~= false)
+                activeShowGear = (settings.showGearSpecMarkers ~= false)
+                local bBag = (type(btn.GetBag) == "function" and SafeCallNum(btn, "GetBag"))
+                    or (type(btn.bag) == "number" and btn.bag)
+                local bSlot = SafePosNum(btn, "GetID")
+                if type(bBag) ~= "number" or not bSlot then
+                    HideAllSlotOverlays(btn)
+                    return
+                end
+                UpdateButton(btn, bBag, ns.GetProfRanksSnapshot(), enabled, showFood)
+            end)
+        end
+    end
+
+    -- 2. Baganator official corner-widget API
+    local bgn = rawget(_G, "Baganator")
+    if bgn and bgn.API and type(bgn.API.RegisterCornerWidget) == "function" and not addonAdapters.baganatorInit then
+        addonAdapters.baganatorInit = true
+        local function MakeSquareWidget(parent)
+            local w = CreateFrame("Frame", nil, parent)
+            w:SetSize(9, 9)
+            w.bg = w:CreateTexture(nil, "OVERLAY", nil, 6)
+            w.bg:SetAllPoints(w)
+            w.bg:SetColorTexture(0, 0, 0, 0.92)
+            w.fill = w:CreateTexture(nil, "OVERLAY", nil, 7)
+            w.fill:SetSize(7, 7)
+            w.fill:SetPoint("CENTER", w, "CENTER", 0, 0)
+            w:Hide()
+            return w
+        end
+        local function IsOtherCharOrCached(itemDetails)
+            if not itemDetails or not itemDetails.itemID or itemDetails.isCached then return true end
+            if type(itemDetails.character) == "string" and itemDetails.character ~= "" and UnitName and GetRealmName then
+                local me = UnitName("player")
+                if me and not itemDetails.character:find(me, 1, true) then
+                    return true
+                end
+            end
+            return false
+        end
+
+        pcall(bgn.API.RegisterCornerWidget, "Mykola: Spec / Food / Recipe", "mykola_spec_food",
+            function(widget, itemDetails)
+                if IsOtherCharOrCached(itemDetails) then return false end
+                local s = ns.EnsureSettings()
+                local itemID = itemDetails.itemID
+                -- Gear dual-spec marker takes priority when itemLocation is available
+                if s.showGearSpecMarkers ~= false and ns.GetGearMarkForSlot and itemDetails.itemLocation then
+                    local lb, ls = ReadBagAndSlotFromLocation(itemDetails.itemLocation)
+                    if lb ~= nil and ls ~= nil then
+                        local gMark = ns.GetGearMarkForSlot(lb, ls, nil)
+                        local gCols = ns.GEAR_SPEC_COLORS
+                        if gMark and gCols and (gMark.active or gMark.off) then
+                            local col = gMark.active and gCols.ACTIVE or gCols.OFF
+                            local fut = gMark.active and gMark.activeFuture or gMark.offFuture
+                            local rim = fut and gCols.FUTURE_RIM
+                            if rim then
+                                widget.bg:SetColorTexture(rim[1], rim[2], rim[3], 0.98)
+                            else
+                                widget.bg:SetColorTexture(0, 0, 0, 0.92)
+                            end
+                            widget.fill:SetColorTexture(col[1], col[2], col[3], col[4] or 1)
+                            return true
+                        end
+                    end
+                end
+                if s.showBagOverlays ~= false and s.showFoodMarkers ~= false and ns.EvaluateFoodForPlayer then
+                    local fEval = ns.EvaluateFoodForPlayer(itemID)
+                    local fc = fEval and fEval.tier and fEval.tier > (F_TIER and F_TIER.NONE or 0)
+                        and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[fEval.tier]
+                    if fc then
+                        widget.bg:SetColorTexture(0, 0, 0, 0.92)
+                        widget.fill:SetColorTexture(fc[1], fc[2], fc[3], fc[4] or 1)
+                        return true
+                    end
+                end
+                if s.showRecipeMarkers ~= false and ns.EvaluateRecipeForPlayer then
+                    local getInst = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+                    local recCls = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
+                    if getInst and select(6, getInst(itemID)) == recCls then
+                        local lb, ls = nil, nil
+                        if itemDetails.itemLocation then
+                            lb, ls = ReadBagAndSlotFromLocation(itemDetails.itemLocation)
+                        end
+                        local rEval = ns.EvaluateRecipeForPlayer(itemID, itemDetails.itemLink, nil, nil, lb, ls)
+                        local rc = rEval and rEval.tier and rEval.tier > (F_TIER and F_TIER.NONE or 0)
+                            and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[rEval.tier]
+                        if rc then
+                            widget.bg:SetColorTexture(0, 0, 0, 0.92)
+                            widget.fill:SetColorTexture(rc[1], rc[2], rc[3], rc[4] or 1)
+                            return true
+                        end
+                    end
+                end
+                return false
+            end,
+            MakeSquareWidget,
+            { default_position = "top_right", priority = 1 }
+        )
+
+        pcall(bgn.API.RegisterCornerWidget, "Mykola: Quest Tail", "mykola_quest_tail",
+            function(widget, itemDetails)
+                if IsOtherCharOrCached(itemDetails) then return false end
+                local s = ns.EnsureSettings()
+                if s.showBagOverlays == false or s.showQuestMarkers == false or not ns.EvaluateQuestItem then
+                    return false
+                end
+                local qEval = ns.EvaluateQuestItem(itemDetails.itemID)
+                local qc = qEval and qEval.tier and qEval.tier > (Q_TIER and Q_TIER.NONE or 0)
+                    and ns.QUEST_TAIL_COLORS and ns.QUEST_TAIL_COLORS[qEval.tier]
+                if qc then
+                    widget.bg:SetColorTexture(0, 0, 0, 0.92)
+                    widget.fill:SetColorTexture(qc[1], qc[2], qc[3], qc[4] or 1)
+                    return true
+                end
+                return false
+            end,
+            MakeSquareWidget,
+            { default_position = "bottom_left", priority = 1 }
+        )
+
+        pcall(bgn.API.RegisterCornerWidget, "Mykola: Prof Skill-Up", "mykola_prof_skill",
+            function(widget, itemDetails)
+                if IsOtherCharOrCached(itemDetails) then return false end
+                local s = ns.EnsureSettings()
+                if s.showBagOverlays == false or not ns.IsCraftReagentItem or not ns.IsCraftReagentItem(itemDetails.itemID) then
+                    return false
+                end
+                local pEval = ns.EvaluateItemSkillUp(itemDetails.itemID, ns.GetProfRanksSnapshot())
+                local pc = pEval and pEval.diff and ns.DIFF_COLORS and ns.DIFF_COLORS[pEval.diff]
+                if pc then
+                    widget.bg:SetColorTexture(0, 0, 0, 0.92)
+                    widget.fill:SetColorTexture(pc[1], pc[2], pc[3], pc[4] or 1)
+                    return true
+                end
+                return false
+            end,
+            MakeSquareWidget,
+            { default_position = "top_left", priority = 2 }
+        )
+    end
+
+    -- 3. ElvUI Bags OnShow hooks
+    if not addonAdapters.elvHooked then
+        local elvBags = rawget(_G, "ElvUI_ContainerFrame")
+        local elvBank = rawget(_G, "ElvUI_BankContainerFrame")
+        if elvBags or elvBank then
+            addonAdapters.elvHooked = true
+            if elvBags and elvBags.HookScript then elvBags:HookScript("OnShow", TriggerOverlaySoon) end
+            if elvBank and elvBank.HookScript then elvBank:HookScript("OnShow", TriggerOverlaySoon) end
+        end
+    end
+end
+
 function ns.InitBagOverlays()
     InitTooltipHook()
     ns.EnsureBankOverlayHooks()
     ns.EnsureMerchantOverlayHooks()
+    InitBagAddonAdapters()
+    if EventUtil and type(EventUtil.ContinueOnAddOnLoaded) == "function" then
+        for _, nm in ipairs({ "Bagnon", "Combuctor", "Baganator", "ElvUI" }) do
+            pcall(EventUtil.ContinueOnAddOnLoaded, nm, InitBagAddonAdapters)
+        end
+    end
     if hooksInstalled then return end
     hooksInstalled = true
 

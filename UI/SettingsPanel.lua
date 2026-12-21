@@ -14,6 +14,7 @@ local FONT_OPTIONS = {
 }
 
 local CURSOR_ORDER = { "RIGHT", "LEFT", "OFF" }
+local CORNER_ORDER = { "TOPRIGHT", "TOPLEFT" }
 local AH_MIN_STEPS = { 500, 1000, 2500, 5000 }
 local AH_RATIO_STEPS = { 1.25, 1.50, 2.00 }
 local GITHUB_URL = "https://github.com/makmpaxep/mykolacompanion"
@@ -207,7 +208,38 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
             function() return ns.EnsureSettings().rememberLastTab ~= false end,
             function(on) ns.EnsureSettings().rememberLastTab = on end,
             SetBtnTooltip, "SET_TIP_REMEMBER_TAB"),
+        MakeToggle(pane, 14, -341, "SET_CB_AUTOLOG_RAID",
+            function() return ns.EnsureSettings().autoCombatLogRaid == true end,
+            function(on)
+                ns.EnsureSettings().autoCombatLogRaid = on
+                if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("SETTING") end
+            end, SetBtnTooltip, "SET_TIP_AUTOLOG_RAID"),
+        MakeToggle(pane, 322, -341, "SET_CB_AUTOLOG_DUNG",
+            function() return ns.EnsureSettings().autoCombatLogDungeons == true end,
+            function(on)
+                ns.EnsureSettings().autoCombatLogDungeons = on
+                if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("SETTING") end
+            end, SetBtnTooltip, "SET_TIP_AUTOLOG_DUNG"),
     }
+
+    local lblCorner = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    lblCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -251)
+    lblCorner:SetWidth(134)
+    lblCorner:SetJustifyH("LEFT")
+    lblCorner:SetTextColor(0.86, 0.80, 0.68)
+    pane.lblCorner = lblCorner
+
+    local bCorner = ns.CreateFlatButton(pane, 148, 22, "DEFAULT")
+    bCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 458, -247)
+    bCorner:SetScript("OnClick", function()
+        local s = ns.EnsureSettings()
+        s.markerCorner = NextStep(CORNER_ORDER, s.markerCorner or "TOPRIGHT")
+        if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+        if ns.RefreshMerchantOverlays then ns.RefreshMerchantOverlays() end
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(bCorner, nil, "SET_TIP_CORNER")
+    pane.btnCorner = bCorner
 
     local lblCursor = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lblCursor:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -281)
@@ -335,6 +367,7 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
         if ns.RefreshProfessionBadges then ns.RefreshProfessionBadges() end
         if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
         if ns.RefreshTalentOverlays then ns.RefreshTalentOverlays() end
+        if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("RESET") end
         print(ns.L("PREFIX") .. ns.L("MSG_SETTINGS_RESET"))
         ns.RefreshUI()
         if ns.RefreshExportModal then ns.RefreshExportModal() end
@@ -356,12 +389,12 @@ end
 function ns.ApplySettingsFonts(f)
     local p = f and f.settingsPane
     if not (p and ns.ApplyFont) then return end
-    for _, fs in ipairs({ p.lblLang, p.lblFont, p.secUI, p.lblCursor, p.lblGearOffspec, p.lblAhMin, p.lblAhRatio, p.lblGithub, p.ebGithub }) do
+    for _, fs in ipairs({ p.lblLang, p.lblFont, p.secUI, p.lblCorner, p.lblCursor, p.lblGearOffspec, p.lblAhMin, p.lblAhRatio, p.lblGithub, p.ebGithub }) do
         if fs then ns.ApplyFont(fs, "SMALL") end
     end
     for _, b in pairs(p.langChoiceBtns or {}) do ns.ApplyFont(b, "TAB") end
     for _, b in pairs(p.fontChoiceBtns or {}) do ns.ApplyFont(b, "TAB") end
-    for _, b in ipairs({ p.btnCursor, p.btnGearOffspec, p.btnAhMin, p.btnAhRatio, f.btnSetReset, f.btnSetClearOvr }) do
+    for _, b in ipairs({ p.btnCorner, p.btnCursor, p.btnGearOffspec, p.btnAhMin, p.btnAhRatio, f.btnSetReset, f.btnSetClearOvr }) do
         if b then ns.ApplyFont(b, "TAB") end
     end
     for _, cb in ipairs(p.toggles or {}) do
@@ -403,6 +436,9 @@ function ns.RefreshSettingsPane(f, ovrCount)
         cb:SetChecked(cb.getter() and true or false)
         FitCheckHitRect(cb)
     end
+
+    p.lblCorner:SetText(ns.L("SET_CORNER_LBL"))
+    p.btnCorner:SetText(ns.L((s.markerCorner == "TOPLEFT") and "SET_CORNER_TL" or "SET_CORNER_TR"))
 
     p.lblCursor:SetText(ns.L("SET_CURSOR_LBL"))
     local cMode = s.cursorTooltip or "RIGHT"

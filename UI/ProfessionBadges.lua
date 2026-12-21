@@ -49,7 +49,7 @@ local function GetInventoryCounts()
     end
 
     -- Live bank if open, else cached bank items
-    if BankFrame and BankFrame:IsShown() then
+    if ns.IsBankOpen and ns.IsBankOpen() then
         cachedIsStale = false
         for _, it in ipairs(ns.ScanBankDetailed()) do
             if it.id then

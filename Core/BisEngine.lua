@@ -317,7 +317,7 @@ function ns.GetPlayerOwnedGearMap()
     end
     -- 3. Bank (live if open, otherwise cached SavedVariables bankItems)
     local bankList = nil
-    if BankFrame and BankFrame:IsShown() and ns.ScanBankDetailed then
+    if ns.IsBankOpen and ns.IsBankOpen() and ns.ScanBankDetailed then
         bankList = ns.ScanBankDetailed()
     elseif MykolaCharacterData and type(MykolaCharacterData.bankItems) == "table" then
         bankList = MykolaCharacterData.bankItems

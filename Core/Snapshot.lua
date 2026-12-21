@@ -8,7 +8,7 @@ function ns.SaveInventoryOnly()
     if #bagsDetailed > 0 then
         MykolaCharacterData.bagItems = ns.ToCompactItems(bagsDetailed)
     end
-    if BankFrame and BankFrame:IsShown() then
+    if ns.IsBankOpen and ns.IsBankOpen() then
         local bankDetailed = ns.ScanBankDetailed()
         MykolaCharacterData.bankItems    = ns.ToCompactItems(bankDetailed)
         MykolaCharacterData.bankLastScan = time and time() or 0
@@ -76,7 +76,7 @@ function ns.SaveSnapshot(eventName)
     end
 
     -- Bank scan if currently open (preserve cached bank on PLAYER_LOGOUT teardown)
-    if BankFrame and BankFrame:IsShown() then
+    if ns.IsBankOpen and ns.IsBankOpen() then
         local bankDetailed = ns.ScanBankDetailed()
         if #bankDetailed > 0 or eventName ~= "PLAYER_LOGOUT" then
             MykolaCharacterData.bankItems    = ns.ToCompactItems(bankDetailed)

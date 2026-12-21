@@ -1028,6 +1028,32 @@ def cmd_validate(_args: argparse.Namespace) -> int:
                         if mid not in pl_items:
                             errors.append(f"ProfLevelingDB[{pk}]: відсутній item {mid} у PROF_CALC_ITEMS")
 
+    # 5c2. Verify WaylaidCratesDB.lua, classifier protection & CombatLogger.lua
+    wc_path = ADDON_DIR / "Data" / "WaylaidCratesDB.lua"
+    wc_count = 0
+    if not wc_path.exists():
+        errors.append("Відсутня база Data/WaylaidCratesDB.lua")
+    else:
+        wc_src = wc_path.read_text(encoding="utf-8")
+        m_wc = re.search(r"ns\.WAYLAID_CRATES\s*=\s*\{", wc_src)
+        wc_list = parse_lua_table(wc_src, m_wc.end() - 1) if m_wc else []
+        if not isinstance(wc_list, list) or len(wc_list) != 30:
+            errors.append(f"WaylaidCratesDB.lua має містити 30 ящиків (знайдено {len(wc_list) if isinstance(wc_list, list) else 0})")
+        else:
+            wc_count = len(wc_list)
+            for cr in wc_list:
+                if int(cr.get("favor", 0)) <= 0 or not cr.get("opts"):
+                    errors.append(f"WaylaidCratesDB[{cr.get('id')}]: некоректний favor або порожній opts")
+    if "WAYLAID_CRATE_BY_ID" not in clf_src:
+        errors.append("У Core/Classifier.lua відсутній захист ящиків WAYLAID_CRATE_BY_ID")
+    cl_path = ADDON_DIR / "Core" / "CombatLogger.lua"
+    if not cl_path.exists():
+        errors.append("Відсутній Core/CombatLogger.lua")
+    else:
+        cl_src = cl_path.read_text(encoding="utf-8")
+        if "LoggingCombat" not in cl_src or "GetInstanceInfo" not in cl_src:
+            errors.append("Core/CombatLogger.lua має використовувати LoggingCombat та GetInstanceInfo")
+
     # 5d. Verify IconTexture asset exists if declared in .toc
     if toc_path.exists():
         m_icon = re.search(r"^##\s*IconTexture:\s*(.+)$", toc_path.read_text(encoding="utf-8"), re.M)

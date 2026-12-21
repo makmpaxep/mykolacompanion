@@ -22,6 +22,7 @@ local bisSlotFilter   = "ALL"
 local bisCollapsed    = {}
 local bisStats        = {}
 local profPlan        = nil
+local cratesReport    = nil
 local ROW_H           = 42
 
 local function FitCheckboxHitRect(cb, maxW)
@@ -505,7 +506,7 @@ local function UpdateActionButtons()
     local isFaq      = (activeTab == "FAQ")
     local isStdItems = (activeTab == "VENDOR" or activeTab == "AUCTION" or activeTab == "KEEP")
     local isItems    = (not isBars) and (not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)
-    local bankOpen = (BankFrame and BankFrame:IsShown()) and true or false
+    local bankOpen = (ns.IsBankOpen and ns.IsBankOpen()) and true or false
     local vendOpen = (MerchantFrame and MerchantFrame:IsShown()) and not bankOpen
     local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
 
@@ -531,6 +532,7 @@ local function UpdateActionButtons()
     f.btnBarUpgrade:SetText(ns.L("BTN_BAR_UPGRADE_N", barUpgradeN))
     f.btnBarRescan:SetText(ns.L("BTN_BAR_RESCAN"))
     if f.btnOpenTalents then f.btnOpenTalents:SetText(ns.L("BTN_OPEN_TALENTS")) end
+    if f.btnSaveMyBuild then f.btnSaveMyBuild:SetText(ns.L("BTN_SAVE_MY_BUILD")) end
     if f.btnExportBuild then f.btnExportBuild:SetText(ns.L("BTN_EXPORT_BUILD")) end
     if f.btnRoutePinNearest then
         local pinOn = (ns.EnsureSettings().routeSetWaypoint ~= false)
@@ -541,8 +543,8 @@ local function UpdateActionButtons()
     if f.btnBisAlts then
         f.btnBisAlts:SetText(ns.L((ns.EnsureSettings().bisShowAllAlts == true) and "BTN_BIS_TOP2" or "BTN_BIS_ALL_ALTS"))
     end
-    if f.btnProfsCopy then f.btnProfsCopy:SetText(ns.L("BTN_PROFS_COPY")) end
-    if f.btnProfsAuc then f.btnProfsAuc:SetText(ns.L("BTN_PROFS_AUC")) end
+    if f.btnProfsCopy then f.btnProfsCopy:SetText(ns.L((ns.EnsureSettings().profSubTab == "CRATES") and "BTN_CRATES_COPY" or "BTN_PROFS_COPY")) end
+    if f.btnProfsAuc then f.btnProfsAuc:SetText(ns.L((ns.EnsureSettings().profSubTab == "CRATES") and "BTN_CRATES_AUC" or "BTN_PROFS_AUC")) end
 
     if f.cbSelectAll then f.cbSelectAll:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) end
     if f.searchBox then f.searchBox:SetShown((not isBuilds) and (not isRoute) and (not isBis) and (not isProfs) and (not isLockouts) and (not isSettings) and (not isFaq)) end
@@ -555,9 +557,17 @@ local function UpdateActionButtons()
     if f.buildsBar then f.buildsBar:SetShown(isBuilds) end
     if f.routeBar then f.routeBar:SetShown(isRoute) end
     if f.bisBar then f.bisBar:SetShown(isBis) end
-    if f.profsBar then f.profsBar:SetShown(isProfs) end
+    local isCratesSub = isProfs and (ns.EnsureSettings().profSubTab == "CRATES")
+    if f.profsSubBar then f.profsSubBar:SetShown(isProfs) end
+    if f.profsBar then f.profsBar:SetShown(isProfs and (not isCratesSub)) end
+    if f.cratesBar then f.cratesBar:SetShown(isCratesSub) end
     if f.lockoutsBar then f.lockoutsBar:SetShown(isLockouts) end
-    if f.listBox then f.listBox:SetShown((not isSettings) and (not isLockouts) and (not (isFaq and f.faqPane))) end
+    if f.listBox then
+        f.listBox:ClearAllPoints()
+        f.listBox:SetPoint("TOPLEFT", f.inset or f, "TOPLEFT", 8, isProfs and -190 or -172)
+        f.listBox:SetPoint("BOTTOMRIGHT", f.inset or f, "BOTTOMRIGHT", -8, 42)
+        f.listBox:SetShown((not isSettings) and (not isLockouts) and (not (isFaq and f.faqPane)))
+    end
     if f.lockoutsPane then f.lockoutsPane:SetShown(isLockouts) end
     if f.settingsPane then f.settingsPane:SetShown(isSettings) end
     if f.faqPane then f.faqPane:SetShown(isFaq) end
@@ -573,6 +583,7 @@ local function UpdateActionButtons()
     f.btnBarUpgrade:SetShown(isBars)
     f.btnBarRescan:SetShown(isBars)
     if f.btnOpenTalents then f.btnOpenTalents:SetShown(isBuilds) end
+    if f.btnSaveMyBuild then f.btnSaveMyBuild:SetShown(isBuilds) end
     if f.btnExportBuild then f.btnExportBuild:SetShown(isBuilds) end
     if f.btnRoutePinNearest then f.btnRoutePinNearest:SetShown(isRoute) end
     if f.btnRouteRefresh then f.btnRouteRefresh:SetShown(isRoute) end
@@ -581,6 +592,7 @@ local function UpdateActionButtons()
     if f.btnProfsCopy then f.btnProfsCopy:SetShown(isProfs) end
     if f.btnProfsAuc then f.btnProfsAuc:SetShown(isProfs) end
     if f.btnLockRefresh then f.btnLockRefresh:SetShown(isLockouts) end
+    if f.btnLockCombatLog then f.btnLockCombatLog:SetShown(isLockouts) end
     if f.btnLockRemoveAlt then f.btnLockRemoveAlt:SetShown(isLockouts) end
     if f.btnSetReset then f.btnSetReset:SetShown(isSettings) end
     if f.btnSetClearOvr then f.btnSetClearOvr:SetShown(isSettings) end
@@ -610,8 +622,15 @@ local function UpdateActionButtons()
         end
         if f.btnProfsAuc then
             local hasBuy = false
-            for _, m in ipairs((profPlan and profPlan.ahList) or {}) do
-                if (m.buyQty or 0) > 0 then hasBuy = true; break end
+            if ns.EnsureSettings().profSubTab == "CRATES" then
+                local sel = cratesReport and cratesReport.selected
+                if sel and (((sel.buyCrates or 0) > 0) or ((sel.buyMats or 0) > 0)) then
+                    hasBuy = true
+                end
+            else
+                for _, m in ipairs((profPlan and profPlan.ahList) or {}) do
+                    if (m.buyQty or 0) > 0 then hasBuy = true; break end
+                end
             end
             local hasApi = (Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList) and true or false
             f.btnProfsAuc:SetEnabled(hasApi and hasBuy)
@@ -787,8 +806,20 @@ local function GetOrCreateRow(parent, idx)
             ns.RefreshUI()
             return
         end
-        if d.rowType == "PROFS_SUM" or d.rowType == "PROFS_STEP" then
+        if d.rowType == "PROFS_SUM" or d.rowType == "PROFS_STEP" or d.rowType == "CRATE_SUM" then
             HideOverrideMenu()
+            return
+        end
+        if d.rowType == "CRATE_ITEM" then
+            HideOverrideMenu()
+            if btn == "LeftButton" and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then
+                local itemLink = d.link or (ns.GetItemMeta and ns.GetItemMeta(d.id).link)
+                    or string.format("|cff%s|Hitem:%d::::::::60:::::|h[%s]|h|r", d.hex or "ffffff", d.id, d.name or "?")
+                ChatEdit_InsertLink(itemLink)
+                return
+            end
+            ns.EnsureSettings().cratesSelectedId = d.id
+            ns.RefreshUI()
             return
         end
         if d.rowType == "BUILD_SUMMARY" or d.rowType == "BUILD_STEP" or d.rowType == "ROUTE_SEP" then
@@ -845,6 +876,54 @@ local function GetOrCreateRow(parent, idx)
         if not self.itemData then return end
         local d = self.itemData
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if d.rowType == "CRATE_SUM" then
+            local r = d.report or {}
+            local target = r.selected or r.bestEntry
+            GameTooltip:SetText(ns.L("CRATES_TIP_SUM_TITLE"), 1, 0.85, 0.25)
+            if target and target.hasFullPrice then
+                GameTooltip:AddDoubleLine(ns.L("CRATES_TIP_BEST_LABEL"), (target.shortName or target.name or "?") .. " (" .. ns.FormatMoneyPlain(target.perFavor) .. "/" .. ns.L("CRATES_FAVOR_SHORT") .. ")", 0.7, 0.92, 0.7, 0.4, 1, 0.55)
+                GameTooltip:AddLine(ns.L("CRATES_TIP_PLAN_FMT", target.cratesNeeded or 1, target.planFavor or target.favor or 0, ns.FormatMoneyPlain(target.planCopper or 0)), 0.85, 0.92, 1.0, true)
+            end
+            if r.turnIn then
+                local ti = r.turnIn
+                GameTooltip:AddLine(ns.L("CRATE_TIP_TURNIN", ti.npc, ti.zone, ti.x, ti.y), 0.75, 0.85, 1.0, true)
+            end
+            if not r.aucReady then
+                GameTooltip:AddLine(ns.L("CRATES_NO_AUC_SCAN"), 1, 0.55, 0.30, true)
+            end
+            GameTooltip:Show()
+            return
+        end
+        if d.rowType == "CRATE_ITEM" then
+            local e = d.entry or {}
+            GameTooltip:SetText(string.format("%s  (+%d %s)", e.name or "?", e.favor or 0, ns.L("CRATES_FAVOR_SHORT")), 1, 0.85, 0.25)
+            GameTooltip:AddDoubleLine(ns.L("CRATES_TIP_CRATE_PRICE"), e.hasCratePrice and ns.FormatMoney(e.cratePrice) or ns.L("PROFS_NO_AH_SHORT"), 0.8, 0.85, 0.95, 1, 1, 1)
+            if (e.crateOwned or 0) > 0 then
+                GameTooltip:AddDoubleLine(ns.L("CRATES_TIP_CRATE_OWNED"), tostring(e.crateOwned), 0.45, 0.95, 0.55, 0.45, 0.95, 0.55)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(ns.L("CRATES_TIP_ALL_OPTS"), 1, 0.82, 0.35)
+            for idx, opt in ipairs(e.options or {}) do
+                local prefix = (idx == 1 and opt.hasPrice) and "|cff44ee66* |r" or "  "
+                local left = string.format("%s%dx %s", prefix, opt.qty or 1, opt.name or "?")
+                local right
+                if opt.hasPrice then
+                    local pf = e.hasCratePrice and ns.FormatMoneyPlain(opt.perFavor) or ns.FormatMoneyPlain(opt.fillPerFavor)
+                    right = string.format("%s (%s/F)", ns.FormatMoneyPlain(opt.matCopper), pf)
+                else
+                    right = ns.L("PROFS_NO_AH_SHORT")
+                end
+                if (opt.haveQty or 0) > 0 then
+                    right = right .. string.format(" [+%d]", opt.haveQty)
+                end
+                GameTooltip:AddDoubleLine(left, right, 0.9, 0.92, 0.96, (idx == 1 and opt.hasPrice) and 0.4 or 0.85, (idx == 1 and opt.hasPrice) and 0.95 or 0.85, (idx == 1 and opt.hasPrice) and 0.55 or 0.78)
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(ns.L("CRATES_TIP_PLAN_FMT", e.cratesNeeded or 1, e.planFavor or e.favor or 0, ns.FormatMoneyPlain(e.planCopper or 0)), 0.80, 0.92, 1.0, true)
+            GameTooltip:AddLine(ns.L("CRATES_TIP_CLICK_SELECT"), 0.70, 0.70, 0.70, true)
+            GameTooltip:Show()
+            return
+        end
         if d.rowType == "PROFS_SUM" then
             local p = d.plan or {}
             GameTooltip:SetText(string.format("%s (%d -> %d)", p.title or "?", p.fromSkill or 1, p.toSkill or 300), 1, 0.85, 0.25)
@@ -1094,18 +1173,21 @@ local function ApplyWindowFonts(f)
         f.cbPoor, f.cbSpices, f.cbOverlays, f.cbQuestMarkers,
         f.cbBarOverlays, f.cbBarDownranks, f.cbTalentOverlays,
         f.cbBisVerified, f.cbBisTips, f.cbRouteAll, f.cbRouteCont, f.cbRoutePin,
-        f.cbProfBuf, f.cbProfOwned,
+        f.cbProfBuf, f.cbProfOwned, f.cbCrateOwned,
     }) do
         if cb and cb.text then ns.ApplyFont(cb.text, "SMALL") end
     end
+    if f.profsSubHint then ns.ApplyFont(f.profsSubHint, "SMALL") end
     for _, btn in ipairs({
         f.btnClearOvr, f.btnClearBarIgn, f.btnBuildClass, f.btnBuildPreset,
         f.btnBuildImport, f.btnBuildDelete, f.btnBisPhase, f.btnBisClass, f.btnBisSpec, f.btnBisSlot,
+        f.btnProfSubLevel, f.btnProfSubCrates,
         f.btnProfPick, f.btnProfRange, f.btnProfView, f.btnProfsCopy, f.btnProfsAuc,
+        f.btnCrateAll, f.btnCrateBig, f.btnCrateOwned, f.btnCrateTarget,
         f.btnRouteFlights, f.btnRouteSortMode, f.btnRouteCat, f.btnPullVendor, f.btnSellVendor,
         f.btnPullAH, f.btnDepositAH, f.btnDepositKeep, f.btnPullKeep, f.btnPullTails,
         f.btnDepositTails, f.btnBarUpgrade, f.btnBarRescan, f.btnOpenTalents,
-        f.btnExportBuild, f.btnRoutePinNearest, f.btnRouteRefresh, f.btnBisMine,
+        f.btnSaveMyBuild, f.btnExportBuild, f.btnRoutePinNearest, f.btnRouteRefresh, f.btnBisMine,
         f.btnBisAlts, f.btnSettings, f.btnFaq, f.btnAI, f.btnReload,
     }) do
         if btn then ns.ApplyFont(btn, "TAB") end
@@ -1243,6 +1325,45 @@ local function ApplyLocaleAndHeader()
         FitCheckboxHitRect(f.cbBisTips, 80)
     end
 
+    if f.profsSubBar then
+        local settings = ns.EnsureSettings()
+        local isCrates = (settings.profSubTab == "CRATES")
+        f.btnProfSubLevel:SetText(ns.L("PROFS_SUB_LEVEL"))
+        f.btnProfSubCrates:SetText(ns.L("PROFS_SUB_CRATES"))
+        if ns.SetButtonVariant then
+            ns.SetButtonVariant(f.btnProfSubLevel, isCrates and "DEFAULT" or "ACTIVE")
+            ns.SetButtonVariant(f.btnProfSubCrates, isCrates and "ACTIVE" or "DEFAULT")
+        end
+        if f.profsSubHint then
+            if isCrates and cratesReport and cratesReport.turnIn then
+                local ti = cratesReport.turnIn
+                f.profsSubHint:SetText("|cff9ec4de" .. ns.L("CRATES_SUB_HINT", ti.npc, ti.zone, ti.x, ti.y) .. "|r")
+            else
+                local aucOk = ns.IsAuctionatorReady and ns.IsAuctionatorReady()
+                f.profsSubHint:SetText(aucOk and ("|cff44ee66" .. ns.L("PROFS_AUC_OK_SHORT") .. "|r") or ("|cffffaa33" .. ns.L("PROFS_AUC_OFF_SHORT") .. "|r"))
+            end
+        end
+    end
+
+    if f.cratesBar then
+        local settings = ns.EnsureSettings()
+        local cf = settings.cratesFilter or "ALL"
+        f.btnCrateAll:SetText(ns.L("CRATES_FLT_ALL"))
+        f.btnCrateBig:SetText(ns.L("CRATES_FLT_BIG"))
+        f.btnCrateOwned:SetText(ns.L("CRATES_FLT_OWNED"))
+        if ns.SetButtonVariant then
+            ns.SetButtonVariant(f.btnCrateAll, (cf == "ALL") and "ACTIVE" or "DEFAULT")
+            ns.SetButtonVariant(f.btnCrateBig, (cf == "BIG") and "ACTIVE" or "DEFAULT")
+            ns.SetButtonVariant(f.btnCrateOwned, (cf == "OWNED") and "ACTIVE" or "DEFAULT")
+        end
+        local tf = tonumber(settings.cratesTargetFavor)
+        if tf == nil then tf = 240 end
+        f.btnCrateTarget:SetText((tf <= 0) and ns.L("CRATES_TGT_ONE") or ns.L("CRATES_TGT_FMT", tf))
+        f.cbCrateOwned.text:SetText(ns.L("CB_PROFS_OWNED"))
+        f.cbCrateOwned:SetChecked(settings.cratesUseOwned ~= false)
+        FitCheckboxHitRect(f.cbCrateOwned)
+    end
+
     if f.profsBar then
         local settings = ns.EnsureSettings()
         if profPlan and f.btnProfPick then
@@ -1288,7 +1409,7 @@ function ns.RefreshUI()
 
     mainFrame.profText:SetText("|cfff0c05a" .. ns.L("PROFS_LABEL") .. "|r" .. ns.GetPrimaryProfSummary(false, true))
 
-    local bankStr = (BankFrame and BankFrame:IsShown()) and ns.L("BANK_OPEN") or ns.L("BANK_CLOSED")
+    local bankStr = (ns.IsBankOpen and ns.IsBankOpen()) and ns.L("BANK_OPEN") or ns.L("BANK_CLOSED")
     local vendStr = (MerchantFrame and MerchantFrame:IsShown()) and ns.L("VENDOR_OPEN") or ns.L("VENDOR_CLOSED")
     local aucStr  = ns.IsAuctionatorReady() and ns.L("AUC_OK") or ns.L("AUC_NONE")
     local extras  = ns.GetCharacterExtras()
@@ -1347,7 +1468,10 @@ function ns.RefreshUI()
     end
 
     local profRows
-    if ns.BuildProfCalcRows then
+    local isCratesSub = isProfs and (settings.profSubTab == "CRATES")
+    if isCratesSub and ns.BuildWaylaidCratesRows then
+        profRows, cratesReport = ns.BuildWaylaidCratesRows()
+    elseif ns.BuildProfCalcRows then
         if isProfs then
             profRows, profPlan = ns.BuildProfCalcRows()
         elseif ns.EvaluateProfLevelingPlan then
@@ -1502,7 +1626,91 @@ function ns.RefreshUI()
             if row.barIgnBtn then row.barIgnBtn:Hide() end
             row.reason:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
-            if item.rowType == "PROFS_SUM" then
+            if item.rowType == "CRATE_SUM" then
+                local r = item.report or {}
+                local sel = r.selected or r.bestEntry
+                if row.bg then row.bg:SetColorTexture(0.16, 0.22, 0.14, 0.82) end
+                row.cb:SetShown(false)
+                if row.foodCornerBg then row.foodCornerBg:Hide() end
+                if row.foodCorner then row.foodCorner:Hide() end
+                if row.questCornerBg then row.questCornerBg:Hide() end
+                if row.questCorner then row.questCorner:Hide() end
+                row:SetAlpha(1.0)
+                row.badge:SetText("|cff44ee66" .. ns.L("CRATES_BADGE_PLAN") .. "|r")
+                row.icon:SetTexture((sel and sel.icon) or "Interface\\Icons\\INV_Box_01")
+                row.iconBorder:SetColorTexture(0.35, 0.90, 0.45, 0.95)
+                if sel and sel.hasFullPrice then
+                    local rkNum = sel.viewRank or sel.rank or 1
+                    row.title:SetText(string.format("|cffffd700%s #%d: %s (+%d)|r",
+                        ns.L("CRATES_SEL_WORD"), rkNum, sel.shortName or sel.name or "?", sel.favor or 0))
+                    local pfCol = (sel.perFavor <= 550 and "44ee66") or (sel.perFavor <= 900 and "ffd700") or "ff8844"
+                    row.price:SetText(string.format("|cff%s%s/%s|r", pfCol, ns.FormatMoneyPlain(sel.perFavor), ns.L("CRATES_FAVOR_SHORT")))
+                    row.reason:SetTextColor(0.80, 0.94, 0.86)
+                    if (sel.buyCrates or 0) == 0 and (sel.buyMats or 0) == 0 then
+                        row.reason:SetText(ns.L("CRATES_SUM_ALL_OWNED", sel.planFavor or 0, sel.cratesNeeded or 1))
+                    else
+                        local bName = (sel.bestOpt and sel.bestOpt.name) or "?"
+                        row.reason:SetText(ns.L("CRATES_SUM_BUY_LINE",
+                            sel.planFavor or 0, sel.cratesNeeded or 1,
+                            sel.buyCrates or 0, sel.buyMats or 0, bName,
+                            ns.FormatMoneyPlain(sel.planCopper or 0)))
+                    end
+                else
+                    row.title:SetText("|cffffcc55" .. ns.L("PROFS_SUB_CRATES") .. "|r")
+                    row.price:SetText("")
+                    row.reason:SetTextColor(1.0, 0.65, 0.35)
+                    row.reason:SetText(ns.L("CRATES_NO_AUC_SCAN"))
+                end
+                row:Show()
+            elseif item.rowType == "CRATE_ITEM" then
+                local e = item.entry or {}
+                local sel = item.report and item.report.selected
+                local isSel = (sel and sel.id == e.id)
+                if row.bg then
+                    if isSel then
+                        row.bg:SetColorTexture(0.24, 0.28, 0.16, 0.90)
+                    elseif (e.viewRank or e.rank or 99) <= 3 then
+                        row.bg:SetColorTexture(0.11, 0.20, 0.14, 0.72)
+                    end
+                end
+                row.cb:SetShown(false)
+                if row.foodCornerBg then row.foodCornerBg:Hide() end
+                if row.foodCorner then row.foodCorner:Hide() end
+                if row.questCornerBg then row.questCornerBg:Hide() end
+                if row.questCorner then row.questCorner:Hide() end
+                row:SetAlpha(e.hasFullPrice and 1.0 or 0.78)
+                local dispRk = e.viewRank or e.rank
+                local rankStr = dispRk and ("#" .. tostring(dispRk) .. " ") or ""
+                row.badge:SetText(string.format("|cff%s%s+%d|r", (e.favor or 0) >= 30 and "44ee66" or "ffd700", rankStr, e.favor or 0))
+                row.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Box_01")
+                if isSel then
+                    row.iconBorder:SetColorTexture(1.0, 0.85, 0.25, 1.0)
+                elseif e.q == 2 then
+                    row.iconBorder:SetColorTexture(0.20, 0.90, 0.30, 0.92)
+                else
+                    row.iconBorder:SetColorTexture(0.75, 0.75, 0.75, 0.80)
+                end
+                local ownedTag = ((e.crateOwned or 0) > 0) and string.format("  |cff55ccff[%s: %d]|r", ns.L("CRATES_IN_BAG_SHORT"), e.crateOwned) or ""
+                local matOkTag = e.bestOwnedOpt and ("  |cff44ee66[" .. ns.L("CRATES_MATS_READY") .. "]|r") or ""
+                row.title:SetText(string.format("|cff%s%s|r%s%s", e.hex or "ffffff", e.shortName or e.name or "?", ownedTag, matOkTag))
+                if e.hasFullPrice then
+                    local pfCol = (e.perFavor <= 550 and "44ee66") or (e.perFavor <= 900 and "ffd700") or "ff8844"
+                    row.price:SetText(string.format("|cff%s%s/%s|r", pfCol, ns.FormatMoneyPlain(e.perFavor), ns.L("CRATES_FAVOR_SHORT")))
+                else
+                    row.price:SetText("|cffff8844" .. ns.L("PROFS_NO_AH_SHORT") .. "|r")
+                end
+                local best = e.bestOpt
+                if best then
+                    local cTxt = e.hasCratePrice and ns.FormatMoneyPlain(e.cratePrice) or "?"
+                    local mTxt = best.hasPrice and ns.FormatMoneyPlain(best.matCopper) or "?"
+                    local tTxt = e.hasFullPrice and ns.L("CRATES_PER_CRATE_FMT", ns.FormatMoneyPlain(e.totalCopper)) or ""
+                    row.reason:SetTextColor(0.82, 0.86, 0.92)
+                    row.reason:SetText(ns.L("CRATES_ROW_FMT", best.qty, best.name, mTxt, cTxt) .. tTxt)
+                else
+                    row.reason:SetText("")
+                end
+                row:Show()
+            elseif item.rowType == "PROFS_SUM" then
                 local p = item.plan or {}
                 if row.bg then row.bg:SetColorTexture(0.16, 0.22, 0.14, 0.80) end
                 row.cb:SetShown(false)
@@ -2047,7 +2255,17 @@ function ns.RefreshUI()
                 st.charCount or 0, st.activeRaids or 0, st.readyProfs or 0, st.weeklyDone or 0) .. "|r")
         end
     elseif isProfs then
-        if not (profPlan and ns.EvaluateProfLevelingPlan) then
+        if settings.profSubTab == "CRATES" then
+            local sel = cratesReport and cratesReport.selected
+            if sel and sel.hasFullPrice then
+                mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_CRATES",
+                    sel.name or "?", sel.cratesNeeded or 1, sel.planFavor or 0, ns.FormatMoneyPlain(sel.planCopper or 0)) .. "|r")
+            elseif sel then
+                mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("CRATES_NO_AUC_SCAN") .. "|r")
+            else
+                mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("EMPTY_CRATES_OWNED") .. "|r")
+            end
+        elseif not (profPlan and ns.EvaluateProfLevelingPlan) then
             mainFrame.summaryText:SetText("|cffffaa33" .. ns.L("EMPTY_BIS_RELAUNCH") .. "|r")
         else
             local missTag = (profPlan.missingPriceCount and profPlan.missingPriceCount > 0)
@@ -2266,9 +2484,102 @@ function ns.ShowDropdownMenu(anchorBtn, items)
 end
 
 local function CreateProfsControls(f, inset, SetBtnTooltip)
+    f.inset = inset
+    local subBar = CreateFrame("Frame", nil, inset)
+    subBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -138)
+    subBar:SetSize(632, 22)
+    subBar:Hide()
+    f.profsSubBar = subBar
+
+    local bSubLvl = ns.CreateFlatButton(subBar, 148, 22, "DEFAULT")
+    bSubLvl:SetPoint("LEFT", 0, 0)
+    bSubLvl:SetScript("OnClick", function()
+        ns.EnsureSettings().profSubTab = "LEVELING"
+        ns.RefreshUI()
+    end)
+    f.btnProfSubLevel = bSubLvl
+
+    local bSubCrates = ns.CreateFlatButton(subBar, 178, 22, "DEFAULT")
+    bSubCrates:SetPoint("LEFT", bSubLvl, "RIGHT", 4, 0)
+    bSubCrates:SetScript("OnClick", function()
+        ns.EnsureSettings().profSubTab = "CRATES"
+        ns.RefreshUI()
+    end)
+    f.btnProfSubCrates = bSubCrates
+
+    local subHint = subBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subHint:SetPoint("LEFT", bSubCrates, "RIGHT", 8, 0)
+    subHint:SetPoint("RIGHT", subBar, "RIGHT", -2, 0)
+    subHint:SetJustifyH("RIGHT")
+    subHint:SetWordWrap(false)
+    f.profsSubHint = subHint
+
+    local cratesBar = CreateFrame("Frame", nil, inset)
+    cratesBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -164)
+    cratesBar:SetSize(632, 22)
+    cratesBar:Hide()
+    f.cratesBar = cratesBar
+
+    local bCAll = ns.CreateFlatButton(cratesBar, 74, 22, "DEFAULT")
+    bCAll:SetPoint("LEFT", 0, 0)
+    bCAll:SetScript("OnClick", function()
+        ns.EnsureSettings().cratesFilter = "ALL"
+        ns.RefreshUI()
+    end)
+    f.btnCrateAll = bCAll
+
+    local bCBig = ns.CreateFlatButton(cratesBar, 114, 22, "DEFAULT")
+    bCBig:SetPoint("LEFT", bCAll, "RIGHT", 4, 0)
+    bCBig:SetScript("OnClick", function()
+        ns.EnsureSettings().cratesFilter = "BIG"
+        ns.RefreshUI()
+    end)
+    f.btnCrateBig = bCBig
+
+    local bCOwn = ns.CreateFlatButton(cratesBar, 102, 22, "DEFAULT")
+    bCOwn:SetPoint("LEFT", bCBig, "RIGHT", 4, 0)
+    bCOwn:SetScript("OnClick", function()
+        ns.EnsureSettings().cratesFilter = "OWNED"
+        ns.RefreshUI()
+    end)
+    f.btnCrateOwned = bCOwn
+
+    local bCTgt = ns.CreateFlatButton(cratesBar, 118, 22, "DEFAULT")
+    bCTgt:SetPoint("LEFT", bCOwn, "RIGHT", 6, 0)
+    bCTgt:SetScript("OnClick", function()
+        local s = ns.EnsureSettings()
+        local steps = { 240, 480, 1000, 0 }
+        local cur = tonumber(s.cratesTargetFavor)
+        if cur == nil then cur = 240 end
+        local nxt = 240
+        for i, v in ipairs(steps) do
+            if v == cur then
+                nxt = steps[(i % #steps) + 1]
+                break
+            end
+        end
+        s.cratesTargetFavor = nxt
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(bCTgt, nil, "TIP_CRATES_TARGET")
+    f.btnCrateTarget = bCTgt
+
+    local cbCOwn = CreateFrame("CheckButton", "MykolaCbCratesOwned", cratesBar, "UICheckButtonTemplate")
+    cbCOwn:SetSize(20, 20)
+    cbCOwn:SetPoint("LEFT", bCTgt, "RIGHT", 6, 0)
+    cbCOwn:SetHitRectInsets(0, -86, 0, 0)
+    cbCOwn.text = cbCOwn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cbCOwn.text:SetPoint("LEFT", cbCOwn, "RIGHT", 1, 0)
+    cbCOwn:SetScript("OnClick", function(self)
+        ns.EnsureSettings().cratesUseOwned = self:GetChecked() and true or false
+        ns.RefreshUI()
+    end)
+    SetBtnTooltip(cbCOwn, nil, "TIP_PROFS_OWNED")
+    f.cbCrateOwned = cbCOwn
+
     local profsBar = CreateFrame("Frame", nil, inset)
-    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -140)
-    profsBar:SetSize(632, 24)
+    profsBar:SetPoint("TOPLEFT", inset, "TOPLEFT", 8, -164)
+    profsBar:SetSize(632, 22)
     profsBar:Hide()
     f.profsBar = profsBar
 
@@ -2344,7 +2655,14 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     bCopy:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bCopy:SetScript("OnClick", function()
         HideOverrideMenu()
-        if ns.BuildProfShoppingText and ns.ShowCustomExportModal then
+        if ns.EnsureSettings().profSubTab == "CRATES" then
+            if ns.BuildWaylaidCrateShoppingText and ns.ShowCustomExportModal then
+                local r = cratesReport or (ns.EvaluateAllWaylaidCrates and ns.EvaluateAllWaylaidCrates())
+                local sel = r and r.selected
+                local ttl = sel and string.format("%s x%d", sel.name or "?", sel.cratesNeeded or 1) or ns.L("PROFS_SUB_CRATES")
+                ns.ShowCustomExportModal(ttl, ns.BuildWaylaidCrateShoppingText(r))
+            end
+        elseif ns.BuildProfShoppingText and ns.ShowCustomExportModal then
             local plan = profPlan or (ns.EvaluateProfLevelingPlan and ns.EvaluateProfLevelingPlan())
             local ttl = plan and string.format("%s (%d -> %d)", plan.title or "?", plan.fromSkill or 1, plan.toSkill or 300) or ns.L("TAB_PROFS")
             ns.ShowCustomExportModal(ttl, ns.BuildProfShoppingText(plan))
@@ -2358,7 +2676,11 @@ local function CreateProfsControls(f, inset, SetBtnTooltip)
     bAuc:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bAuc:SetScript("OnClick", function()
         HideOverrideMenu()
-        if ns.ExportProfPlanToAuctionator then
+        if ns.EnsureSettings().profSubTab == "CRATES" then
+            if ns.ExportSelectedCrateToAuctionator then
+                ns.ExportSelectedCrateToAuctionator(cratesReport)
+            end
+        elseif ns.ExportProfPlanToAuctionator then
             local plan = profPlan or (ns.EvaluateProfLevelingPlan and ns.EvaluateProfLevelingPlan())
             ns.ExportProfPlanToAuctionator(plan)
         end
@@ -3140,8 +3462,8 @@ function ns.CreateMainFrame()
     bBarRescan:Hide()
     f.btnBarRescan = bBarRescan
 
-    -- 6. BUILDS tab (Open Talents Window OR Copy/Export Build URL!)
-    local bOpenTal = ns.CreateFlatButton(inset, 312, 26, "GREEN")
+    -- 6. BUILDS tab (Open Talents Window | Save My Build | Export v2 Code!)
+    local bOpenTal = ns.CreateFlatButton(inset, 205, 26, "GREEN")
     bOpenTal:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bOpenTal:SetScript("OnClick", function()
         HideOverrideMenu()
@@ -3157,16 +3479,42 @@ function ns.CreateMainFrame()
     bOpenTal:Hide()
     f.btnOpenTalents = bOpenTal
 
-    local bExpBuild = ns.CreateFlatButton(inset, 312, 26, "BLUE")
+    local bSaveMy = ns.CreateFlatButton(inset, 206, 26, "GOLD")
+    bSaveMy:SetPoint("LEFT", bOpenTal, "RIGHT", 8, 0)
+    bSaveMy:SetScript("OnClick", function()
+        HideOverrideMenu()
+        local pCls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or "PRIEST"
+        local code = ns.ExportCurrentTalentsToCode and ns.ExportCurrentTalentsToCode(pCls) or ""
+        if not code or code == "" then
+            print(ns.L("PREFIX_WARN") .. ns.L("TALENT_SAVE_EMPTY"))
+            return
+        end
+        if ns.ShowTalentImportModal then
+            ns.ShowTalentImportModal(pCls, function(parsed)
+                if parsed and parsed.classFile and ns.SetPreviewClass then
+                    ns.SetPreviewClass(parsed.classFile)
+                end
+            end, code)
+            local nameBox = rawget(_G, "MykolaTalentImportName")
+            if nameBox and nameBox.SetFocus then
+                nameBox:SetFocus()
+            end
+        end
+    end)
+    SetBtnTooltip(bSaveMy, nil, "TIP_SAVE_MY_BUILD")
+    bSaveMy:Hide()
+    f.btnSaveMyBuild = bSaveMy
+
+    local bExpBuild = ns.CreateFlatButton(inset, 205, 26, "BLUE")
     bExpBuild:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -8, 8)
     bExpBuild:SetScript("OnClick", function()
         HideOverrideMenu()
         local curCls = ns.GetPreviewClass and ns.GetPreviewClass() or "PRIEST"
         local bID = ns.GetSelectedBuildID and ns.GetSelectedBuildID(curCls)
         local b = ns.GetBuildByID and ns.GetBuildByID(curCls, bID)
-        local url = b and ns.ExportBuildToUrl and ns.ExportBuildToUrl(b) or ""
+        local code = b and (ns.ExportBuildToCode and ns.ExportBuildToCode(b) or (ns.ExportBuildToUrl and ns.ExportBuildToUrl(b))) or ""
         if ns.ShowTalentImportModal then
-            ns.ShowTalentImportModal(curCls, nil, url)
+            ns.ShowTalentImportModal(curCls, nil, code)
         end
     end)
     SetBtnTooltip(bExpBuild, nil, "TIP_EXPORT_BUILD")

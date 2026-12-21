@@ -2,7 +2,7 @@
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `887` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `961` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -42,18 +42,20 @@ Languages built into the live **Settings** tab switcher (`Українська /
 ### 4. 🌟 Forever Talent Builds Advisor (`BUILDS` & `N` Talent Frame)
 * Includes **32 curated 51-point builds across all 9 classes** built on WoW Forever's `C_Traits` trees and synced per Dual Spec.
 * Embeds a compact advisor bar inside `PlayerSpellsFrame`, a high-readability right-side drawer (`MykolaTalentSidePanel`) with real spell/spec icons and tooltips, and `cur/target` + **`NEXT`** overlays directly on talent nodes.
-* Full support for **Forever `v2` talent strings & talent-calculator URL import/export**.
+* Full support for **account-wide custom builds** (**Save My Build** in 1 click / **Use Current** in the Import modal) and clean **Forever `v2` talent code import/export** (legacy URLs still accepted).
 
 ### 5. 🗺️ Logistics Quest Route Planner (`ROUTE`)
 * Groups ready turn-ins (`[READY]`) and active quest objectives (`[PROG]`) by location, sorted from **nearest to furthest** (`From me` or step-by-step `Chain route`).
 * Accounts for **discovered vs undiscovered Flight Masters** (via `TAXIMAP_OPENED` + `OpenMap`/`OpenXP` bootstrap), WoW Forever ships/airships/tram, and your **Hearthstone** cooldown/bind location using `QuestRouteDB.lua` (`55` zones, `35` dungeons, `67` flights, `23` transports, `4,804` quest ends, `5,171` quest spots).
 * Highlights **Crafting Orders (`[WRIT]`)**, **Weeklies (`[WEEKLY]`)**, **Dailies (`[DAILY]`)**, and **Dungeons (`[DUNGEON]`)** with distinct icons/colors and a 1-click category filter (`All / Writs+Wkly / Writs / Weeklies`). **Left-click** any row to place Blizzard's waypoint/arrow AND open the World Map directly on `[X, Y]` (**Right-click** sets pin only, or toggle **Pin** via `/mykola pin`).
 
-### 6. 🧪 1–300 Profession Leveling & Auctionator Cost Calculator (`PROFS`)
+### 6. 🧪 1–300 Profession Leveling, Waylaid Crates & Auctionator Calculator (`PROFS`)
+* Includes both **Leveling 1–300** and a dedicated **Waylaid Crates (Merchant's Favor)** sub-tab (`/mykolacrates`): ranks all **30** crates by live Auctionator cost per Favor, shows all material alternatives, accounts for bags/bank, protects crates from `VENDOR`, adds live tooltips, and exports **Auctionator Shopping Lists** in 1 click.
 * Covers all **8 crafting professions** (`117` reagents, `152` Forever leveling steps in `ProfLevelingDB.lua`) starting from your current skill (`cur -> 300`) or full `1 -> 300`, deducting reagents already in your bags and cached bank, factoring `"made along the way"` intermediates, and adding an optional `+20%` RNG buffer.
 * Live **Auctionator** pricing vs NPC vendor supplies, **Shopping / Steps** views, Markdown export, and **1-click Send to Auctionator** (`CreateShoppingList`) directly into Auctionator's Shopping tab.
 
-### 7. 🔒 Account-Wide Lockouts, Undermine Reals & Craft CDs (`LOCKOUTS`)
+### 7. 🔒 Account-Wide Lockouts, Undermine Reals, Craft CDs & Auto Combat Logger (`LOCKOUTS`)
+* Also includes a lightweight **Auto Combat Logger** (`classic.warcraftlogs.com` / `foreverlogs.gg`): opt-in toggles in `SETTINGS` for Raids and 5-man Dungeons, auto-enables `advancedCombatLogging=1`, plus a live `REC` manual toggle button in `LOCKOUTS` (`/mykola log`).
 * Cross-alt **Account Matrix** saved automatically in `MykolaAccountData` across every character you log in on:
   * **Raids tab:** tracks saved Raid lockouts across all alts with a **Phase filter (`P1 / P2 / P3 / All`)** + exact reset countdowns.
   * **Dungeons (12 Undermine Real dungeons) & Prof CDs / Weeklies:** tracks the **12 daily Undermine Real dungeons** split cleanly across **Eastern Kingdoms & Kalimdor** (*ForeverDungeonJournal*), live Forever crafting cooldowns (**Mooncloth 95h**, **Transmute 23–47h** with TradeSkillUI caching, **Salt Shaker 71h**, **Snowmaster 9000 23h**), and weekly quests.
@@ -94,6 +96,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 ## 📦 Installation & Packaging
 1. Copy `MykolaCompanion` into `World of Warcraft\_forever_\Interface\AddOns\`.
 2. Optional companions: **`Auctionator`** (live market & disenchant pricing — recommended), **`Mealbook`** / **`OpenMap`** / **`OpenXP`** (optional flight & cooking skill bootstrap). All Forever item/quest/route/build databases are **bundled standalone inside `MykolaCompanion`**.
+3. **Bag & UI Addon Compatibility:** Isolated adapters support **Bagnon / Combuctor (`BagBrother`)**, **Baganator** (official corner-widget API), and **ElvUI Bags** without affecting Blizzard default bags/bank (offline/cached alt banks stay clean). If using **TipTac / ElvUI Tooltip**, leave **Cursor Tooltip** disabled in Settings; Pawn / custom talent overlays can be toggled individually.
 3. CurseForge `.pkgmeta` automatically strips local dev tools (`docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) when building release ZIPs.
 
 ---

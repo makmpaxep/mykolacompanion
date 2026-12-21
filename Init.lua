@@ -160,6 +160,13 @@ function ns.GetBankBagIDs()
     return bankBags, seen
 end
 
+-- Tracks live bank interaction (works even when Bagnon/Baganator/ElvUI hide Blizzard's BankFrame)
+function ns.IsBankOpen()
+    if ns._bankInteractionOpen then return true end
+    local bf = rawget(_G, "BankFrame")
+    return (bf and bf.IsShown and bf:IsShown()) and true or false
+end
+
 ns.ICON_FALLBACK = "Interface\\Icons\\INV_Misc_QuestionMark"
 ns.MINIMAP_ICON  = "Interface\\AddOns\\MykolaCompanion\\Media\\Textures\\MykolaIcon"
 ns.BUYBACK_LIMIT = 12
@@ -178,6 +185,7 @@ ns.DEFAULT_SETTINGS = {
     rememberLastTab     = true,
     lastTab             = "VENDOR",
     showGearSpecMarkers = true,
+    markerCorner        = "TOPRIGHT",
     gearOffSpec         = "AUTO", -- "AUTO" | "OFF" | specKey
     showQuestMarkers    = true,
     showBarOverlays     = true,
@@ -192,6 +200,14 @@ ns.DEFAULT_SETTINGS = {
     profCalcBuffer      = true,
     profCalcUseOwned    = true,
     profCalcView        = "SHOP", -- "SHOP" | "STEPS"
+    profSubTab          = "LEVELING", -- "LEVELING" | "CRATES"
+    cratesFilter        = "ALL", -- "ALL" | "BIG" | "OWNED"
+    cratesTargetFavor   = 240, -- 0 = 1 crate | 240 | 480 | 1000
+    cratesUseOwned      = true,
+    cratesSelectedId    = nil,
+    autoCombatLogRaid   = false,
+    autoCombatLogDungeons = false,
+    autoAdvancedCombatLog = true,
     lockoutsView        = "RAIDS", -- "RAIDS" | "DUNGEONS" | "PROFS"
     lockoutsPhase       = "P1",    -- "P1" | "P2" | "P3" | "ALL"
     bisClass            = nil,

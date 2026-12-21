@@ -56,18 +56,18 @@ local function CreateSlotPreview(parent, kind)
     local cYellow = qCols[ns.QUEST_TAIL_TIER and ns.QUEST_TAIL_TIER.FORGOTTEN or 1] or { 1.00, 0.80, 0.16, 1.00 }
 
     if kind == "SPEC_ACTIVE" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cCyan)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cCyan)
     elseif kind == "SPEC_OFF" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cViolet)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cViolet)
     elseif kind == "SPEC_BOTH" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cCyan)
-        DrawSquare(box, "TOPLEFT", 11, -1, cViolet)
+        DrawSquare(box, "TOPRIGHT", -11, -1, cCyan)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cViolet)
     elseif kind == "SPEC_FUTURE" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cCyan, cGold)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cCyan, cGold)
     elseif kind == "FOOD_FEAST" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cFeast)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cFeast)
     elseif kind == "FOOD_SEC" then
-        DrawSquare(box, "TOPLEFT", 1, -1, cSec)
+        DrawSquare(box, "TOPRIGHT", -1, -1, cSec)
     elseif kind == "QUEST_TAIL" then
         DrawSquare(box, "BOTTOMLEFT", 1, 1, cRed)
     elseif kind == "QUEST_FORGOTTEN" then
@@ -119,6 +119,7 @@ local QA_DEFS = {
     { qKey = "FAQ_Q2", aKey = "FAQ_A2" },
     { qKey = "FAQ_Q3", aKey = "FAQ_A3" },
     { qKey = "FAQ_Q4", aKey = "FAQ_A4" },
+    { qKey = "FAQ_Q5", aKey = "FAQ_A5" },
 }
 
 local function BuildSwatchRow(parent, def)

@@ -221,6 +221,7 @@ local EVENTS = {
     "FLIGHTPATH_DISCOVERED",
     "UPDATE_INSTANCE_INFO",
     "RAID_INSTANCE_WELCOME",
+    "ZONE_CHANGED_NEW_AREA",
     "UNIT_SPELLCAST_SUCCEEDED",
     "CHAT_MSG_LOOT",
     "CHAT_MSG_CURRENCY",
@@ -269,6 +270,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         ns.ScheduleOverlayRefresh(0.5)
         ns.ScheduleBarRefresh(0.60, event, false)
         ns.ScheduleTalentOverlayRefresh(0.65)
+        if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(2.0, event) end
         return
     end
 
@@ -279,6 +281,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "PLAYER_REGEN_ENABLED" then
+        if ns.FlushPendingCombatLogCvar then ns.FlushPendingCombatLogCvar() end
         if pendingAfterCombat then
             local r = pendingCombatReason
             pendingAfterCombat  = false
@@ -330,11 +333,20 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
         ns.ScheduleRefresh(0.60, event)
         ns.ScheduleBarRefresh(0.75, event, false)
+        if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(1.5, event) end
+        return
+    end
+
+    if event == "ZONE_CHANGED_NEW_AREA" then
+        if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(1.5, event) end
         return
     end
 
     if event == "UPDATE_INSTANCE_INFO" or event == "RAID_INSTANCE_WELCOME" then
         if ns.ScanCharacterLockouts then ns.ScanCharacterLockouts(event) end
+        if event == "RAID_INSTANCE_WELCOME" and ns.ScheduleCombatLogCheck then
+            ns.ScheduleCombatLogCheck(1.5, event)
+        end
         if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
         return
     end
@@ -362,6 +374,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
 
     if event == "BANKFRAME_OPENED" or event == "MERCHANT_SHOW" or event == "AUCTION_HOUSE_SHOW" then
         if event == "BANKFRAME_OPENED" then
+            ns._bankInteractionOpen = true
             if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
             if ns.EnsureBankOverlayHooks then ns.EnsureBankOverlayHooks() end
         elseif event == "MERCHANT_SHOW" and ns.EnsureMerchantOverlayHooks then
@@ -390,8 +403,11 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "BANKFRAME_CLOSED" or event == "MERCHANT_CLOSED" then
-        if event == "BANKFRAME_CLOSED" and ns.InvalidateGearEvalCache then
-            ns.InvalidateGearEvalCache()
+        if event == "BANKFRAME_CLOSED" then
+            ns._bankInteractionOpen = false
+            if ns.InvalidateGearEvalCache then
+                ns.InvalidateGearEvalCache()
+            end
         end
         ns.ScheduleRefresh(0.15, event)
         return
@@ -523,6 +539,37 @@ SlashCmdList["MYKOLA"] = function(msg)
             ns.ShowMainFrameTab("PROFS")
             return
         end
+    elseif cmd == "crates" or cmd == "ящики" or cmd == "скрині" or cmd == "favor" then
+        ns.EnsureSettings().profSubTab = "CRATES"
+        if ns.ShowMainFrameTab then
+            ns.ShowMainFrameTab("PROFS")
+            return
+        end
+    elseif cmd == "log" or cmd == "лог" or cmd == "combatlog" or cmd:match("^log%s+") or cmd:match("^лог%s+") or cmd:match("^combatlog%s+") then
+        local arg = cmd:match("^%S+%s+(%S+)")
+        if arg == "on" or arg == "вкл" then
+            if ns.ToggleCombatLoggingManual then ns.ToggleCombatLoggingManual(true) end
+        elseif arg == "off" or arg == "выкл" or arg == "вимк" then
+            if ns.ToggleCombatLoggingManual then ns.ToggleCombatLoggingManual(false) end
+        elseif arg == "raid" or arg == "рейд" then
+            local s = ns.EnsureSettings()
+            s.autoCombatLogRaid = not (s.autoCombatLogRaid == true)
+            print(ns.L("PREFIX") .. ns.L(s.autoCombatLogRaid and "MSG_COMBATLOG_RAID_ON" or "MSG_COMBATLOG_RAID_OFF"))
+            if ns.EvaluateCombatLogging then ns.EvaluateCombatLogging("SLASH") end
+            if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
+        elseif arg == "status" or arg == "статус" then
+            local active = ns.IsCombatLoggingActive and ns.IsCombatLoggingActive()
+            local adv = ns.IsAdvancedCombatLogEnabled and ns.IsAdvancedCombatLogEnabled()
+            local s = ns.EnsureSettings()
+            print(ns.L("PREFIX") .. ns.L("MSG_COMBATLOG_STATUS",
+                ns.L(active and "LOCK_LOG_ON_SHORT" or "LOCK_LOG_OFF_SHORT"),
+                adv and "ON" or "OFF",
+                s.autoCombatLogRaid and "ON" or "OFF",
+                s.autoCombatLogDungeons and "ON" or "OFF"))
+        else
+            if ns.ToggleCombatLoggingManual then ns.ToggleCombatLoggingManual() end
+        end
+        return
     elseif cmd == "settings" or cmd == "config" or cmd == "cfg" or cmd == "настройки" or cmd == "налаштування" then
         if ns.ShowMainFrameTab then
             ns.ShowMainFrameTab("SETTINGS")
@@ -630,6 +677,18 @@ SLASH_MYKOLAPROFS2 = "/профи"
 SLASH_MYKOLAPROFS3 = "/профы"
 SLASH_MYKOLAPROFS4 = "/прокачка"
 SlashCmdList["MYKOLAPROFS"] = function()
+    if ns.ShowMainFrameTab then
+        ns.ShowMainFrameTab("PROFS")
+    else
+        ns.ToggleMainFrame()
+    end
+end
+
+SLASH_MYKOLACRATES1 = "/mykolacrates"
+SLASH_MYKOLACRATES2 = "/ящики"
+SLASH_MYKOLACRATES3 = "/скрині"
+SlashCmdList["MYKOLACRATES"] = function()
+    ns.EnsureSettings().profSubTab = "CRATES"
     if ns.ShowMainFrameTab then
         ns.ShowMainFrameTab("PROFS")
     else
