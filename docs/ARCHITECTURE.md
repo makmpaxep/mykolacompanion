@@ -13,7 +13,7 @@ flowchart TD
     Core -->|"У грі: Оверлеї (Сумки / Уніфікований Банк / Персонаж / Торговець / Профи / Бари / Таланти N)"| PlayerUI["Підсвітка слотів, кутові мітки Шмоту/Їжі/Рецептів/Квестів, тултіпи ForeverItemsDB, MykolaTalentSidePanel"]
     Core -->|"Події TAXIMAP_OPENED + позиція гравця"| RouteEng["Core/RouteEngine.lua + Data/QuestRouteDB.lua"]
     Core -->|"Кнопка «Копіювати промпт для ШІ»"| Modal["ExportModal (Ctrl+C -> будь-який ШІ)"]
-    SV --> CLI["tools/mykola_cli.py (status / audit / lookup / sync / validate / package)"]
+    SV --> CLI["tools/mykola_cli.py (status / audit / lookup / sync / validate / package / deploy / release)"]
     ForeverDB["Сусідні аддони (dev-only) + foreverchanges.pro"] --> Builders["tools/build_*_db.py + sync_forever_db.py"]
     ForeverDB --> CLI
     Builders --> DataLua["Data/*.lua (Recipes, QuestItems, QuestRoute, ForeverItems, PreBis, ProfLeveling)"]
@@ -98,14 +98,14 @@ flowchart TD
 | `cli/AGENTS.md`, `cli/README.md`, `cli/SKILL.md` | Шаблони для окремого CurseForge-безпечного пакета `MykolaCompanion-CLI` (`0 .toc / 0 .lua`, монтується поруч у `Interface\AddOns\MykolaCompanion-CLI\`) |
 | `GEMINI.md`, `AGENTS.md`, `.agents/` | Системні інструкції Колі та універсальний контракт для інших ШІ-асистентів |
 | `README.md`, `docs/`, `docs/CURSEFORGE.md` | Документація для CurseForge (`X-Curse-Project-ID: 1893799`, готовий опис сторінки), гравців і розробників |
-| `.pkgmeta` | Конфіг CurseForge Packager (вирізає `cli/`, `docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) |
+| `.pkgmeta` | Конфіг CurseForge Packager (вирізає `.curseforge_token`, `.wow_root`, `.env`, `cli/`, `docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) |
 
 ---
 
 ## 3. Ключові інженерні рішення під WoW Forever (`16001`)
 
 1. **Строге розділення `ReagentBag (5)` і Банку:** `Init.lua` гарантує відсутність перетину `GetBagIDs()` і `GetBankBagIDs()`, а `Core/Actions.lua` робить лише односторонні переноси у перевірено порожні слоти (`PopEmptySlot` з пріоритетом спец-сумок), що виключає випадкові свопи чи втрату предметів.
-2. **Уніфікований `16001` Банк і не-перекривні кути слотів:** `BagOverlays.lua` обходить сучасні `BankFrame` / `BankPanel` / `AccountBankPanel` рекурсивно через `ScanBankChildren` та розводить індикатори по різних точках слоту: рамка = професії, **TOPLEFT** = їжа, **BOTTOMLEFT** = квест-хвости (залишаючи `TOPRIGHT` під Leveldon і `BOTTOMRIGHT` під лічильник стаку).
+2. **Уніфікований `16001` Банк і не-перекривні кути слотів:** `BagOverlays.lua` обходить сучасні `BankFrame` / `BankPanel` / `AccountBankPanel` рекурсивно через `ScanBankChildren` та розводить індикатори по різних точках слоту: рамка = професії, **TOPRIGHT за замовчуванням (перемикається на TOPLEFT у налаштуваннях)** = шмот/їжа/рецепти, **BOTTOMLEFT** = квест-хвости (залишаючи `BOTTOMRIGHT` під лічильник стаку).
 3. **Асинхронна безпека та `InCombatLockdown()`:** події групуються через `C_Timer.NewTimer`, а будь-які зміни панелей дій, зрізів `SavedVariables` або ребілди UI у бою автоматично чекають на `PLAYER_REGEN_ENABLED`.
 4. **Захист від UI-taint:** жодних викликів застарілого `UIDropDownMenu` — усі випадаючі списки та контекстні меню побудовані на власних `BackdropTemplate`-фреймах; `TooltipDataProcessor` і `Auctionator.API.v1` обгорнуті в `pcall` і `hooksecurefunc`.
 5. **Контроль кириличного шрифту `FRIZQT__.TTF`:** у клієнті `16001` символи на кшталт `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` малюються порожніми квадратами `[]`, тому у `.lua` дозволені лише ASCII (`v`, `>`, `X`, `[+]`) та вбудовані текстури WoW; `mykola_cli.py validate` блокує такі символи автоматично.

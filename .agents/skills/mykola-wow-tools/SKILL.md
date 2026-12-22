@@ -12,7 +12,7 @@ description: >-
 ## 1. Основні CLI-команди (`tools/`)
 Скрипт `tools/mykola_cli.py` працює в обох режимах:
 * **У `Interface\AddOns\MykolaCompanion-CLI\` (пакет для гравців поруч із CurseForge-аддоном):** доступні `status`, `audit`, `lookup`, `validate` (читає бази з `..\MykolaCompanion\Data\` і сейви з `..\..\..\WTF\`, **0 `.toc`/`.lua` файлів** всередині — безпечно для автооновлень CurseForge App).
-* **У `Interface\AddOns\MykolaCompanion\` (повний GitHub-репозиторій розробника):** додатково містить `sync`, `package` і генератори `tools/build_*_db.py` (вирізаються з CurseForge ZIP через `.pkgmeta`).
+* **У зовнішньому dev-репозиторії розробника (`MykolaCompanion-Dev\`, шлях до WoW через `.wow_root` / `MYKOLA_WOW_ROOT`):** додатково містить `sync`, `package`, `deploy`, `release` і генератори `tools/build_*_db.py` (вирізаються з CurseForge ZIP через `.pkgmeta`).
 
 * **Свіжий статус активного персонажа** (автоматично шукає найсвіжіший `WTF\Account\...\MykolaCompanion.lua`, виводить рівень, XP, професії, таланти `v2`, білд-план, шмот, застарілі скіли на барах і квести з лімітом **40**):
   ```powershell
@@ -33,6 +33,15 @@ description: >-
 * **Збірка релізних архівів (maintainer-only, у dev-репо):** проганяє `validate` і пакує чистий CurseForge ZIP `dist/MykolaCompanion-<ver>.zip` та пакет `dist/MykolaCompanion-CLI-<ver>.zip`:
   ```powershell
   python tools/mykola_cli.py package
+  ```
+* **Локальний деплой для тесту `/reload` (maintainer-only, у dev-репо):** копіює чистий білд аддона в `Interface\AddOns\MykolaCompanion\`:
+  ```powershell
+  python tools/mykola_cli.py deploy
+  ```
+* **Публікація на CurseForge API (maintainer-only, у dev-репо):** заливає `dist/MykolaCompanion-<ver>.zip` через локальний gitignored `.curseforge_token` (`--dry-run` для перевірки):
+  ```powershell
+  python tools/mykola_cli.py release --dry-run
+  python tools/mykola_cli.py release --changelog "### vX.Y.Z ..."
   ```
 * **Перевірка оновлень сусідніх аддонів і актуалізація автономних БД (maintainer-only: потрібні локально встановлені сусідні аддони в `Interface\AddOns\`):** перевіряє `[FRESH]`/`[STALE]`/`[NO SRC]` проти `DonData`, `OpenMap`, `Mealbook`, `AtlasLootClassic`, `ForeverFishing`, `Dropdon`, `FDJ`, `Spoken`, `Camelot`, а з `--apply` / `--apply --web` автоматично перезбирає застарілі БД та запускає `validate`:
   ```powershell

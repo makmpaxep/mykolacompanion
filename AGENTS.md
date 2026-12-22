@@ -31,7 +31,7 @@
 
 ## 2. Mandatory Commands (Run Before Answering or After Code Edits)
 
-Run from the `MykolaCompanion\` repository root:
+Run from the `MykolaCompanion-Dev\` repository root:
 
 ```powershell
 # 1. Inspect fresh character state from SavedVariables (bags, bank, gear, professions, v2 talents, quests, outdated action bars)
@@ -40,7 +40,7 @@ python tools/mykola_cli.py status
 # 2. Offline bag/bank audit using Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
 python tools/mykola_cli.py audit
 
-# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, PreBisDB, ProfLevelingDB, ForeverItemsDB, QuestItemsDB, QuestRouteDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
+# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, PreBisDB, ProfLevelingDB, ForeverItemsDB, QuestItemsDB, QuestRouteDB, WaylaidCratesDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
 python tools/mykola_cli.py lookup "<query_or_ID>"
 
 # 4. MANDATORY validator after ANY .lua / .toc / DB / doc edit
@@ -121,7 +121,7 @@ python tools/build_prof_calc_db.py
 2. **Forbidden `FRIZQT__.TTF` Unicode Glyphs:** NEVER put `✓`, `►`, `▼`, `▶`, `◀`, `✕`, `➔`, `★` (`U+25B6/BA/BC/C0, U+2605, U+2713, U+2715, U+2794`) inside `.lua` strings — WoW `16001` cyrillic font renders them as `[]` boxes! Use ASCII (`v`, `>`, `X`, `[+]`) or built-in textures (`Interface\RaidFrame\ReadyCheck-Ready`, `Interface\Buttons\UI-SortArrow`).
 3. **Reagent, Food & Quest Safety:**
    * Enchanting mats (`ENCHANTING_DB`, except Forever starter mote `247786` when skill >= `100`), Tailoring cloth (`TAILORING_CLOTH_DB`), `PROTECTED_CRAFT_MATS` (pearls/spider silk), `ALWAYS_AUCTION_DB` (`98` gems, ores, bars, stones, herbs, leather, elementals, alchemy fish), **`38` Stormwind Library books (`LIBRARY_BOOKS`)**, Quest items (`classID == 12`, `QUEST_PROTECTED`), and Forever `240-300+` Raid Food (`raidFood = true`, `20` critical must-keep items) **NEVER** classify as `VENDOR`.
-   * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Left = level-aware (`ns.FOOD_SKILL` / `GetMinFoodSkillForLevel`) 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
+   * **Food, Recipe & Quest Corner Markers (`UI/BagOverlays.lua` & `Core/ProfessionEngine.lua`):** Top-Right (default, switchable to Top-Left via `markerCorner`) = level-aware (`ns.FOOD_SKILL` / `GetMinFoodSkillForLevel`) 4-tier Food/Cooking match & unlearned Spec/Off-Spec Recipe markers on Bags/Bank/`MerchantFrame` (`PRIMARY` Cyan / `ALT_SPEC` Violet / `FEAST` Gold / `SECONDARY` Blue; `stamina` only for tank specs; `recipeOnlyOwnProfs = true` default + armor/weapon filtering); Bottom-Left = Quest items (`TAIL` Red completed leftover vs `FORGOTTEN` Yellow unaccepted/abandoned).
    * **`Core/QuestEngine.lua` Guardrails:** Keys (`classID == 13` or `"ключ"`/`key`), reusable summon/T0.5 quest tools (`REUSABLE_QUEST_TOOLS`: `22115`, `21986`, `22056`), repeatable quests (`qm.rep`), active log quests, craft reagents, `FOOD_EFFECTS`, library books, and gear/sellable consumables are NEVER placed in `TAILS`; items in `TAILS` are **never** auto-vendored.
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
    * Bank transfers are strictly one-way into verified empty slots (never swap).

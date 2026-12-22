@@ -69,8 +69,9 @@
 ---
 
 ### ⌨️ Слеш-команди
-* `/mykola` (`/микола`, `/коля`) — головне вікно (аргументи: `route`, `bars`, `builds`, `bis`, `profs`, `cd`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`).
+* `/mykola` (`/микола`, `/коля`) — головне вікно (аргументи: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`).
 * `/mykolaprofs` (`/профи`, `/профы`, `/прокачка`) — калькулятор прокачки проф 1–300 та закупки.
+* `/mykolacrates` (`/ящики`, `/скрині`) — калькулятор Waylaid Crates (*Merchant's Favor*) за цінами Auctionator.
 * `/mykolabis` (`/біс`, `/бис`, `/пребис`) — пре-рейд та Фаза 1 BiS-трекер.
 * `/mykolacd` (`/кд`, `/локи`) — акаунт-трекер КД рейдів, данжів Реалу, крафтів і вікліків.
 * `/mykolafaq` (`/справка`, `/довідка`) — візуальна легенда кольорів, нюанси та шпаргалка команд.

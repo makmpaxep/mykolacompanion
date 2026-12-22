@@ -46,7 +46,7 @@ python tools/mykola_cli.py validate
 ## ⚠️ What NOT to Put Here
 * Do **not** place `.toc` or `.lua` files inside `MykolaCompanion-CLI\` (otherwise WoW/CurseForge will treat it as an addon).
 * Do **not** edit files inside `..\MykolaCompanion\` — CurseForge App overwrites that folder on every update.
-* Maintainer tools (`sync`, `package`, `tools/build_*_db.py`) live only in the full GitHub repository: [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion).
+* Maintainer tools (`sync`, `package`, `deploy`, `release`, `tools/build_*_db.py`) live only in the full GitHub repository: [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion).
 
 ## 🔗 Links
 * **Addon Download (CurseForge):** [curseforge.com/wow/addons/mykola-companion](https://www.curseforge.com/wow/addons/mykola-companion)

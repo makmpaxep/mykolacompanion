@@ -48,7 +48,7 @@
 * [x] **v5.1.1 (CurseForge Project ID, `MykolaCompanion-CLI` Sidecar & 3-Folder Dev Workflow):**
   * Додано `## X-Curse-Project-ID: 1893799` у `MykolaCompanion.toc` (оновлено версію в `.toc` та `Init.lua` для перевірки автооновлення CurseForge App).
   * Виділено окремий CurseForge-безпечний пакет `MykolaCompanion-CLI-5.1.1.zip` (`cli/`, `0 .toc / 0 .lua`, виключено з CurseForge через `.pkgmeta`), виправлено паритет офлайн-аудиту (`maxGrey >= 250`, `WaylaidCratesDB`, `FOREVER_PROTECTED`, блокування `VENDOR`-override), точний список `20` `raidFood = true` ID у `validate` та пошук по `WaylaidCratesDB.lua` у `lookup`.
-  * Додано підтримку 3-папочної структури (`_forever_\MykolaCompanion-Dev\`), перевірку паритету версій і секретів (`.curseforge_token` у `.gitignore`/`.pkgmeta`), а також команди `deploy` і `release` (CurseForge Upload API) у `tools/mykola_cli.py`.
+  * Додано підтримку 3-папочної структури (зовнішнє dev-репо `MykolaCompanion-Dev\` через `.wow_root` / `MYKOLA_WOW_ROOT`), перевірку паритету версій і секретів (`.curseforge_token` у `.gitignore`/`.pkgmeta`), а також команди `deploy` і `release` (CurseForge Upload API) у `tools/mykola_cli.py`.
 
 ---
 

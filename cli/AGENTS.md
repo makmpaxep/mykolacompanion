@@ -33,7 +33,7 @@ python tools/mykola_cli.py lookup "<query_or_ID>"
 python tools/mykola_cli.py validate
 ```
 
-> **Note:** `sync` and `package` (plus `tools/build_*_db.py`) are **maintainer-only** commands in the full GitHub repository and are intentionally unavailable inside `MykolaCompanion-CLI\`.
+> **Note:** `sync`, `package`, `deploy`, and `release` (plus `tools/build_*_db.py`) are **maintainer-only** commands in the full GitHub repository and are intentionally unavailable inside `MykolaCompanion-CLI\`.
 
 See `.agents/skills/mykola-wow-tools/SKILL.md` for full database layouts, optional neighbor addons, and addon safety invariants.
 
