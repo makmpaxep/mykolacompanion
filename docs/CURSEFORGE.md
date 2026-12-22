@@ -1,4 +1,4 @@
-# Mykola Companion (`v5.1.1`) — Forever Classic+ QoL Suite
+# Mykola Companion — Forever Classic+ QoL Suite
 
 > **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
@@ -142,7 +142,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ### Quick 4-Step Setup
 1. Keep **Mykola Companion** installed via CurseForge App in `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download **`MykolaCompanion-CLI-5.1.1.zip`** from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract it **next to** the addon as `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
+2. Download the latest **`MykolaCompanion-CLI`** ZIP from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract it **next to** the addon as `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor** (your AI assistant reads `AGENTS.md` automatically).
 4. In WoW Forever, click **Save + Reload** (or type `/mykolasync`), then ask your AI anything or run commands directly:
    ```powershell

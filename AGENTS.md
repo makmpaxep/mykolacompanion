@@ -13,7 +13,7 @@
    * **`_forever_\Interface\AddOns\MykolaCompanion-CLI\`** — player AI chat sidecar (`0 .toc / 0 .lua`), untouched by CurseForge App auto-updates.
 2. **Mandatory Version Bump Rule (ALWAYS Before Release):**
    * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.1.1 -> 5.1.2`, `minor`: `5.2.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
-   * Sync the version number in `README.md`, `cli/AGENTS.md`, `cli/README.md`, `docs/CURSEFORGE.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, and add a changelog entry in `docs/ROADMAP.md`.
+   * Sync the version number in `README.md`, `cli/AGENTS.md`, `cli/README.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, and add a changelog entry in `docs/ROADMAP.md` (`docs/CURSEFORGE.md` stays intentionally version-free so the CurseForge page description stays evergreen across patches).
    * Run `python tools/mykola_cli.py validate`, `python tools/mykola_cli.py package`, commit & push to GitHub (plus tag `vX.Y.Z`), and publish the new ZIP to CurseForge via `python tools/mykola_cli.py release` (always preview with `--dry-run` first).
 3. **Secret Safety (HARD RULE):**
    * **NEVER** print, echo, commit, log, or package `.curseforge_token`, `.env`, or any API key into git, docs, or ZIP archives (`validate` and `package` strictly enforce this).
