@@ -27,7 +27,21 @@ WORKSPACE_DIR = TOOLS_DIR.parent  # MykolaCompanion-Dev/ OR MykolaCompanion/ OR 
 
 
 def detect_wow_paths(workspace_dir: Path) -> tuple[Path, Path]:
-    """Resolve (WOW_ROOT, ADDONS_ROOT) cleanly for AddOns\\*, _forever_\\*-Dev, or nested paths."""
+    """Resolve (WOW_ROOT, ADDONS_ROOT) cleanly for AddOns\\*, _forever_\\*-Dev, or external dev folders (.wow_root / MYKOLA_WOW_ROOT)."""
+    env_root = os.environ.get("MYKOLA_WOW_ROOT", "").strip()
+    if env_root:
+        er = Path(env_root)
+        if er.is_dir():
+            return er, er / "Interface" / "AddOns"
+    wow_root_file = workspace_dir / ".wow_root"
+    if wow_root_file.exists():
+        for raw in wow_root_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            cand_str = raw.strip()
+            if cand_str and not cand_str.startswith("#"):
+                cand_path = Path(cand_str)
+                if cand_path.is_dir():
+                    return cand_path, cand_path / "Interface" / "AddOns"
+                break
     if workspace_dir.parent.name.lower() == "addons" and workspace_dir.parent.parent.name.lower() == "interface":
         addons_root = workspace_dir.parent
         return addons_root.parent.parent, addons_root
@@ -1576,7 +1590,7 @@ def cmd_package(args: argparse.Namespace) -> int:
     package_as, pkg_ignores = _parse_pkgmeta(ADDON_DIR / ".pkgmeta")
     skip_names = pkg_ignores | {
         ".pkgmeta", ".gitignore", ".git", "dist", "__pycache__",
-        ".DS_Store", "Thumbs.db", ".curseforge_token", ".env",
+        ".DS_Store", "Thumbs.db", ".curseforge_token", ".wow_root", ".env",
     }
     skip_suffixes = {".pyc", ".pyo", ".bak"}
 
@@ -1663,7 +1677,7 @@ def _collect_addon_runtime_files() -> list[tuple[Path, str]]:
     _, pkg_ignores = _parse_pkgmeta(ADDON_DIR / ".pkgmeta")
     skip_names = pkg_ignores | {
         ".pkgmeta", ".gitignore", ".git", "dist", "__pycache__",
-        ".DS_Store", "Thumbs.db", ".curseforge_token", ".env",
+        ".DS_Store", "Thumbs.db", ".curseforge_token", ".wow_root", ".env",
     }
     skip_suffixes = {".pyc", ".pyo", ".bak"}
     items: list[tuple[Path, str]] = []

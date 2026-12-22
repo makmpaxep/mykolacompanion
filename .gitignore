@@ -7,5 +7,6 @@ Thumbs.db
 dist/
 GEMINI.md
 .curseforge_token
+.wow_root
 .env
 .env.*

@@ -3,6 +3,7 @@ package-as: MykolaCompanion
 ignore:
   - .agents
   - .curseforge_token
+  - .wow_root
   - .env
   - .github
   - .gitignore

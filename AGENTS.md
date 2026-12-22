@@ -1,6 +1,6 @@
 # AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.1)
 
-> Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `_forever_\MykolaCompanion-Dev\` (or a cloned `MykolaCompanion` dev repo).
+> Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in the external dev repo (`MykolaCompanion-Dev\`).
 > Note: Antigravity also loads `GEMINI.md` locally if present (optional gitignored persona file; `AGENTS.md` is the committed repository contract). Both are excluded from CurseForge release ZIPs via `.pkgmeta`.
 
 ---
@@ -8,7 +8,7 @@
 ## 0. Mandatory Versioning, 3-Folder Workflow & Secret Safety
 
 1. **Three-Folder Clean Layout (NO CurseForge "Ignore" Needed):**
-   * **`_forever_\MykolaCompanion-Dev\`** — full GitHub dev repo (`.git/`, source code, `tools/`, `cli/`, `docs/`, `dist/`, gitignored `.curseforge_token`). Open AI coding chats here.
+   * **`MykolaCompanion-Dev\`** (outside the WoW client folder, linked via gitignored `.wow_root` or `MYKOLA_WOW_ROOT`) — full GitHub dev repo (`.git/`, source code, `tools/`, `cli/`, `docs/`, `dist/`, gitignored `.curseforge_token`). Open AI coding chats here.
    * **`_forever_\Interface\AddOns\MykolaCompanion\`** — clean CurseForge-managed addon folder (auto-updated by CurseForge App). For fast local testing during development, run `python tools/mykola_cli.py deploy` (then `/reload` in WoW).
    * **`_forever_\Interface\AddOns\MykolaCompanion-CLI\`** — player AI chat sidecar (`0 .toc / 0 .lua`), untouched by CurseForge App auto-updates.
 2. **Mandatory Version Bump Rule (ALWAYS Before Release):**
@@ -128,4 +128,4 @@ python tools/build_prof_calc_db.py
 4. **Locale & Build Parity:**
    * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`973`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
-5. **Clean Client Root & Three-Folder Workflow:** Dev repo lives outside `AddOns\` in `_forever_\MykolaCompanion-Dev\` (gitignored `.curseforge_token`, excluded from CurseForge via `.pkgmeta`); `cli/` holds the player-facing sidecar templates packaged into `dist/MykolaCompanion-CLI-<version>.zip` (strictly zero `.toc`/`.lua` files, extracted next to the CurseForge addon as `Interface\AddOns\MykolaCompanion-CLI\`). Only `deploy` (and explicit CLI deployment) touch `Interface\AddOns\`.
+5. **Clean Client Root & Three-Folder Workflow:** Dev repo lives completely outside the WoW client folder (linked via gitignored `.wow_root` or `MYKOLA_WOW_ROOT`, with gitignored `.curseforge_token` and excluded from CurseForge via `.pkgmeta`); `cli/` holds the player-facing sidecar templates packaged into `dist/MykolaCompanion-CLI-<version>.zip` (strictly zero `.toc`/`.lua` files, extracted next to the CurseForge addon as `Interface\AddOns\MykolaCompanion-CLI\`). Only `deploy` (and explicit CLI deployment) touch `Interface\AddOns\`.

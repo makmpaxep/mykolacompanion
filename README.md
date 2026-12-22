@@ -130,7 +130,7 @@ CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every
    ```
 
 ### Contributors / Maintainers (Three-Folder Dev Repo)
-Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) **outside** `AddOns\` (e.g. `World of Warcraft\_forever_\MykolaCompanion-Dev\`) so CurseForge App never overwrites your `.git` or tools. Use `python tools/mykola_cli.py deploy` to copy clean builds into `AddOns\MykolaCompanion\` for `/reload` testing, `package` to build both ZIPs into `dist/`, and `release` to publish to CurseForge API.
+Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) **outside** your WoW folder (e.g. `C:\Dev\MykolaCompanion-Dev\`) and put your WoW Forever client path in a local gitignored `.wow_root` file (or `MYKOLA_WOW_ROOT` env var) so the game directory stays spotless and CurseForge App never overwrites your `.git` or tools. Use `python tools/mykola_cli.py deploy` to copy clean builds into `AddOns\MykolaCompanion\` for `/reload` testing, `package` to build both ZIPs into `dist/`, and `release` to publish to CurseForge API.
 *(Note: `build_*_db.py` and `sync --apply` are maintainer-only rebuilders requiring optional WoW Forever neighbor addons such as `DonData`, `Mealbook`, `OpenMap`, `AtlasLootClassic`, and `SpokenQuestsAudioShared_ruRU`. All pre-built standalone `Data/*.lua` databases are already included.)*
 
 ---
