@@ -1,4 +1,4 @@
-# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.1)
+# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.2)
 
 > Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in the external dev repo (`MykolaCompanion-Dev\`).
 > Note: Antigravity also loads `GEMINI.md` locally if present (optional gitignored persona file; `AGENTS.md` is the committed repository contract). Both are excluded from CurseForge release ZIPs via `.pkgmeta`.
@@ -12,7 +12,7 @@
    * **`_forever_\Interface\AddOns\MykolaCompanion\`** — clean CurseForge-managed addon folder (auto-updated by CurseForge App). For fast local testing during development, run `python tools/mykola_cli.py deploy` (then `/reload` in WoW).
    * **`_forever_\Interface\AddOns\MykolaCompanion-CLI\`** — player AI chat sidecar (`0 .toc / 0 .lua`), untouched by CurseForge App auto-updates.
 2. **Mandatory Version Bump Rule (ALWAYS Before Release):**
-   * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.1.1 -> 5.1.2`, `minor`: `5.2.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
+   * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.1.2 -> 5.1.3`, `minor`: `5.2.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
    * Sync the version number in `README.md`, `cli/AGENTS.md`, `cli/README.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, and add a changelog entry in `docs/ROADMAP.md` (`docs/CURSEFORGE.md` stays intentionally version-free so the CurseForge page description stays evergreen across patches).
    * Run `python tools/mykola_cli.py validate`, `python tools/mykola_cli.py package`, commit & push to GitHub (plus tag `vX.Y.Z`), and publish the new ZIP to CurseForge via `python tools/mykola_cli.py release` (always preview with `--dry-run` first).
 3. **Secret Safety (HARD RULE):**
@@ -21,7 +21,7 @@
 ---
 
 ## 1. Project Identity & Goals
-* **Name:** `MykolaCompanion` (`Version: 5.1.1`, `Interface: 16001`, CurseForge ID: `1893799`, All Rights Reserved)
+* **Name:** `MykolaCompanion` (`Version: 5.1.2`, `Interface: 16001`, CurseForge ID: `1893799`, All Rights Reserved)
 * **Target Client / Mode:** **World of Warcraft: Forever** (official Blizzard Classic+ mode on **`Interface 16001`** client engine).
 * **Dual Mission:**
   1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid & Phase 1 BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + dual-mode CLI (`tools/mykola_cli.py`, packaged separately as CurseForge-safe `MykolaCompanion-CLI-<version>.zip` from `cli/`).
@@ -37,27 +37,31 @@ Run from the `MykolaCompanion-Dev\` repository root:
 # 1. Inspect fresh character state from SavedVariables (bags, bank, gear, professions, v2 talents, quests, outdated action bars)
 python tools/mykola_cli.py status
 
-# 2. Offline bag/bank audit using Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
+# 2. Fast search across SavedVariables (bags, bank, gear, active quests, known flights, reputations) or list all flights
+python tools/mykola_cli.py find "<query_or_ID>"
+python tools/mykola_cli.py find --flights
+
+# 3. Offline bag/bank audit using Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
 python tools/mykola_cli.py audit
 
-# 3. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, PreBisDB, ProfLevelingDB, ForeverItemsDB, QuestItemsDB, QuestRouteDB, WaylaidCratesDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
+# 4. Cross-addon lookup (indexes CookingDB, ProfessionsDB, RecipesDB, TalentBuildsDB, PreBisDB, ProfLevelingDB, ForeverItemsDB, QuestItemsDB, QuestRouteDB, WaylaidCratesDB, Mealbook, Spoken ruRU tables, DonData, Camelot, ForeverDungeonJournal)
 python tools/mykola_cli.py lookup "<query_or_ID>"
 
-# 4. MANDATORY validator after ANY .lua / .toc / DB / doc edit
+# 5. MANDATORY validator after ANY .lua / .toc / DB / doc edit
 python tools/mykola_cli.py validate
 
-# 5. Maintainer-only: check whether neighbor WoW Forever addons (DonData, OpenMap, Mealbook, AtlasLootClassic, Dropdon, etc.) updated vs standalone Data/*.lua
+# 6. Maintainer-only: check whether neighbor WoW Forever addons (DonData, OpenMap, Mealbook, AtlasLootClassic, Dropdon, etc.) updated vs standalone Data/*.lua
 #    Requires local neighbor addons installed in Interface\AddOns\. Pass --apply (--web for foreverchanges.pro) to rebuild stale DBs + run validate automatically!
 python tools/mykola_cli.py sync
 python tools/mykola_cli.py sync --apply --web
 
-# 6. Validate and build BOTH clean ZIPs into dist/ (CurseForge addon + CurseForge-safe MykolaCompanion-CLI sidecar)
+# 7. Validate and build BOTH clean ZIPs into dist/ (CurseForge addon + CurseForge-safe MykolaCompanion-CLI sidecar)
 python tools/mykola_cli.py package
 
-# 7. Maintainer-only: copy clean runtime build into Interface\AddOns\MykolaCompanion\ for local /reload test
+# 8. Maintainer-only: copy clean runtime build into Interface\AddOns\MykolaCompanion\ for local /reload test
 python tools/mykola_cli.py deploy
 
-# 8. Maintainer-only: publish dist/MykolaCompanion-<ver>.zip to CurseForge API (reads gitignored .curseforge_token)
+# 9. Maintainer-only: publish dist/MykolaCompanion-<ver>.zip to CurseForge API (reads gitignored .curseforge_token)
 python tools/mykola_cli.py release --dry-run
 python tools/mykola_cli.py release --changelog "### vX.Y.Z ..."
 

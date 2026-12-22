@@ -11,12 +11,17 @@ description: >-
 
 ## 1. Основні CLI-команди (`tools/`)
 Скрипт `tools/mykola_cli.py` працює в обох режимах:
-* **У `Interface\AddOns\MykolaCompanion-CLI\` (пакет для гравців поруч із CurseForge-аддоном):** доступні `status`, `audit`, `lookup`, `validate` (читає бази з `..\MykolaCompanion\Data\` і сейви з `..\..\..\WTF\`, **0 `.toc`/`.lua` файлів** всередині — безпечно для автооновлень CurseForge App).
+* **У `Interface\AddOns\MykolaCompanion-CLI\` (пакет для гравців поруч із CurseForge-аддоном):** доступні `status`, `find`, `audit`, `lookup`, `validate` (читає бази з `..\MykolaCompanion\Data\` і сейви з `..\..\..\WTF\`, **0 `.toc`/`.lua` файлів** всередині — безпечно для автооновлень CurseForge App).
 * **У зовнішньому dev-репозиторії розробника (`MykolaCompanion-Dev\`, шлях до WoW через `.wow_root` / `MYKOLA_WOW_ROOT`):** додатково містить `sync`, `package`, `deploy`, `release` і генератори `tools/build_*_db.py` (вирізаються з CurseForge ZIP через `.pkgmeta`).
 
 * **Свіжий статус активного персонажа** (автоматично шукає найсвіжіший `WTF\Account\...\MykolaCompanion.lua`, виводить рівень, XP, професії, таланти `v2`, білд-план, шмот, застарілі скіли на барах і квести з лімітом **40**):
   ```powershell
   python tools/mykola_cli.py status
+  ```
+* **Швидкий пошук по `SavedVariables` і список перельотів** (один виклик по сумках, банку, надітому шмоту, активним квестам, відкритим перельотам і репутаціям; прапорець `--flights` показує всі відкриті перельоти по континентах):
+  ```powershell
+  python tools/mykola_cli.py find "<ID_або_назва>"
+  python tools/mykola_cli.py find --flights
   ```
 * **Повний аудит сумок і банку** за правилами WoW Forever (**4 категорії:** `ВЕНДОРУ`, `НА АУКЦІОН`, `ЗАЛИШИТИ`, `ХВОСТИ`):
   ```powershell

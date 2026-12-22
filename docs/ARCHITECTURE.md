@@ -1,4 +1,4 @@
-# 🏗️ Архітектура системи `MykolaCompanion` v5.1.1
+# 🏗️ Архітектура системи `MykolaCompanion` v5.1.2
 
 > Технічний устрій модульного WoW-аддона (**41** Lua-модуль + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
 
@@ -8,12 +8,12 @@
 
 ```mermaid
 flowchart TD
-    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["41 Lua-модуль MykolaCompanion v5.1.1"]
+    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["41 Lua-модуль MykolaCompanion v5.1.2"]
     Core -->|"/reload, логаут, /mykolasync"| SV["WTF/.../SavedVariables/MykolaCompanion.lua + MykolaAccountData"]
     Core -->|"У грі: Оверлеї (Сумки / Уніфікований Банк / Персонаж / Торговець / Профи / Бари / Таланти N)"| PlayerUI["Підсвітка слотів, кутові мітки Шмоту/Їжі/Рецептів/Квестів, тултіпи ForeverItemsDB, MykolaTalentSidePanel"]
     Core -->|"Події TAXIMAP_OPENED + позиція гравця"| RouteEng["Core/RouteEngine.lua + Data/QuestRouteDB.lua"]
     Core -->|"Кнопка «Копіювати промпт для ШІ»"| Modal["ExportModal (Ctrl+C -> будь-який ШІ)"]
-    SV --> CLI["tools/mykola_cli.py (status / audit / lookup / sync / validate / package / deploy / release)"]
+    SV --> CLI["tools/mykola_cli.py (status / find / audit / lookup / sync / validate / package / deploy / release)"]
     ForeverDB["Сусідні аддони (dev-only) + foreverchanges.pro"] --> Builders["tools/build_*_db.py + sync_forever_db.py"]
     ForeverDB --> CLI
     Builders --> DataLua["Data/*.lua (Recipes, QuestItems, QuestRoute, ForeverItems, PreBis, ProfLeveling)"]
@@ -31,7 +31,7 @@ flowchart TD
 ### Ядро, медіа і локалізація
 | Файл | Призначення |
 |---|---|
-| `Init.lua` | Версія `5.1.1`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
+| `Init.lua` | Версія `5.1.2`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
 | `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**973 ключі**) |
 | `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `ZONE_CHANGED_NEW_AREA`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 15 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolacrates`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
@@ -87,7 +87,7 @@ flowchart TD
 ### Інструменти та документація (ігноруються грою та `.pkgmeta`)
 | Шлях | Призначення |
 |---|---|
-| `tools/mykola_cli.py` | Дворежимний CLI-комбайн (зовнішнє dev-репо `MykolaCompanion-Dev\` через `.wow_root`/`MYKOLA_WOW_ROOT` та безпечний sidecar `MykolaCompanion-CLI\`): `status` (з лімітом 40 квестів), `audit` (4 категорії разом із `ХВОСТИ`), `lookup` (пошук по `..\MykolaCompanion\Data\*` + опційних сусідах), **`sync`** (maintainer-only `--apply --web`), `validate` (у CLI-режимі перевіряє `0 .toc / 0 .lua`; у dev-репо — паритет версій і секретів), **`package`** (збірка обох ZIP у `dist/`), **`deploy`** (швидкий локальний тест у `AddOns\`), **`release`** (публікація на CurseForge API через `.curseforge_token`) |
+| `tools/mykola_cli.py` | Дворежимний CLI-комбайн (зовнішнє dev-репо `MykolaCompanion-Dev\` через `.wow_root`/`MYKOLA_WOW_ROOT` та безпечний sidecar `MykolaCompanion-CLI\`): `status` (з лімітом 40 квестів), **`find`** (миттєвий пошук по сумках, банку, шмоту, квестам, перельотам і репутаціям + `--flights`), `audit` (4 категорії разом із `ХВОСТИ`), `lookup` (пошук по `..\MykolaCompanion\Data\*` + опційних сусідах), **`sync`** (maintainer-only `--apply --web`), `validate` (у CLI-режимі перевіряє `0 .toc / 0 .lua`; у dev-репо — паритет версій і секретів), **`package`** (збірка обох ZIP у `dist/`), **`deploy`** (швидкий локальний тест у `AddOns\`), **`release`** (публікація на CurseForge API через `.curseforge_token`) |
 | `tools/build_recipes_db.py` | Генератор `Data/RecipesDB.lua` (`475` реагентів, `48` філерів, `9` руд→зливків, `166` `FOOD_EFFECTS` + `FOOD_SKILL`) з `AtlasLootClassic`, `Mealbook` (`123` живих рецепти, 9 SoD виключено) і `ForeverFishing` |
 | `tools/build_quest_db.py` | Генератор `Data/QuestItemsDB.lua` (`3,095` зв'язки, `2,864` квестів, вкл. `EXTRA_QUESTS`, `EXTRA_REPEATABLE`, `EXTRA_OBJECTIVES`, `LEARNED_OBJECTIVES`, `EXTRA_FLAGS` і чистку гомогліфів) з `DonData` та `Spoken ruRU` |
 | `tools/build_route_db.py` | Генератор `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,661` НПС, `4,804` точок здачі, `5,171` стартова/квестова точка) з `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU` |

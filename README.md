@@ -1,4 +1,4 @@
-# Mykola Companion (`v5.1.1`)
+# Mykola Companion (`v5.1.2`)
 
 [![Download on CurseForge](https://img.shields.io/badge/CurseForge-Download%20Addon-orange?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/mykola-companion) ![WoW Forever](https://img.shields.io/badge/WoW%20Forever-16001-blue) ![Languages](https://img.shields.io/badge/UI-EN%20%7C%20UK%20%7C%20RU-green)
 
@@ -120,11 +120,13 @@ CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every
 
 ### Players (Recommended — Two-Folder CurseForge-Safe Setup)
 1. Install **Mykola Companion** via **CurseForge App** → `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download **`MykolaCompanion-CLI-5.1.1.zip`** from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
+2. Download **`MykolaCompanion-CLI-5.1.2.zip`** from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor**.
 4. In WoW Forever, click **Save + Reload** (or run `/mykolasync`), then ask your AI anything or run the CLI helpers:
    ```powershell
    python tools/mykola_cli.py status
+   python tools/mykola_cli.py find "<item, quest, flight, rep, or ID>"
+   python tools/mykola_cli.py find --flights
    python tools/mykola_cli.py audit
    python tools/mykola_cli.py lookup "<item, quest, or ID>"
    python tools/mykola_cli.py validate
@@ -139,7 +141,7 @@ Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykola
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.1.1`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.1.2`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 

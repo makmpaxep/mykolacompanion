@@ -1,4 +1,4 @@
-# MykolaCompanion-CLI (`v5.1.1`) — AI Companion Sidecar
+# MykolaCompanion-CLI (`v5.1.2`) — AI Companion Sidecar
 
 > **CurseForge-safe AI CLI companion** for **Mykola Companion** (World of Warcraft: Forever, `Interface 16001`).
 > Zero `.toc` files. Zero `.lua` files. Completely invisible to WoW and **CurseForge App** so addon auto-updates **never** wipe your CLI tools or personal `GEMINI.md`.
@@ -23,6 +23,10 @@
 # Inspect live character state (bags, bank, gear, professions, v2 talents, quests /40, action bars)
 python tools/mykola_cli.py status
 
+# Fast search in SavedVariables (bags, bank, gear, quests, flights, reputations)
+python tools/mykola_cli.py find "<item, quest, flight, rep, or ID>"
+python tools/mykola_cli.py find --flights
+
 # Offline 4-bucket bag & bank audit (VENDOR / AUCTION / KEEP / TAILS)
 python tools/mykola_cli.py audit
 
@@ -36,7 +40,7 @@ python tools/mykola_cli.py validate
 ---
 
 ## 📦 What's Included
-* `tools/mykola_cli.py` — dual-mode Python CLI (`status`, `audit`, `lookup`, `validate`).
+* `tools/mykola_cli.py` — dual-mode Python CLI (`status`, `find`, `audit`, `lookup`, `validate`).
 * `AGENTS.md` — universal AI contract for WoW Forever (`16001`) facts, rules, and paths.
 * `.agents/skills/mykola-wow-tools/SKILL.md` — detailed database & safety reference skill.
 * `LICENSE` — license notice.

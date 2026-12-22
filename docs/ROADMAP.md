@@ -49,6 +49,10 @@
   * Додано `## X-Curse-Project-ID: 1893799` у `MykolaCompanion.toc` (оновлено версію в `.toc` та `Init.lua` для перевірки автооновлення CurseForge App).
   * Виділено окремий CurseForge-безпечний пакет `MykolaCompanion-CLI-5.1.1.zip` (`cli/`, `0 .toc / 0 .lua`, виключено з CurseForge через `.pkgmeta`), виправлено паритет офлайн-аудиту (`maxGrey >= 250`, `WaylaidCratesDB`, `FOREVER_PROTECTED`, блокування `VENDOR`-override), точний список `20` `raidFood = true` ID у `validate` та пошук по `WaylaidCratesDB.lua` у `lookup`.
   * Додано підтримку 3-папочної структури (зовнішнє dev-репо `MykolaCompanion-Dev\` через `.wow_root` / `MYKOLA_WOW_ROOT`), перевірку паритету версій і секретів (`.curseforge_token` у `.gitignore`/`.pkgmeta`), а також команди `deploy` і `release` (CurseForge Upload API) у `tools/mykola_cli.py`.
+* [x] **v5.1.2 (Fast SavedVariables `find` & `--flights` CLI Subcommand):**
+  * Додано нову підкоманду `python tools/mykola_cli.py find "<ID_або_назва>"` (доступна і в `MykolaCompanion-CLI`, і в `MykolaCompanion-Dev`) для миттєвого пошуку по свіжому `SavedVariables\MykolaCompanion.lua`: сумки та банк (`[СУМКА]`/`[БАНК]` із сумарною кількістю й числом стаків), надітий шмот, активні квести (зі статусом готовності), відкриті перельоти (зіставлення `knownFlightIDs` і legacy `knownFlights` із `QuestRouteDB.lua`) та репутації.
+  * Додано прапорець `python tools/mykola_cli.py find --flights` для виводу повного списку відкритих перельотів персонажа по континентах.
+  * Оновлено `MykolaCompanion-CLI-5.1.2.zip`, `AGENTS.md`, `README.md`, `cli/*`, `.agents/skills/mykola-wow-tools/SKILL.md`, `docs/USER_GUIDE.md` і `docs/ARCHITECTURE.md` (`docs/CURSEFORGE.md` лишається без номера версії).
 
 ---
 

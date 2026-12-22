@@ -1,4 +1,4 @@
-# AGENTS.md — AI Companion Contract (`MykolaCompanion-CLI` v5.1.1)
+# AGENTS.md — AI Companion Contract (`MykolaCompanion-CLI` v5.1.2)
 
 > Universal instructions for **any** AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working inside `Interface\AddOns\MykolaCompanion-CLI\`.
 > Note: Antigravity also loads an optional local `GEMINI.md` persona file (`< 24 KB`) if you create one in this folder.
@@ -6,7 +6,7 @@
 ---
 
 ## 1. Two-Folder Architecture (CurseForge-Safe)
-* **This folder (`Interface\AddOns\MykolaCompanion-CLI\`)** is the **standalone AI CLI sidecar** for **Mykola Companion** (`v5.1.1`, World of Warcraft: Forever `Interface 16001`).
+* **This folder (`Interface\AddOns\MykolaCompanion-CLI\`)** is the **standalone AI CLI sidecar** for **Mykola Companion** (`v5.1.2`, World of Warcraft: Forever `Interface 16001`).
 * **Sibling folder (`..\MykolaCompanion\`)** contains the actual WoW addon installed & auto-updated via **CurseForge App** (`https://www.curseforge.com/wow/addons/mykola-companion`).
 * **SavedVariables** live at `..\..\..\WTF\Account\<ACCOUNT>\...\SavedVariables\MykolaCompanion.lua` — discovered automatically by `tools/mykola_cli.py`.
 * **Hard Safety Rules:**
@@ -23,13 +23,17 @@ Run from the `MykolaCompanion-CLI\` root (Python 3.10+, standard library only):
 # 1. Inspect fresh character state from SavedVariables (bags, bank, gear, professions, v2 talents, quests, outdated bars)
 python tools/mykola_cli.py status
 
-# 2. Offline bag/bank audit using WoW Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
+# 2. Fast search across SavedVariables (bags, bank, gear, active quests, known flights, reputations) or list all flights
+python tools/mykola_cli.py find "<query_or_ID>"
+python tools/mykola_cli.py find --flights
+
+# 3. Offline bag/bank audit using WoW Forever rules (4 buckets: VENDOR, AUCTION, KEEP, TAILS)
 python tools/mykola_cli.py audit
 
-# 3. Cross-addon lookup (indexes ..\MykolaCompanion\Data\*.lua + optional installed neighbor addons)
+# 4. Cross-addon lookup (indexes ..\MykolaCompanion\Data\*.lua + optional installed neighbor addons)
 python tools/mykola_cli.py lookup "<query_or_ID>"
 
-# 4. Verify CLI companion hygiene (0 .toc / 0 .lua) & validate sibling CurseForge addon
+# 5. Verify CLI companion hygiene (0 .toc / 0 .lua) & validate sibling CurseForge addon
 python tools/mykola_cli.py validate
 ```
 

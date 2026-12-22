@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unified CLI toolbox for MykolaCompanion (status, audit, lookup, validate)."""
+"""Unified CLI toolbox for MykolaCompanion (status, find, audit, lookup, validate)."""
 
 from __future__ import annotations
 
@@ -355,6 +355,288 @@ def cmd_status(_args: argparse.Namespace) -> int:
     for q in quests:
         if isinstance(q, dict) and not q.get("isComplete"):
             print(f"  [ .... ] [{q.get('id')}] {q.get('title')} (lvl {q.get('questLevel', 0)})")
+
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: find (fast search across SavedVariables + --flights)
+# ---------------------------------------------------------------------------
+
+def _normalize_flight_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9а-яёіїєґ]+", " ", text.lower()).strip()
+
+
+def _load_route_flight_nodes() -> dict[int, dict[str, Any]]:
+    route_path = ADDON_DIR / "Data" / "QuestRouteDB.lua"
+    if not route_path.exists():
+        return {}
+    try:
+        txt = route_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return {}
+    m = re.search(r"ns\.ROUTE_FLIGHT_NODES\s*=\s*\{", txt)
+    if not m:
+        return {}
+    tbl = parse_lua_table(txt, m.end() - 1)
+    if not isinstance(tbl, dict):
+        return {}
+    return {int(k): v for k, v in tbl.items() if isinstance(k, int) and isinstance(v, dict)}
+
+
+def _collect_known_flights(data: dict[str, Any]) -> list[dict[str, Any]]:
+    known_ids = {
+        int(k)
+        for k, v in (data.get("knownFlightIDs") or {}).items()
+        if v and str(k).isdigit()
+    }
+    known_names = {
+        str(k).strip().lower()
+        for k, v in (data.get("knownFlights") or {}).items()
+        if v
+    }
+    fac_raw = str(data.get("faction") or "")
+    my_fac = "H" if fac_raw == "Horde" else ("A" if fac_raw == "Alliance" else None)
+    player_class = str(data.get("class") or "").upper()
+    route_nodes = _load_route_flight_nodes()
+
+    resolved: list[dict[str, Any]] = []
+    seen_ids: set[int] = set()
+
+    if route_nodes:
+        for nid, node in route_nodes.items():
+            if my_fac and node.get("fac") not in (my_fac, "B") and nid not in known_ids:
+                continue
+            cls = node.get("cls")
+            if cls and cls != player_class and nid not in known_ids:
+                continue
+
+            matched = nid in known_ids
+            en = str(node.get("en") or "")
+            ru = str(node.get("ru") or "")
+            if not matched and known_names:
+                en_base = en.split(",", 1)[0]
+                ru_base = ru.split(",", 1)[0]
+                candidates = {
+                    _normalize_flight_key(en),
+                    _normalize_flight_key(en_base),
+                    _normalize_flight_key(ru),
+                    _normalize_flight_key(ru_base),
+                    _normalize_flight_key(ru.replace("р", "")),
+                    _normalize_flight_key(ru_base.replace("р", "")),
+                }
+                matched = any(c and c in known_names for c in candidates)
+
+            if matched:
+                resolved.append({
+                    "id": nid,
+                    "en": en,
+                    "ru": ru,
+                    "cont": int(node.get("cont", -1)),
+                    "map": int(node.get("map", 0)),
+                })
+                seen_ids.add(nid)
+
+        for nid in sorted(known_ids - seen_ids):
+            resolved.append({
+                "id": nid,
+                "en": f"Flight #{nid}",
+                "ru": "",
+                "cont": -1,
+                "map": 0,
+            })
+    else:
+        for nid in sorted(known_ids):
+            resolved.append({
+                "id": nid,
+                "en": f"Flight #{nid}",
+                "ru": "",
+                "cont": -1,
+                "map": 0,
+            })
+        if not resolved and known_names:
+            for k in sorted(known_names):
+                resolved.append({
+                    "id": None,
+                    "en": k,
+                    "ru": "",
+                    "cont": -1,
+                    "map": 0,
+                })
+
+    resolved.sort(key=lambda item: (item["cont"], item["en"].lower()))
+    return resolved
+
+
+def cmd_find(args: argparse.Namespace) -> int:
+    data, save_path = load_character_data()
+    if not save_path:
+        print(f"[ПОМИЛКА] Файл SavedVariables MykolaCompanion.lua не знайдено у {DEFAULT_WTF_ACCOUNT}")
+        return 1
+
+    q = (getattr(args, "query", "") or "").strip()
+    show_flights = bool(getattr(args, "flights", False))
+    if not q and not show_flights:
+        print("Вкажи ID/назву для пошуку або прапорець --flights.")
+        return 1
+
+    cont_labels = {0: "Східні Королівства", 1: "Калімдор"}
+
+    if show_flights:
+        flights = _collect_known_flights(data)
+        if q:
+            ql = q.lower()
+            qid = int(q) if q.isdigit() else None
+            flights = [
+                f for f in flights
+                if (qid is not None and f["id"] == qid)
+                or (ql in f["en"].lower())
+                or (ql in f["ru"].lower())
+            ]
+        filt_note = f' (фільтр: "{q}")' if q else ""
+        print(f"=== ВІДКРИТІ ПЕРЕЛЬОТИ ({data.get('name', '?')}, {data.get('faction', '?')}): {len(flights)}{filt_note} ===")
+        if not flights:
+            print("  (нічого не знайдено)")
+            return 0
+        groups: dict[int, list[dict[str, Any]]] = {}
+        for f in flights:
+            key = f["cont"] if f["cont"] in cont_labels else -1
+            groups.setdefault(key, []).append(f)
+        for cont_key in (0, 1, -1):
+            items = groups.get(cont_key)
+            if not items:
+                continue
+            label = cont_labels.get(cont_key, "Інші")
+            print(f"\n[{label}] ({len(items)}):")
+            for f in items:
+                ru_part = f" — {f['ru']}" if f["ru"] else ""
+                if f["id"] is not None:
+                    print(f"  [{f['id']}] {f['en']}{ru_part}")
+                else:
+                    print(f"  {f['en']}{ru_part}")
+        return 0
+
+    q_lower = q.lower()
+    q_id = int(q) if q.isdigit() else None
+    ts = int(data.get("timestamp") or 0)
+    ts_str = datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S") if ts else "невідомо"
+    print(f"=== ПОШУК У SAVEDVARIABLES ({data.get('name', '?')} / {save_path.parent.parent.name}, оновлено {ts_str}) ===")
+    print(f'Запит: "{q}"')
+
+    # 1. Bags & Bank (bagItems, bankItems)
+    inv_agg: dict[tuple[str, int, str], dict[str, int]] = {}
+    for loc_tag, src_list in (("СУМКА", data.get("bagItems") or []), ("БАНК", data.get("bankItems") or [])):
+        for it in src_list:
+            if not isinstance(it, dict):
+                continue
+            iid = int(it.get("id") or 0)
+            iname = str(it.get("name") or "")
+            if (q_id is not None and iid == q_id) or (q_lower in iname.lower()):
+                cnt = int(it.get("count") or 1)
+                k = (loc_tag, iid, iname)
+                rec = inv_agg.get(k)
+                if rec:
+                    rec["count"] += cnt
+                    rec["stacks"] += 1
+                else:
+                    inv_agg[k] = {"count": cnt, "stacks": 1}
+    inv_hits = sorted(inv_agg.items(), key=lambda kv: (0 if kv[0][0] == "СУМКА" else 1, kv[0][2].lower(), kv[0][1]))
+
+    # 2. Equipped Gear (gear)
+    gear_hits: list[dict[str, Any]] = []
+    for g in (data.get("gear") or []):
+        if not isinstance(g, dict):
+            continue
+        gid = int(g.get("id") or 0)
+        gname = str(g.get("name") or "")
+        slot_name = str(g.get("slotName") or "")
+        if (q_id is not None and gid == q_id) or (q_lower in gname.lower()) or (q_lower in slot_name.lower()):
+            gear_hits.append(g)
+
+    # 3. Active Quests (activeQuests)
+    quest_hits: list[dict[str, Any]] = []
+    for aq in (data.get("activeQuests") or []):
+        if not isinstance(aq, dict):
+            continue
+        qid = int(aq.get("id") or 0)
+        title = str(aq.get("title") or "")
+        if (q_id is not None and qid == q_id) or (q_lower in title.lower()):
+            quest_hits.append(aq)
+
+    # 4. Known Flights (knownFlights + knownFlightIDs)
+    resolved_flights = _collect_known_flights(data)
+    flight_hits = [
+        f for f in resolved_flights
+        if (q_id is not None and f["id"] == q_id)
+        or (q_lower in f["en"].lower())
+        or (q_lower in f["ru"].lower())
+    ]
+    raw_flight_hits: list[str] = []
+    if not flight_hits and q_id is None:
+        raw_kf = data.get("knownFlights") or {}
+        if isinstance(raw_kf, dict):
+            raw_flight_hits = sorted(str(k) for k, v in raw_kf.items() if v and q_lower in str(k).lower())[:10]
+
+    # 5. Reputations (reputations)
+    rep_hits: list[dict[str, Any]] = []
+    for r in (data.get("reputations") or []):
+        if not isinstance(r, dict):
+            continue
+        rid = int(r.get("id") or 0)
+        rname = str(r.get("name") or "")
+        standing = str(r.get("standing") or "")
+        if (q_id is not None and rid == q_id) or (q_lower in rname.lower()) or (q_lower in standing.lower()):
+            rep_hits.append(r)
+
+    total_hits = len(inv_hits) + len(gear_hits) + len(quest_hits) + len(flight_hits) + len(raw_flight_hits) + len(rep_hits)
+    if total_hits == 0:
+        print(f'\nНічого не знайдено у SavedVariables за запитом: "{q}"')
+        return 0
+
+    if inv_hits:
+        total_qty = sum(rec["count"] for _, rec in inv_hits)
+        print(f"\nСумки та Банк ({len(inv_hits)} поз., разом {total_qty} шт.):")
+        for (loc_tag, iid, iname), rec in inv_hits:
+            stack_note = f" ({rec['stacks']} стак.)" if rec["stacks"] > 1 else ""
+            print(f"  [{loc_tag}] [{iid}] {iname} x{rec['count']}{stack_note}")
+
+    if gear_hits:
+        print(f"\nНадітий шмот ({len(gear_hits)}):")
+        for g in gear_hits:
+            ench = f" [ench:{g['enchantID']}]" if g.get("enchantID") else ""
+            gname = str(g.get("name") or "")
+            name_part = f" {gname}" if gname else ""
+            print(f"  [НАДІТО] {g.get('slotName', '?')}: [{g.get('id')}]{name_part} (iLvl {g.get('iLvl', 0)}){ench}")
+
+    if quest_hits:
+        print(f"\nАктивні квести ({len(quest_hits)}):")
+        for aq in quest_hits:
+            status = "ГОТОВ" if aq.get("isComplete") else "У ПРОЦЕСІ"
+            print(f"  [{status}] [{aq.get('id')}] {aq.get('title', '?')} (lvl {aq.get('questLevel', 0)})")
+
+    if flight_hits or raw_flight_hits:
+        f_total = len(flight_hits) + len(raw_flight_hits)
+        print(f"\nВідкриті перельоти ({f_total}):")
+        for f in flight_hits:
+            parts = []
+            if f["id"] is not None:
+                parts.append(f"[{f['id']}]")
+            parts.append(f["en"])
+            if f["ru"]:
+                parts.append(f"— {f['ru']}")
+            cont_name = cont_labels.get(f["cont"])
+            cont_part = f" ({cont_name})" if cont_name else ""
+            print(f"  [ПЕРЕЛІТ] {' '.join(parts)}{cont_part}")
+        for raw_name in raw_flight_hits:
+            print(f"  [ПЕРЕЛІТ] {raw_name}")
+
+    if rep_hits:
+        print(f"\nРепутації ({len(rep_hits)}):")
+        for r in rep_hits:
+            print(
+                f"  [РЕПУТАЦІЯ] [{r.get('id', '?')}] {r.get('name', '?')}: "
+                f"{r.get('standing', '?')} ({r.get('value', 0)}/{r.get('max', 0)})"
+            )
 
     return 0
 
@@ -1433,7 +1715,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
         print(
             "[ПОМИЛКА] Команда `sync` призначена лише для розробника у повному репозиторії MykolaCompanion "
             "(не в пакеті MykolaCompanion-CLI).\n"
-            "  Для гравця використовуй: status, audit, lookup або validate."
+            "  Для гравця використовуй: status, find, audit, lookup або validate."
         )
         return 1
     print("=== АУДИТ ОНОВЛЕНЬ СУСІДНІХ АДДОНІВ ТА АВТОНОМНИХ БД ===")
@@ -1573,7 +1855,7 @@ def cmd_package(args: argparse.Namespace) -> int:
         print(
             "[ПОМИЛКА] Команда `package` призначена лише для розробника у повному репозиторії MykolaCompanion "
             "(не в пакеті MykolaCompanion-CLI).\n"
-            "  Для гравця використовуй: status, audit, lookup або validate."
+            "  Для гравця використовуй: status, find, audit, lookup або validate."
         )
         return 1
 
@@ -1894,6 +2176,9 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("status", help="Показати статус активного персонажа зі SavedVariables")
+    fp = sub.add_parser("find", help="Швидкий пошук по SavedVariables (сумки, банк, шмот, квести, перельоти, репутації)")
+    fp.add_argument("query", nargs="?", default="", help="ID або фрагмент назви предмета/квесту/перельоту/репутації")
+    fp.add_argument("--flights", action="store_true", help="Показати всі відкриті перельоти активного персонажа")
     sub.add_parser("audit", help="Аудит сумок і банку за правилами WoW Forever")
     lp = sub.add_parser("lookup", help="Пошук ID або назви у локальних базах WoW Forever")
     lp.add_argument("query", help="ID або назва квесту/предмета/рецепта")
@@ -1936,6 +2221,7 @@ def main() -> int:
     args = parser.parse_args()
     dispatch = {
         "status": cmd_status,
+        "find": cmd_find,
         "audit": cmd_audit,
         "lookup": cmd_lookup,
         "validate": cmd_validate,

@@ -16,6 +16,11 @@ Run from the `MykolaCompanion-CLI\` root directory (Python 3.10+, standard libra
   ```powershell
   python tools/mykola_cli.py status
   ```
+* **Fast SavedVariables search & flight list** (searches bags, bank, equipped gear, active quests, known flights, and reputations in one call; `--flights` lists all known flight paths grouped by continent):
+  ```powershell
+  python tools/mykola_cli.py find "<ID_or_name>"
+  python tools/mykola_cli.py find --flights
+  ```
 * **Offline 4-bucket bag & bank audit** (`VENDOR`, `AUCTION`, `KEEP`, `TAILS`) mirroring WoW Forever safety rules:
   ```powershell
   python tools/mykola_cli.py audit
