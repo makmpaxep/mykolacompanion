@@ -171,6 +171,22 @@ def parse_quest_ends() -> dict[int, tuple[int, float, float, int]]:
     return out
 
 
+def parse_openxp_objectives() -> dict[int, list[tuple[int, int]]]:
+    path = ADDONS_ROOT / "OpenXP" / "Data" / "QuestDB.lua"
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    out: dict[int, list[tuple[int, int]]] = {}
+    for m in re.finditer(r"Q\[(\d+)\]\s*=\s*\{([^\n]+)\}", text):
+        qid = int(m.group(1))
+        om = re.search(r"o\s*=\s*\{(\{.*\})\}", m.group(2))
+        if om:
+            items = [(int(im.group(1)), int(im.group(2))) for im in re.finditer(r'\{"item",(\d+),(\d+)\}', om.group(1))]
+            if items:
+                out[qid] = items
+    return out
+
+
 def main() -> int:
     wt_dir = ADDONS_ROOT / "WhatsTraining" / "Crafting" / "Recipes" / "Camelot"
     required = [
@@ -178,8 +194,9 @@ def main() -> int:
         ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Item_Starts.lua",
-        wt_dir,
     ]
+    if not OUT_PATH.exists():
+        required.append(wt_dir)
     missing = [str(p) for p in required if not p.exists()]
     if missing:
         print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки ForeverItemsDB.lua:")
@@ -192,6 +209,7 @@ def main() -> int:
     ru_titles = parse_spoken_titles()
     att_meta = parse_att_meta()
     q_ends = parse_quest_ends()
+    oxp_objs = parse_openxp_objectives()
 
     entries: dict[int, dict] = {}
 
@@ -249,10 +267,39 @@ def main() -> int:
                         "skill": skill_req,
                     }
                     favor_cnt += 1
+    elif OUT_PATH.exists():
+        # Preserve existing standalone CAMP / CAMP_BP / FAVOR entries when WhatsTraining is uninstalled
+        old_txt = OUT_PATH.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(r"^\s*\[(\d+)\]\s*=\s*\{([^\n]+)\},", old_txt, re.M):
+            iid = int(m.group(1))
+            body = m.group(2)
+            km = re.search(r'kind\s*=\s*"(CAMP|CAMP_BP|FAVOR)"', body)
+            if not km or iid in entries:
+                continue
+            kind = km.group(1)
+            rec: dict = {"kind": kind}
+            for sfield in ("key",):
+                sm = re.search(rf'{sfield}\s*=\s*"([^"]+)"', body)
+                if sm:
+                    rec[sfield] = sm.group(1)
+            for nfield in ("prof", "tier", "target", "favor", "skill"):
+                nm = re.search(rf"\b{nfield}\s*=\s*(\d+)", body)
+                if nm:
+                    rec[nfield] = int(nm.group(1))
+            if "protect = true" in body:
+                rec["protect"] = True
+            entries[iid] = rec
+            if kind == "CAMP":
+                camp_cnt += 1
+            elif kind == "CAMP_BP":
+                bp_cnt += 1
+            elif kind == "FAVOR":
+                favor_cnt += 1
 
     # 3. Non-Library Forever custom item-started quests from DonData/Data/Item_Starts.lua
     ist_path = ADDONS_ROOT / "DonData" / "Data" / "Item_Starts.lua"
     starter_cnt = 0
+    writ_req_cnt = 0
     if ist_path.exists():
         ist_txt = ist_path.read_text(encoding="utf-8", errors="ignore")
         for m in re.finditer(r'^\[(\d+)\]=\{"i",(\d+),"([^"]*)"', ist_txt, re.M):
@@ -265,7 +312,8 @@ def main() -> int:
             en_title = am.get("en") or iname or f"Quest #{qid}"
             ru_title = ru_titles.get(qid, "")
             end_info = q_ends.get(qid)
-            fac = None if en_title.startswith("Craftsman's Writ:") else am.get("fac")
+            is_writ = en_title.startswith("Craftsman's Writ:")
+            fac = None if is_writ else am.get("fac")
             entry = {
                 "kind": "STARTER",
                 "q": qid,
@@ -275,6 +323,13 @@ def main() -> int:
                 "ru": ru_title if ru_title and ru_title != en_title else "",
                 "protect": True,
             }
+            if is_writ:
+                objs = [pair for pair in oxp_objs.get(qid, []) if pair[0] != iid]
+                if objs:
+                    entry["req"] = objs[0][0]
+                    if objs[0][1] > 1:
+                        entry["qty"] = objs[0][1]
+                    writ_req_cnt += 1
             if end_info:
                 entry["map"], entry["x"], entry["y"], entry["npc"] = end_info
             entries[iid] = entry
@@ -304,6 +359,10 @@ def main() -> int:
             parts.append(f'skill = {e["skill"]}')
         if e.get("q"):
             parts.append(f'q = {e["q"]}')
+        if e.get("req"):
+            parts.append(f'req = {e["req"]}')
+        if e.get("qty") and e["qty"] > 1:
+            parts.append(f'qty = {e["qty"]}')
         if e.get("lvl"):
             parts.append(f'lvl = {e["lvl"]}')
         if e.get("fac"):
@@ -330,7 +389,7 @@ def main() -> int:
     OUT_PATH.write_text("\n".join(lines), encoding="utf-8")
     print(
         f"[OK] Built {OUT_PATH.name} ({OUT_PATH.stat().st_size // 1024} KB): "
-        f"total={len(entries)} (curated={len(CURATED_ITEMS)}, camp={camp_cnt}, bp={bp_cnt}, favor={favor_cnt}, starters={starter_cnt})"
+        f"total={len(entries)} (curated={len(CURATED_ITEMS)}, camp={camp_cnt}, bp={bp_cnt}, favor={favor_cnt}, starters={starter_cnt}, writs_req={writ_req_cnt})"
     )
     return 0
 

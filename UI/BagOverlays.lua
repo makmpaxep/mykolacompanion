@@ -1296,6 +1296,38 @@ local function AppendForeverTooltip(tooltip, itemID)
             else
                 tooltip:AddLine(ns.L("PREFIX") .. facTag .. tagCol .. "[" .. ns.L("FOREVER_TAG_STARTER") .. "]|r " .. ns.L("FI_STARTER_SIMPLE", qTitle, fi.q, lvlPart), r, g, b, true)
             end
+            if fi.req and fi.req > 0 then
+                local reqQty = tonumber(fi.qty) or 1
+                local reqName = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(fi.req))
+                    or (GetItemInfo and GetItemInfo(fi.req))
+                if not reqName or reqName == "" then
+                    if C_Item and C_Item.RequestLoadItemDataByID then
+                        pcall(C_Item.RequestLoadItemDataByID, fi.req)
+                    end
+                    local fallback = (fi.en or ""):gsub("^Craftsman's Writ:%s*", ""):gsub("%s*%[.-%]%s*$", "")
+                    reqName = (fallback ~= "") and fallback or ("#" .. tostring(fi.req))
+                end
+                local unitAH = ns.GetLiveAHPrice and ns.GetLiveAHPrice(fi.req) or nil
+                local haveQty = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(fi.req, true))
+                    or (GetItemCount and GetItemCount(fi.req, true)) or 0
+                local haveTag = ""
+                if haveQty > 0 then
+                    local hCol = (haveQty >= reqQty) and "|cff55ee77" or "|cffffd166"
+                    haveTag = hCol .. ns.L("FI_WRIT_REQ_HAVE", haveQty, reqQty) .. "|r"
+                end
+                if unitAH and unitAH > 0 then
+                    local line
+                    if reqQty > 1 then
+                        line = ns.L("FI_WRIT_REQ_AH_MULTI", reqQty, reqName, ns.FormatMoneyPlain(unitAH * reqQty), ns.FormatMoneyPlain(unitAH))
+                    else
+                        line = ns.L("FI_WRIT_REQ_AH", reqName, ns.FormatMoneyPlain(unitAH))
+                    end
+                    tooltip:AddLine("  " .. line .. haveTag, 0.96, 0.86, 0.48, true)
+                else
+                    local displayName = (reqQty > 1) and (tostring(reqQty) .. "x " .. reqName) or reqName
+                    tooltip:AddLine("  " .. ns.L("FI_WRIT_REQ_NO_AH", displayName) .. haveTag, 0.72, 0.72, 0.72, true)
+                end
+            end
         end
     end
 end
