@@ -142,7 +142,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 ### Quick 4-Step Setup
 1. Keep **Mykola Companion** installed via CurseForge App in `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download the latest **`MykolaCompanion-CLI`** ZIP from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract it **next to** the addon as `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
+2. Download **`MykolaCompanion-CLI-*.zip`** from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract it **next to** the addon as `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor** (your AI assistant reads `AGENTS.md` automatically).
 4. In WoW Forever, click **Save + Reload** (or type `/mykolasync`), then ask your AI anything or run commands directly:
    ```powershell

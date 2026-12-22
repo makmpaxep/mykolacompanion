@@ -36,8 +36,10 @@ jobs:
             * **CurseForge (Recommended):** https://www.curseforge.com/wow/addons/mykola-companion *(Project ID: `1893799`)*
 
             ### 💻 Optional AI CLI Sidecar (`MykolaCompanion-CLI-*.zip` attached below)
+            > **Important:** Download specifically **`MykolaCompanion-CLI-*.zip`** from the **Assets** section below — do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!
+
             1. Install **Mykola Companion** via **CurseForge App** into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-            2. Extract **`MykolaCompanion-CLI`** from the ZIP below **next to** it (`Interface\AddOns\MykolaCompanion-CLI\`) — contains **0 `.toc` / 0 `.lua` files**, so CurseForge updates never wipe your CLI tools or personal `GEMINI.md`.
+            2. Extract **`MykolaCompanion-CLI`** from the **`MykolaCompanion-CLI-*.zip`** Asset below **next to** it (`Interface\AddOns\MykolaCompanion-CLI\`) — contains **0 `.toc` / 0 `.lua` files**, so CurseForge updates never wipe your CLI tools or personal `GEMINI.md`.
             3. Open `MykolaCompanion-CLI` in **Antigravity**, **Cursor**, or **VS Code** (Python 3.10+, standard library only).
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
