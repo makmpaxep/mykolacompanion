@@ -12,12 +12,16 @@ from __future__ import annotations
 import html as html_mod
 import re
 import time
+import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mykola_cli as cli
+
 ROOT = Path(__file__).resolve().parent.parent
-ADDONS_DIR = ROOT.parent
+ADDONS_DIR = cli.ADDONS_ROOT
 OUT_LUA = ROOT / "Data" / "PreBisDB.lua"
 
 SPECS = [

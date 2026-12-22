@@ -6,3 +6,6 @@ __pycache__/
 Thumbs.db
 dist/
 GEMINI.md
+.curseforge_token
+.env
+.env.*

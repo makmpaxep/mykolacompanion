@@ -1,16 +1,31 @@
-# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.0)
+# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.1.1)
 
-> Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `Interface\AddOns\MykolaCompanion\`.
+> Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in `_forever_\MykolaCompanion-Dev\` (or a cloned `MykolaCompanion` dev repo).
 > Note: Antigravity also loads `GEMINI.md` locally if present (optional gitignored persona file; `AGENTS.md` is the committed repository contract). Both are excluded from CurseForge release ZIPs via `.pkgmeta`.
 
 ---
 
+## 0. Mandatory Versioning, 3-Folder Workflow & Secret Safety
+
+1. **Three-Folder Clean Layout (NO CurseForge "Ignore" Needed):**
+   * **`_forever_\MykolaCompanion-Dev\`** — full GitHub dev repo (`.git/`, source code, `tools/`, `cli/`, `docs/`, `dist/`, gitignored `.curseforge_token`). Open AI coding chats here.
+   * **`_forever_\Interface\AddOns\MykolaCompanion\`** — clean CurseForge-managed addon folder (auto-updated by CurseForge App). For fast local testing during development, run `python tools/mykola_cli.py deploy` (then `/reload` in WoW).
+   * **`_forever_\Interface\AddOns\MykolaCompanion-CLI\`** — player AI chat sidecar (`0 .toc / 0 .lua`), untouched by CurseForge App auto-updates.
+2. **Mandatory Version Bump Rule (ALWAYS Before Release):**
+   * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.1.1 -> 5.1.2`, `minor`: `5.2.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
+   * Sync the version number in `README.md`, `cli/AGENTS.md`, `cli/README.md`, `docs/CURSEFORGE.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, and add a changelog entry in `docs/ROADMAP.md`.
+   * Run `python tools/mykola_cli.py validate`, `python tools/mykola_cli.py package`, commit & push to GitHub (plus tag `vX.Y.Z`), and publish the new ZIP to CurseForge via `python tools/mykola_cli.py release` (always preview with `--dry-run` first).
+3. **Secret Safety (HARD RULE):**
+   * **NEVER** print, echo, commit, log, or package `.curseforge_token`, `.env`, or any API key into git, docs, or ZIP archives (`validate` and `package` strictly enforce this).
+
+---
+
 ## 1. Project Identity & Goals
-* **Name:** `MykolaCompanion` (`Version: 5.1.0`, `Interface: 16001`, All Rights Reserved)
+* **Name:** `MykolaCompanion` (`Version: 5.1.1`, `Interface: 16001`, CurseForge ID: `1893799`, All Rights Reserved)
 * **Target Client / Mode:** **World of Warcraft: Forever** (official Blizzard Classic+ mode on **`Interface 16001`** client engine).
 * **Dual Mission:**
-  1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid & Phase 1 BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + local dev CLI (`tools/mykola_cli.py`).
-  2. Clean, combat-safe, **100% standalone** multi-language (`UA / RU / EN`) public addon ready for **CurseForge** (`Auctionator` is the only recommended optional companion).
+  1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid & Phase 1 BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + dual-mode CLI (`tools/mykola_cli.py`, packaged separately as CurseForge-safe `MykolaCompanion-CLI-<version>.zip` from `cli/`).
+  2. Clean, combat-safe, **100% standalone** multi-language (`UA / RU / EN`) public addon published on **CurseForge** (`https://www.curseforge.com/wow/addons/mykola-companion`; `Auctionator` is the only recommended optional companion).
 
 ---
 
@@ -36,8 +51,15 @@ python tools/mykola_cli.py validate
 python tools/mykola_cli.py sync
 python tools/mykola_cli.py sync --apply --web
 
-# 6. Validate and build clean CurseForge release ZIP into dist/
+# 6. Validate and build BOTH clean ZIPs into dist/ (CurseForge addon + CurseForge-safe MykolaCompanion-CLI sidecar)
 python tools/mykola_cli.py package
+
+# 7. Maintainer-only: copy clean runtime build into Interface\AddOns\MykolaCompanion\ for local /reload test
+python tools/mykola_cli.py deploy
+
+# 8. Maintainer-only: publish dist/MykolaCompanion-<ver>.zip to CurseForge API (reads gitignored .curseforge_token)
+python tools/mykola_cli.py release --dry-run
+python tools/mykola_cli.py release --changelog "### vX.Y.Z ..."
 
 # Individual DB builders (if you need to rebuild a single database manually):
 
@@ -106,4 +128,4 @@ python tools/build_prof_calc_db.py
 4. **Locale & Build Parity:**
    * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`973`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
-5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.
+5. **Clean Client Root & Three-Folder Workflow:** Dev repo lives outside `AddOns\` in `_forever_\MykolaCompanion-Dev\` (gitignored `.curseforge_token`, excluded from CurseForge via `.pkgmeta`); `cli/` holds the player-facing sidecar templates packaged into `dist/MykolaCompanion-CLI-<version>.zip` (strictly zero `.toc`/`.lua` files, extracted next to the CurseForge addon as `Interface\AddOns\MykolaCompanion-CLI\`). Only `deploy` (and explicit CLI deployment) touch `Interface\AddOns\`.

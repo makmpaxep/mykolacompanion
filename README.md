@@ -1,4 +1,6 @@
-# Mykola Companion (`v5.1.0`)
+# Mykola Companion (`v5.1.1`)
+
+[![Download on CurseForge](https://img.shields.io/badge/CurseForge-Download%20Addon-orange?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/mykola-companion) ![WoW Forever](https://img.shields.io/badge/WoW%20Forever-16001-blue) ![Languages](https://img.shields.io/badge/UI-EN%20%7C%20UK%20%7C%20RU-green)
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
@@ -94,44 +96,49 @@ Languages built into the live **Settings** tab switcher (`Українська /
 ---
 
 ## 📦 Installation & Packaging
-1. Copy `MykolaCompanion` into `World of Warcraft\_forever_\Interface\AddOns\`.
-2. Optional companions: **`Auctionator`** (live market & disenchant pricing — recommended), **`Mealbook`** / **`OpenMap`** / **`OpenXP`** (optional flight & cooking skill bootstrap). All Forever item/quest/route/build databases are **bundled standalone inside `MykolaCompanion`**.
+1. **Recommended (CurseForge App):** Install [**Mykola Companion on CurseForge**](https://www.curseforge.com/wow/addons/mykola-companion) *(Project ID: `1893799`)* into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\` for automatic 1-click updates.
+2. **Optional companions:** **`Auctionator`** (live market & disenchant pricing — recommended), **`Mealbook`** / **`OpenMap`** / **`OpenXP`** (optional flight & cooking skill bootstrap). All Forever item/quest/route/build databases are **bundled standalone inside `MykolaCompanion`**.
 3. **Bag & UI Addon Compatibility:** Isolated adapters support **Bagnon / Combuctor (`BagBrother`)**, **Baganator** (official corner-widget API), and **ElvUI Bags** without affecting Blizzard default bags/bank (offline/cached alt banks stay clean). If using **TipTac / ElvUI Tooltip**, leave **Cursor Tooltip** disabled in Settings; Pawn / custom talent overlays can be toggled individually.
-3. CurseForge `.pkgmeta` automatically strips local dev tools (`docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) when building release ZIPs.
+4. CurseForge `.pkgmeta` automatically strips local dev tools (`cli/`, `docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) when building release ZIPs, while `python tools/mykola_cli.py package` builds **both** `dist/MykolaCompanion-<version>.zip` and `dist/MykolaCompanion-CLI-<version>.zip`.
 
 ---
 
-## 💻 Local AI CLI & IDE Setup (GitHub Edition: Antigravity / VS Code / Cursor)
+## 💻 Local AI CLI & IDE Setup (`MykolaCompanion-CLI` Sidecar — CurseForge-Safe)
 
-**Why does the GitHub repository include extra tools?**
-The CurseForge ZIP gives you the clean, standalone in-game addon (including **Copy Prompt for AI** for browser chats). The **GitHub edition** adds offline Python CLI utilities (`tools/mykola_cli.py`), database rebuilders (`tools/build_*_db.py`), and universal AI instructions (`AGENTS.md` + `.agents/skills/`) so an AI coding assistant can inspect your `SavedVariables` directly—no copy-pasting needed.
+**Why a separate sibling folder?**
+CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every addon update. Keeping the AI CLI inside a **sibling** folder **`Interface\AddOns\MykolaCompanion-CLI\`** (containing **zero `.toc` and zero `.lua` files**) guarantees:
+* WoW and CurseForge App completely ignore `MykolaCompanion-CLI\` — addon auto-updates **never** wipe your CLI tools or personal `GEMINI.md`.
+* All relative paths (`..\..\..\WTF\` for `SavedVariables` and `..\MykolaCompanion\Data\` for standalone databases) work automatically with zero configuration.
 
 ### What You Need
 * **Python 3.10+** — [python.org/downloads](https://www.python.org/downloads/) *(standard library only — zero external `pip` packages required)*.
 * **An AI IDE / Coding Agent** (any one):
-  * [Google Antigravity](https://antigravity.google/) *(reads `AGENTS.md` and `.agents/skills/` natively)*
+  * [Google Antigravity](https://antigravity.google/) *(reads `AGENTS.md`, optional `GEMINI.md`, and `.agents/skills/` natively)*
   * [Visual Studio Code](https://code.visualstudio.com/) *(with GitHub Copilot, Codex, or Claude Code)*
   * [Cursor](https://cursor.com/)
 
-### Quick 4-Step Setup
-1. Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) directly into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Open the `MykolaCompanion` folder in **Antigravity**, **VS Code**, or **Cursor**.
-3. In WoW Forever, click **Save + Reload** (or run `/mykolasync`) so your live state is flushed to `SavedVariables`.
-4. Ask your AI anything, or run the CLI helpers directly:
+### Players (Recommended — Two-Folder CurseForge-Safe Setup)
+1. Install **Mykola Companion** via **CurseForge App** → `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
+2. Download **`MykolaCompanion-CLI-5.1.1.zip`** from [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`.
+3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor**.
+4. In WoW Forever, click **Save + Reload** (or run `/mykolasync`), then ask your AI anything or run the CLI helpers:
    ```powershell
    python tools/mykola_cli.py status
    python tools/mykola_cli.py audit
    python tools/mykola_cli.py lookup "<item, quest, or ID>"
    python tools/mykola_cli.py validate
    ```
-   *(Note: `build_*_db.py` and `sync --apply` are maintainer-only rebuilders that require optional WoW Forever neighbor addons such as `DonData`, `Mealbook`, `OpenMap`, `AtlasLootClassic`, and `SpokenQuestsAudioShared_ruRU`. All pre-built standalone `Data/*.lua` databases are already included.)*
+
+### Contributors / Maintainers (Three-Folder Dev Repo)
+Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion) **outside** `AddOns\` (e.g. `World of Warcraft\_forever_\MykolaCompanion-Dev\`) so CurseForge App never overwrites your `.git` or tools. Use `python tools/mykola_cli.py deploy` to copy clean builds into `AddOns\MykolaCompanion\` for `/reload` testing, `package` to build both ZIPs into `dist/`, and `release` to publish to CurseForge API.
+*(Note: `build_*_db.py` and `sync --apply` are maintainer-only rebuilders requiring optional WoW Forever neighbor addons such as `DonData`, `Mealbook`, `OpenMap`, `AtlasLootClassic`, and `SpokenQuestsAudioShared_ruRU`. All pre-built standalone `Data/*.lua` databases are already included.)*
 
 ---
 
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.1.0`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.1.1`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 
@@ -146,7 +153,8 @@ I live and develop this addon in **Ukraine**, where ongoing wartime power outage
 
 Any contribution — or even just kind feedback — is genuinely appreciated!
 
+* **Download on CurseForge (Auto-Updates):** [curseforge.com/wow/addons/mykola-companion](https://www.curseforge.com/wow/addons/mykola-companion) *(Project ID: `1893799`)*
 * **Support via Donatello:** [donatello.to/mykolacompanion](https://donatello.to/mykolacompanion) *(Cards / Monobank / Crypto)*
-* **Source Repository & AI CLI Tools:** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
+* **Source Repository & AI CLI Sidecar:** [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykolacompanion)
 
 **License:** All Rights Reserved (see [LICENSE](LICENSE))

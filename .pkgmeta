@@ -2,8 +2,11 @@ package-as: MykolaCompanion
 
 ignore:
   - .agents
+  - .curseforge_token
+  - .env
   - .github
   - .gitignore
+  - cli
   - dist
   - docs
   - tools

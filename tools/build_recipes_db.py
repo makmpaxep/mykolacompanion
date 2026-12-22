@@ -20,9 +20,12 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mykola_cli as cli
+
 TOOLS_DIR = Path(__file__).resolve().parent
 ADDON_DIR = TOOLS_DIR.parent
-ADDONS_ROOT = ADDON_DIR.parent
+ADDONS_ROOT = cli.ADDONS_ROOT
 
 AL_PROF_PATH = ADDONS_ROOT / "AtlasLootClassic" / "Data" / "Profession.lua"
 MEALBOOK_PATH = ADDONS_ROOT / "Mealbook" / "Recipes_Forever.lua"

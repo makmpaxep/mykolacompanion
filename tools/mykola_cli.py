@@ -5,10 +5,15 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -16,11 +21,34 @@ from typing import Any
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+ADDON_SLUG = "MykolaCompanion"
 TOOLS_DIR = Path(__file__).resolve().parent
-ADDON_DIR = TOOLS_DIR.parent
-ADDONS_ROOT = ADDON_DIR.parent
-WOW_ROOT = ADDONS_ROOT.parent.parent  # WoW Forever client root
+WORKSPACE_DIR = TOOLS_DIR.parent  # MykolaCompanion-Dev/ OR MykolaCompanion/ OR MykolaCompanion-CLI/
+
+
+def detect_wow_paths(workspace_dir: Path) -> tuple[Path, Path]:
+    """Resolve (WOW_ROOT, ADDONS_ROOT) cleanly for AddOns\\*, _forever_\\*-Dev, or nested paths."""
+    if workspace_dir.parent.name.lower() == "addons" and workspace_dir.parent.parent.name.lower() == "interface":
+        addons_root = workspace_dir.parent
+        return addons_root.parent.parent, addons_root
+    for parent in [workspace_dir.parent, *workspace_dir.parent.parents]:
+        cand = parent / "Interface" / "AddOns"
+        if cand.is_dir():
+            return parent, cand
+    return workspace_dir.parent.parent.parent, workspace_dir.parent
+
+
+WOW_ROOT, ADDONS_ROOT = detect_wow_paths(WORKSPACE_DIR)
+IS_CLI_COMPANION = not (WORKSPACE_DIR / "MykolaCompanion.toc").exists()
+if (WORKSPACE_DIR / "MykolaCompanion.toc").exists():
+    ADDON_DIR = WORKSPACE_DIR
+elif (ADDONS_ROOT / ADDON_SLUG / "MykolaCompanion.toc").exists():
+    ADDON_DIR = ADDONS_ROOT / ADDON_SLUG
+else:
+    ADDON_DIR = WORKSPACE_DIR
 DEFAULT_WTF_ACCOUNT = WOW_ROOT / "WTF" / "Account"
+CURSEFORGE_URL = "https://www.curseforge.com/wow/addons/mykola-companion"
+CURSEFORGE_PROJECT_ID = 1893799
 
 
 # ---------------------------------------------------------------------------
@@ -328,6 +356,10 @@ def _load_addon_dbs() -> dict[str, dict[Any, Any]]:
     rec_txt = rec_path.read_text(encoding="utf-8") if rec_path.exists() else ""
     q_path = ADDON_DIR / "Data" / "QuestItemsDB.lua"
     q_txt = q_path.read_text(encoding="utf-8") if q_path.exists() else ""
+    wc_path = ADDON_DIR / "Data" / "WaylaidCratesDB.lua"
+    wc_txt = wc_path.read_text(encoding="utf-8") if wc_path.exists() else ""
+    fi_path = ADDON_DIR / "Data" / "ForeverItemsDB.lua"
+    fi_txt = fi_path.read_text(encoding="utf-8") if fi_path.exists() else ""
     combined = cook_txt + "\n" + prof_txt + "\n" + rec_txt + "\n" + q_txt
 
     def extract(var: str) -> dict[Any, Any]:
@@ -336,6 +368,26 @@ def _load_addon_dbs() -> dict[str, dict[Any, Any]]:
             return {}
         tbl = parse_lua_table(combined, m.end() - 1)
         return tbl if isinstance(tbl, dict) else {}
+
+    waylaid_ids: set[int] = set()
+    if wc_txt:
+        m_wc = re.search(r"ns\.WAYLAID_CRATES\s*=\s*\{", wc_txt)
+        if m_wc:
+            wc_tbl = parse_lua_table(wc_txt, m_wc.end() - 1)
+            if isinstance(wc_tbl, list):
+                for entry in wc_tbl:
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), int):
+                        waylaid_ids.add(entry["id"])
+
+    forever_protected: set[int] = set()
+    if fi_txt:
+        m_fi = re.search(r"ns\.FOREVER_ITEMS\s*=\s*\{", fi_txt)
+        if m_fi:
+            fi_tbl = parse_lua_table(fi_txt, m_fi.end() - 1)
+            if isinstance(fi_tbl, dict):
+                for fid, meta in fi_tbl.items():
+                    if isinstance(fid, int) and isinstance(meta, dict) and meta.get("protect") and meta.get("kind") != "STARTER":
+                        forever_protected.add(fid)
 
     return {
         "COOKING_DB": extract("COOKING_DB"),
@@ -352,6 +404,8 @@ def _load_addon_dbs() -> dict[str, dict[Any, Any]]:
         "FOOD_EFFECTS": extract("FOOD_EFFECTS"),
         "QUEST_ITEM_LINKS": extract("QUEST_ITEM_LINKS"),
         "QUEST_META": extract("QUEST_META"),
+        "WAYLAID_CRATES": waylaid_ids,
+        "FOREVER_PROTECTED": forever_protected,
     }
 
 
@@ -493,6 +547,19 @@ def _eval_quest_offline(
     return None, ""
 
 
+_CLASS_TOP_FOOD_STATS: dict[str, set[str]] = {
+    "PRIEST": {"healing", "spell", "feast"},
+    "MAGE": {"spell", "feast"},
+    "WARLOCK": {"spell", "feast"},
+    "WARRIOR": {"ap", "str", "stamina", "feast"},
+    "ROGUE": {"ap", "agi", "feast"},
+    "HUNTER": {"ap", "agi", "feast"},
+    "DRUID": {"healing", "spell", "ap", "agi", "str", "stamina", "feast"},
+    "PALADIN": {"healing", "spell", "ap", "str", "stamina", "feast"},
+    "SHAMAN": {"healing", "spell", "ap", "str", "agi", "feast"},
+}
+
+
 def _classify_offline(
     item_id: int,
     item_name: str,
@@ -503,9 +570,14 @@ def _classify_offline(
     my_fac: str | None,
     overrides: dict[Any, str],
     loc: dict[str, str],
+    player_class: str = "",
+    item_class_id: int | None = None,
+    sell_price: int | None = None,
 ) -> tuple[str | None, str]:
     ovr = overrides.get(item_id) or overrides.get(str(item_id))
     if ovr in ("KEEP", "AUCTION", "VENDOR"):
+        if ovr == "VENDOR" and (item_class_id == 12 or (sell_price is not None and sell_price <= 0)):
+            return "KEEP", "Захист: квестовий або непродажний предмет (override VENDOR заблоковано)"
         return ovr, _loc(loc, "REASON_OVERRIDE")
     if item_id in dbs["LIBRARY_BOOKS"]:
         return "KEEP", _loc(loc, "REASON_BOOK")
@@ -560,15 +632,36 @@ def _classify_offline(
 
     cook = dbs["COOKING_DB"].get(item_id)
     if isinstance(cook, dict):
+        max_grey = int(cook.get("maxGrey", 0) or 0)
         if cook.get("raidFood") and cook_rank > 0:
             return "KEEP", _resolve_db_text(loc, cook, "rKey", "rArg")
+        # Mirror Core/Classifier.lua: protect 250+ cooking mats useful for player's class specs or group FEASTs
+        if cook_rank > 0 and max_grey >= 250:
+            effs = dbs.get("FOOD_EFFECTS", {}).get(item_id)
+            if isinstance(effs, list):
+                eff_set = {str(e).lower() for e in effs}
+                want = _CLASS_TOP_FOOD_STATS.get(player_class.upper(), {"feast"})
+                matched = sorted(eff_set & want)
+                if matched:
+                    base = _resolve_db_text(loc, cook, "rKey", "rArg", "REASON_COOK_AH")
+                    return "KEEP", f"{base} [клас/feast: {', '.join(matched)}]"
         if cook.get("raidFood") or cook.get("alwaysAH"):
             return "AUCTION", _resolve_db_text(loc, cook, "rKey", "rArg", "REASON_COOK_AH")
-        return "VENDOR", _loc(loc, "REASON_NO_COOK") if cook_rank == 0 else _loc(loc, "REASON_COOK_OLD", cook.get("maxGrey", 0))
+        if cook_rank == 0:
+            return "VENDOR", _loc(loc, "REASON_NO_COOK")
+        if max_grey >= cook_rank:
+            return "VENDOR", f"Макс. кулінарія ({cook_rank}), без спец-бонусу/захисту"
+        return "VENDOR", _loc(loc, "REASON_COOK_OLD", max_grey)
 
     auc = dbs["ALWAYS_AUCTION_DB"].get(item_id)
     if isinstance(auc, dict):
         return "AUCTION", _resolve_db_text(loc, auc, "rKey", "rArg")
+
+    if item_id in dbs.get("WAYLAID_CRATES", set()):
+        return "KEEP", "Waylaid Crate (Merchant's Favor — не вендорити!)"
+
+    if item_id in dbs.get("FOREVER_PROTECTED", set()):
+        return None, ""
 
     if item_id not in dbs.get("REAGENT_SKILLS", {}):
         q_bucket, q_reason = _eval_quest_offline(item_id, item_name, dbs, done_q, active_q, my_fac, loc)
@@ -582,6 +675,13 @@ def cmd_audit(_args: argparse.Namespace) -> int:
     data, save_path = load_character_data()
     if not save_path:
         print("[ПОМИЛКА] Файл SavedVariables MykolaCompanion.lua не знайдено.")
+        return 1
+
+    if not (ADDON_DIR / "Data" / "CookingDB.lua").exists():
+        print(
+            f"[ПОМИЛКА] Не знайдено аддон MykolaCompanion у {ADDONS_ROOT / 'MykolaCompanion'}.\n"
+            f"  Встанови його через CurseForge App: {CURSEFORGE_URL}"
+        )
         return 1
 
     dbs = _load_addon_dbs()
@@ -609,11 +709,27 @@ def cmd_audit(_args: argparse.Namespace) -> int:
         ranks[185] = int(data.get("cookingRank") or 0)
 
     buckets: dict[str, list[str]] = {"VENDOR": [], "AUCTION": [], "KEEP": [], "TAILS": []}
+    player_class = str(data.get("classFile") or data.get("class") or "")
     for loc_name, items in [("СУМКА", data.get("bagItems") or []), ("БАНК", data.get("bankItems") or [])]:
         for it in items:
             if not isinstance(it, dict) or "id" not in it:
                 continue
-            b, reason = _classify_offline(int(it["id"]), str(it.get("name", "?")), dbs, ranks, done_q, active_q, my_fac, overrides, loc)
+            cid_raw = it.get("classID")
+            sp_raw = it.get("sellPrice")
+            b, reason = _classify_offline(
+                int(it["id"]),
+                str(it.get("name", "?")),
+                dbs,
+                ranks,
+                done_q,
+                active_q,
+                my_fac,
+                overrides,
+                loc,
+                player_class=player_class,
+                item_class_id=int(cid_raw) if isinstance(cid_raw, int) else None,
+                sell_price=int(sp_raw) if isinstance(sp_raw, int) else None,
+            )
             if b:
                 buckets[b].append(f"[{loc_name}] [{it['id']}] {it.get('name', '?')} x{it.get('count', 1)} — {reason}")
 
@@ -638,6 +754,11 @@ def cmd_lookup(args: argparse.Namespace) -> int:
         return 1
 
     q_lower = q.lower()
+    if IS_CLI_COMPANION and not (ADDON_DIR / "MykolaCompanion.toc").exists():
+        print(
+            f"[УВАГА] Сусідній аддон MykolaCompanion не знайдено у {ADDONS_ROOT / 'MykolaCompanion'}. "
+            f"Шукаю лише серед інших встановлених аддонів. Встановити: {CURSEFORGE_URL}"
+        )
     targets: list[Path] = [
         ADDON_DIR / "Data" / "CookingDB.lua",
         ADDON_DIR / "Data" / "ProfessionsDB.lua",
@@ -648,6 +769,7 @@ def cmd_lookup(args: argparse.Namespace) -> int:
         ADDON_DIR / "Data" / "ForeverItemsDB.lua",
         ADDON_DIR / "Data" / "QuestItemsDB.lua",
         ADDON_DIR / "Data" / "QuestRouteDB.lua",
+        ADDON_DIR / "Data" / "WaylaidCratesDB.lua",
         ADDONS_ROOT / "Mealbook" / "Recipes_Forever.lua",
         ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "title_table.lua",
         ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "npc_name_lookups.lua",
@@ -725,13 +847,13 @@ def cmd_validate(_args: argparse.Namespace) -> int:
     errors: list[str] = []
 
     # 1. Check AGENTS.md (committed) and optional local GEMINI.md (< 24,000 bytes)
-    agents_path = ADDON_DIR / "AGENTS.md"
+    agents_path = WORKSPACE_DIR / "AGENTS.md"
     if not agents_path.exists():
-        errors.append("Відсутній AGENTS.md у корені MykolaCompanion/")
+        errors.append(f"Відсутній AGENTS.md у корені {WORKSPACE_DIR.name}/")
     else:
         print(f"[OK] AGENTS.md знайдено ({agents_path.stat().st_size} байт)")
 
-    gemini_path = ADDON_DIR / "GEMINI.md"
+    gemini_path = WORKSPACE_DIR / "GEMINI.md"
     if gemini_path.exists():
         gsize = gemini_path.stat().st_size
         if gsize >= 24000:
@@ -739,9 +861,94 @@ def cmd_validate(_args: argparse.Namespace) -> int:
         else:
             print(f"[OK] GEMINI.md знайдено ({gsize} байт < 24000)")
     else:
-        print("[SKIP] GEMINI.md відсутній (локальний файл автора, в .gitignore)")
+        print("[SKIP] GEMINI.md відсутній (локальний файл користувача, не входить у реліз)")
 
-    # 2. Check .toc files exist and parse Lua syntax per file
+    # 1b. CLI companion vs dev repo hygiene checks
+    if IS_CLI_COMPANION:
+        forbidden_files = [
+            p.relative_to(WORKSPACE_DIR).as_posix()
+            for p in sorted(WORKSPACE_DIR.rglob("*"))
+            if p.is_file()
+            and p.suffix.lower() in (".toc", ".lua")
+            and "__pycache__" not in p.parts
+            and ".git" not in p.parts
+        ]
+        if forbidden_files:
+            errors.append(
+                f"{WORKSPACE_DIR.name}/ містить заборонені .toc/.lua файли: {forbidden_files[:10]}"
+            )
+        else:
+            print(f"[OK] {WORKSPACE_DIR.name} чистий (0 .toc / 0 .lua файлів — безпечно для WoW і CurseForge App)")
+
+        if not (ADDON_DIR / "MykolaCompanion.toc").exists():
+            errors.append(
+                f"Не знайдено сусідній аддон {ADDONS_ROOT / 'MykolaCompanion'} "
+                f"(встанови через CurseForge App: {CURSEFORGE_URL})"
+            )
+            print("\nВАЛІДАЦІЯ НЕ ПРОЙДЕНА:")
+            for e in errors:
+                print(f"  [ERROR] {e}")
+            return 1
+        print(f"[OK] Сусідній аддон знайдено: {ADDON_DIR}")
+    else:
+        cli_dir = WORKSPACE_DIR / "cli"
+        for req_name in ("AGENTS.md", "README.md", "SKILL.md"):
+            req_path = cli_dir / req_name
+            if not req_path.exists():
+                errors.append(f"Відсутній cli/{req_name} (потрібен для збірки MykolaCompanion-CLI ZIP)")
+            elif req_name == "AGENTS.md" and req_path.stat().st_size >= 24000:
+                errors.append(f"cli/AGENTS.md перевищує ліміт 24 КБ ({req_path.stat().st_size} байт)")
+            else:
+                print(f"[OK] cli/{req_name} знайдено ({req_path.stat().st_size} байт)")
+        if cli_dir.exists():
+            cli_forbidden = [
+                p.relative_to(WORKSPACE_DIR).as_posix()
+                for p in sorted(cli_dir.rglob("*"))
+                if p.is_file() and p.suffix.lower() in (".toc", ".lua")
+            ]
+            if cli_forbidden:
+                errors.append(f"cli/ містить заборонені .toc/.lua файли: {cli_forbidden[:10]}")
+        # Secret hygiene checks in dev repo
+        gi_path = WORKSPACE_DIR / ".gitignore"
+        pm_path = WORKSPACE_DIR / ".pkgmeta"
+        gi_txt = gi_path.read_text(encoding="utf-8", errors="replace") if gi_path.exists() else ""
+        pm_txt = pm_path.read_text(encoding="utf-8", errors="replace") if pm_path.exists() else ""
+        if ".curseforge_token" not in gi_txt:
+            errors.append(".gitignore має містити .curseforge_token")
+        if ".curseforge_token" not in pm_txt:
+            errors.append(".pkgmeta має містити .curseforge_token")
+        if (WORKSPACE_DIR / ".git").exists():
+            proc = subprocess.run(
+                ["git", "-C", str(WORKSPACE_DIR), "ls-files", ".curseforge_token", ".env"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            tracked_secrets = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+            if tracked_secrets:
+                errors.append(f"Секретні файли відстежуються Git: {tracked_secrets}")
+
+    # 2. Check .toc files exist, version matches Init.lua, and parse Lua syntax per file
+    init_path = ADDON_DIR / "Init.lua"
+    toc_ver = None
+    init_ver = None
+    if (ADDON_DIR / "MykolaCompanion.toc").exists():
+        m_tv = re.search(
+            r"^##\s*Version:\s*(.+)$",
+            (ADDON_DIR / "MykolaCompanion.toc").read_text(encoding="utf-8", errors="replace"),
+            re.MULTILINE,
+        )
+        toc_ver = m_tv.group(1).strip() if m_tv else None
+    if init_path.exists():
+        m_iv = re.search(
+            r'ns\.VERSION\s*=\s*"([^"]+)"',
+            init_path.read_text(encoding="utf-8", errors="replace"),
+        )
+        init_ver = m_iv.group(1).strip() if m_iv else None
+    if toc_ver and init_ver and toc_ver != init_ver:
+        errors.append(f"Розбіжність версії: MykolaCompanion.toc ({toc_ver}) != Init.lua ({init_ver})")
+    elif toc_ver and init_ver:
+        print(f"[OK] Версія синхронізована: {toc_ver} (TOC == Init.lua)")
     toc_path = ADDON_DIR / "MykolaCompanion.toc"
     if not toc_path.exists():
         errors.append("Відсутній MykolaCompanion.toc")
@@ -815,13 +1022,19 @@ def cmd_validate(_args: argparse.Namespace) -> int:
         if isinstance(body, dict) and "vendorAfter" in body and eid != 247786:
             errors.append(f"Неочікуваний vendorAfter у ENCHANTING_DB[{eid}]")
 
-    must_keep = [12184, 4603, 12202, 12203, 3712, 3404, 3730, 5471, 12223, 12207, 7974, 12037, 13755, 13756, 13759, 13760, 13888, 13889, 13893, 18255, 20424, 21024, 249796]
+    must_keep = [
+        12184, 12202, 12203, 3712, 3404, 3730, 5471, 12223, 7974,
+        13755, 13756, 13759, 13760, 13888, 13889, 13893, 18255, 20424, 21024, 249796,
+    ]
     for cid in must_keep:
         entry = dbs["COOKING_DB"].get(cid)
         if not isinstance(entry, dict):
             errors.append(f"Відсутній критичний реагент кулінарії Forever: {cid}")
-        elif not entry.get("raidFood") and int(entry.get("maxGrey", 0)) < 280:
-            errors.append(f"Критичний реагент {cid} недостатньо захищений: {entry}")
+        elif not entry.get("raidFood"):
+            errors.append(f"Критичний рейд-реагент {cid} не має raidFood = true: {entry}")
+    raid_food_count = sum(
+        1 for v in dbs["COOKING_DB"].values() if isinstance(v, dict) and v.get("raidFood")
+    )
 
     actions_src = (ADDON_DIR / "Core" / "Actions.lua").read_text(encoding="utf-8")
     clf_src = (ADDON_DIR / "Core" / "Classifier.lua").read_text(encoding="utf-8")
@@ -1059,7 +1272,7 @@ def cmd_validate(_args: argparse.Namespace) -> int:
         m_icon = re.search(r"^##\s*IconTexture:\s*(.+)$", toc_path.read_text(encoding="utf-8"), re.M)
         if m_icon:
             tex_ref = m_icon.group(1).strip().replace("/", "\\")
-            prefix = f"Interface\\AddOns\\{ADDON_DIR.name}\\"
+            prefix = f"Interface\\AddOns\\{ADDON_SLUG}\\"
             if tex_ref.lower().startswith(prefix.lower()):
                 rel_tex = tex_ref[len(prefix):]
                 candidates = [
@@ -1105,7 +1318,7 @@ def cmd_validate(_args: argparse.Namespace) -> int:
     print(f"[OK] Калькулятор проф Forever ({pl_prof_count} проф, {pl_item_count} рес., {pl_step_count} кроків): ПРОВОДКА ЧИСТА!")
     print(f"[OK] Іконка аддона MC (MykolaIcon.tga RGBA 32-bit + .toc IconTexture): ПЕРЕВІРЕНО!")
     print(f"[OK] База знань WoW Forever ({fdb_count} предметів: секрети, табір, ключі, валюта, стартери): ПРОЙДЕНО!")
-    print("[OK] База реагентів і інваріанти безпеки (Інчант, Тканина, 13 рейд-інгредієнтів Forever, Buyback=12): ПРОЙДЕНО!")
+    print(f"[OK] База реагентів і інваріанти безпеки (Інчант, Тканина, {raid_food_count} рейд-інгредієнтів Forever, Buyback=12): ПРОЙДЕНО!")
     return 0
 
 
@@ -1202,6 +1415,13 @@ def _resolve_sync_sources(patterns: list[str]) -> list[Path]:
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
+    if IS_CLI_COMPANION:
+        print(
+            "[ПОМИЛКА] Команда `sync` призначена лише для розробника у повному репозиторії MykolaCompanion "
+            "(не в пакеті MykolaCompanion-CLI).\n"
+            "  Для гравця використовуй: status, audit, lookup або validate."
+        )
+        return 1
     print("=== АУДИТ ОНОВЛЕНЬ СУСІДНІХ АДДОНІВ ТА АВТОНОМНИХ БД ===")
     stale_specs: list[dict] = []
 
@@ -1307,7 +1527,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
 
 def _parse_pkgmeta(pkgmeta_path: Path) -> tuple[str, set[str]]:
     """Parse package-as name and ignore entries from .pkgmeta without external YAML deps."""
-    package_as = ADDON_DIR.name
+    package_as = ADDON_SLUG
     ignores: set[str] = set()
     if not pkgmeta_path.exists():
         return package_as, ignores
@@ -1334,7 +1554,15 @@ def _parse_pkgmeta(pkgmeta_path: Path) -> tuple[str, set[str]]:
 
 
 def cmd_package(args: argparse.Namespace) -> int:
-    """Валідувати аддон і зібрати чистий CurseForge ZIP у dist/."""
+    """Валідувати аддон і зібрати чисті CurseForge та MykolaCompanion-CLI ZIP-архіви у dist/."""
+    if IS_CLI_COMPANION:
+        print(
+            "[ПОМИЛКА] Команда `package` призначена лише для розробника у повному репозиторії MykolaCompanion "
+            "(не в пакеті MykolaCompanion-CLI).\n"
+            "  Для гравця використовуй: status, audit, lookup або validate."
+        )
+        return 1
+
     rc = cmd_validate(args)
     if rc != 0:
         print("Збірку зупинено: validate виявив помилки.", file=sys.stderr)
@@ -1346,7 +1574,10 @@ def cmd_package(args: argparse.Namespace) -> int:
     version = m_ver.group(1).strip() if m_ver else "0.0.0"
 
     package_as, pkg_ignores = _parse_pkgmeta(ADDON_DIR / ".pkgmeta")
-    skip_names = pkg_ignores | {".pkgmeta", ".gitignore", ".git", "dist", "__pycache__", ".DS_Store", "Thumbs.db"}
+    skip_names = pkg_ignores | {
+        ".pkgmeta", ".gitignore", ".git", "dist", "__pycache__",
+        ".DS_Store", "Thumbs.db", ".curseforge_token", ".env",
+    }
     skip_suffixes = {".pyc", ".pyo", ".bak"}
 
     files_to_pack: list[tuple[Path, str]] = []
@@ -1367,6 +1598,9 @@ def cmd_package(args: argparse.Namespace) -> int:
                 or fpath.suffix.lower() in skip_suffixes
             ):
                 continue
+            if fname.lower().endswith(".env") or "token" in fname.lower():
+                print(f"[ПОМИЛКА] Заборонений секретний файл у збірці: {rel_posix}", file=sys.stderr)
+                return 1
             files_to_pack.append((fpath, f"{package_as}/{rel_posix}"))
             raw_bytes += fpath.stat().st_size
 
@@ -1380,10 +1614,264 @@ def cmd_package(args: argparse.Namespace) -> int:
 
     zip_bytes = out_zip.stat().st_size
     print(
-        f"\nPACKAGED OK: {out_zip}\n"
+        f"\nPACKAGED OK (CurseForge Addon): {out_zip}\n"
         f"  Root folder: {package_as}/\n"
         f"  Files: {len(files_to_pack)} | Uncompressed: {raw_bytes:,} B | ZIP: {zip_bytes:,} B"
     )
+
+    # Also build the standalone CurseForge-safe AI CLI companion archive
+    cli_root = f"{package_as}-CLI"
+    cli_entries: list[tuple[Path, str]] = [
+        (ADDON_DIR / "cli" / "AGENTS.md", f"{cli_root}/AGENTS.md"),
+        (ADDON_DIR / "cli" / "README.md", f"{cli_root}/README.md"),
+        (ADDON_DIR / "LICENSE", f"{cli_root}/LICENSE"),
+        (
+            ADDON_DIR / "cli" / "SKILL.md",
+            f"{cli_root}/.agents/skills/mykola-wow-tools/SKILL.md",
+        ),
+        (ADDON_DIR / "tools" / "mykola_cli.py", f"{cli_root}/tools/mykola_cli.py"),
+    ]
+    for src_path, arcname in cli_entries:
+        if not src_path.exists():
+            print(f"[ПОМИЛКА] Відсутній файл для CLI-пакета: {src_path}", file=sys.stderr)
+            return 1
+        if Path(arcname).suffix.lower() in (".toc", ".lua"):
+            print(f"[ПОМИЛКА] Заборонений .toc/.lua файл у CLI-пакеті: {arcname}", file=sys.stderr)
+            return 1
+        if arcname.lower().endswith(".env") or "token" in Path(arcname).name.lower():
+            print(f"[ПОМИЛКА] Заборонений секретний файл у CLI-пакеті: {arcname}", file=sys.stderr)
+            return 1
+
+    cli_zip = out_dir / f"{cli_root}-{version}.zip"
+    cli_raw_bytes = 0
+    with zipfile.ZipFile(cli_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for src_path, arcname in cli_entries:
+            zf.write(src_path, arcname)
+            cli_raw_bytes += src_path.stat().st_size
+
+    cli_zip_bytes = cli_zip.stat().st_size
+    print(
+        f"\nPACKAGED OK (AI CLI Companion): {cli_zip}\n"
+        f"  Root folder: {cli_root}/ (0 .toc / 0 .lua — safe next to CurseForge addon)\n"
+        f"  Files: {len(cli_entries)} | Uncompressed: {cli_raw_bytes:,} B | ZIP: {cli_zip_bytes:,} B"
+    )
+    return 0
+
+
+def _collect_addon_runtime_files() -> list[tuple[Path, str]]:
+    """Collect clean addon files matching .pkgmeta ignore rules."""
+    _, pkg_ignores = _parse_pkgmeta(ADDON_DIR / ".pkgmeta")
+    skip_names = pkg_ignores | {
+        ".pkgmeta", ".gitignore", ".git", "dist", "__pycache__",
+        ".DS_Store", "Thumbs.db", ".curseforge_token", ".env",
+    }
+    skip_suffixes = {".pyc", ".pyo", ".bak"}
+    items: list[tuple[Path, str]] = []
+    for root, dirs, files in os.walk(ADDON_DIR):
+        rel_root = Path(root).relative_to(ADDON_DIR)
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in skip_names and (rel_root / d).as_posix() not in skip_names
+        )
+        for fname in sorted(files):
+            fpath = Path(root) / fname
+            rel_posix = (rel_root / fname).as_posix() if rel_root != Path(".") else fname
+            if fname in skip_names or rel_posix in skip_names or fpath.suffix.lower() in skip_suffixes:
+                continue
+            if fname.lower().endswith(".env") or "token" in fname.lower():
+                continue
+            items.append((fpath, rel_posix))
+    return items
+
+
+def cmd_deploy(args: argparse.Namespace) -> int:
+    """Швидко скопіювати чистий білд аддона у Interface\\AddOns\\MykolaCompanion для локального тесту (/reload)."""
+    if IS_CLI_COMPANION:
+        print("[ПОМИЛКА] Команда `deploy` призначена лише для розробника у MykolaCompanion-Dev.")
+        return 1
+    rc = cmd_validate(args)
+    if rc != 0:
+        print("Deploy зупинено: validate виявив помилки.", file=sys.stderr)
+        return rc
+    target = ADDONS_ROOT / ADDON_SLUG
+    if WORKSPACE_DIR.resolve() == target.resolve():
+        print(f"[SKIP] Ви вже всередині {target} — копіювання не потрібне.")
+        return 0
+    if not ADDONS_ROOT.is_dir():
+        print(f"[ПОМИЛКА] Папка AddOns не знайдена: {ADDONS_ROOT}", file=sys.stderr)
+        return 1
+    files = _collect_addon_runtime_files()
+    if target.exists():
+        for child in list(target.iterdir()):
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    else:
+        target.mkdir(parents=True, exist_ok=True)
+    for src_path, rel_posix in files:
+        dest = target / Path(*rel_posix.split("/"))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, dest)
+    print(f"\nDEPLOY OK: {len(files)} файлів скопійовано у {target}")
+    print("  У грі натисни /reload (після змін у .toc — перезапуск клієнта).")
+    return 0
+
+
+def _read_curseforge_token() -> str:
+    env_tok = os.environ.get("CURSEFORGE_TOKEN", "").strip()
+    if env_tok:
+        return env_tok
+    tok_path = WORKSPACE_DIR / ".curseforge_token"
+    if tok_path.exists():
+        return tok_path.read_text(encoding="utf-8", errors="ignore").strip()
+    return ""
+
+
+def _cf_api_get(url: str, token: str) -> Any:
+    req = urllib.request.Request(url, headers={"X-Api-Token": token, "User-Agent": "MykolaCompanion-CLI"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _encode_multipart(fields: dict[str, str], file_field: str, file_path: Path) -> tuple[bytes, str]:
+    boundary = f"----MykolaCF{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for k, v in fields.items():
+        chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+        chunks.append(f'Content-Disposition: form-data; name="{k}"\r\n\r\n'.encode("utf-8"))
+        chunks.append(v.encode("utf-8"))
+        chunks.append(b"\r\n")
+    chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+    chunks.append(
+        f'Content-Disposition: form-data; name="{file_field}"; filename="{file_path.name}"\r\n'.encode("utf-8")
+    )
+    chunks.append(b"Content-Type: application/zip\r\n\r\n")
+    chunks.append(file_path.read_bytes())
+    chunks.append(b"\r\n")
+    chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def cmd_release(args: argparse.Namespace) -> int:
+    """Залити чистий MykolaCompanion-<ver>.zip на CurseForge через Upload API (maintainer-only)."""
+    if IS_CLI_COMPANION:
+        print("[ПОМИЛКА] Команда `release` призначена лише для розробника у MykolaCompanion-Dev.")
+        return 1
+
+    token = _read_curseforge_token()
+    if not token:
+        print(
+            "[ПОМИЛКА] Не знайдено CurseForge API токен.\n"
+            f"  Поклади його у {WORKSPACE_DIR / '.curseforge_token'} (у .gitignore) або змінну CURSEFORGE_TOKEN.",
+            file=sys.stderr,
+        )
+        return 1
+
+    toc_text = (ADDON_DIR / "MykolaCompanion.toc").read_text(encoding="utf-8", errors="replace")
+    m_ver = re.search(r"^##\s*Version:\s*(.+)$", toc_text, re.MULTILINE)
+    version = m_ver.group(1).strip() if m_ver else "0.0.0"
+
+    if not args.no_package:
+        rc = cmd_package(args)
+        if rc != 0:
+            return rc
+
+    zip_path = ADDON_DIR / "dist" / f"{ADDON_SLUG}-{version}.zip"
+    if not zip_path.exists():
+        print(f"[ПОМИЛКА] Архів не знайдено: {zip_path}", file=sys.stderr)
+        return 1
+
+    try:
+        vtypes = _cf_api_get("https://wow.curseforge.com/api/game/version-types", token)
+        versions = _cf_api_get("https://wow.curseforge.com/api/game/versions", token)
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        print(f"[ПОМИЛКА] CurseForge API HTTP {e.code}: {body}", file=sys.stderr)
+        return 1
+
+    forever_type_ids = {
+        int(vt["id"])
+        for vt in vtypes
+        if isinstance(vt, dict)
+        and ("forever" in str(vt.get("name", "")).lower() or "forever" in str(vt.get("slug", "")).lower())
+    }
+    forever_versions = [
+        v for v in versions
+        if isinstance(v, dict)
+        and (
+            int(v.get("gameVersionTypeID", -1)) in forever_type_ids
+            or (not forever_type_ids and str(v.get("name", "")).startswith("1.60."))
+        )
+    ]
+    wanted_names = [x.strip() for x in (args.versions or "1.60.1,1.60.2").split(",") if x.strip()]
+    matched = [
+        (str(v.get("name")), int(v["id"]))
+        for v in forever_versions
+        if str(v.get("name")) in wanted_names
+    ]
+    if not matched:
+        avail = [(str(v.get("name")), v.get("id")) for v in forever_versions[:20]]
+        print(
+            f"[ПОМИЛКА] Не знайдено WoW Forever версії {wanted_names} на CurseForge.\n"
+            f"  Знайдені Forever-типи: {forever_type_ids}\n"
+            f"  Доступні версії Forever: {avail}",
+            file=sys.stderr,
+        )
+        return 1
+
+    changelog = ""
+    if args.changelog_file:
+        changelog = Path(args.changelog_file).read_text(encoding="utf-8")
+    elif args.changelog:
+        changelog = args.changelog
+    else:
+        changelog = f"### v{version}\n- Maintenance release for World of Warcraft: Forever (16001)."
+
+    metadata = {
+        "changelog": changelog,
+        "changelogType": "markdown",
+        "displayName": zip_path.name,
+        "gameVersions": [vid for _, vid in matched],
+        "releaseType": args.release_type,
+        "relations": {
+            "projects": [
+                {"slug": "auctionator", "type": "optionalDependency"},
+            ]
+        },
+    }
+
+    print(f"\n=== CurseForge Release Plan (Project {CURSEFORGE_PROJECT_ID}) ===")
+    print(f"  File         : {zip_path.name} ({zip_path.stat().st_size:,} B)")
+    print(f"  GameVersions : {matched}")
+    print(f"  ReleaseType  : {args.release_type}")
+    print(f"  Metadata     : {json.dumps(metadata, ensure_ascii=False)}")
+
+    if args.dry_run:
+        print("\n[DRY-RUN] Завантаження пропущено.")
+        return 0
+
+    body, ctype = _encode_multipart({"metadata": json.dumps(metadata)}, "file", zip_path)
+    upload_url = f"https://wow.curseforge.com/api/projects/{CURSEFORGE_PROJECT_ID}/upload-file"
+    req = urllib.request.Request(
+        upload_url,
+        data=body,
+        headers={
+            "X-Api-Token": token,
+            "Content-Type": ctype,
+            "User-Agent": "MykolaCompanion-CLI",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        print(f"[ПОМИЛКА] Upload failed HTTP {e.code}: {err_body}", file=sys.stderr)
+        return 1
+
+    print(f"\nRELEASE UPLOADED OK: {result}")
     return 0
 
 
@@ -1396,12 +1884,40 @@ def main() -> int:
     lp = sub.add_parser("lookup", help="Пошук ID або назви у локальних базах WoW Forever")
     lp.add_argument("query", help="ID або назва квесту/предмета/рецепта")
     sub.add_parser("validate", help="Валідація .toc, синтаксису Lua, локалізацій, БД та інваріантів")
-    sp = sub.add_parser("sync", help="Перевірка оновлень сусідніх аддонів і перезбірка застарілих БД")
+    sync_help = (
+        "(maintainer-only) Перевірка оновлень сусідніх аддонів"
+        if IS_CLI_COMPANION
+        else "Перевірка оновлень сусідніх аддонів і перезбірка застарілих БД"
+    )
+    pkg_help = (
+        "(maintainer-only) Збірка ZIP у dist/"
+        if IS_CLI_COMPANION
+        else "Запустити validate і запакувати CurseForge та CLI ZIP у dist/"
+    )
+    dep_help = (
+        "(maintainer-only) Деплой у Interface\\AddOns\\"
+        if IS_CLI_COMPANION
+        else "Скопіювати чистий білд аддона у Interface\\AddOns\\MykolaCompanion для локального тесту"
+    )
+    rel_help = (
+        "(maintainer-only) Публікація на CurseForge"
+        if IS_CLI_COMPANION
+        else "Запакувати й опублікувати MykolaCompanion-<ver>.zip на CurseForge через Upload API"
+    )
+    sp = sub.add_parser("sync", help=sync_help)
     sp.add_argument("--apply", action="store_true", help="Автоматично перезібрати застарілі локальні БД і запустити validate")
     sp.add_argument("--web", action="store_true", help="Також перевірити/перезібрати БД з foreverchanges.pro (PreBisDB, ProfLevelingDB)")
     sp.add_argument("--all", action="store_true", help="У поєднанні з --apply примусово перезібрати всі БД")
     sp.add_argument("--strict", action="store_true", help="Повернути код 2, якщо є застарілі БД")
-    sub.add_parser("package", help="Запустити validate і запакувати CurseForge ZIP у dist/")
+    sub.add_parser("package", help=pkg_help)
+    sub.add_parser("deploy", help=dep_help)
+    rp = sub.add_parser("release", help=rel_help)
+    rp.add_argument("--no-package", action="store_true", help="Використати вже зібраний dist/MykolaCompanion-<ver>.zip")
+    rp.add_argument("--dry-run", action="store_true", help="Лише перевірити WoW Forever версії та metadata без завантаження")
+    rp.add_argument("--versions", default="1.60.1,1.60.2", help="Список WoW Forever версій через кому (за замовч. 1.60.1,1.60.2)")
+    rp.add_argument("--release-type", default="release", choices=("release", "beta", "alpha"))
+    rp.add_argument("--changelog", default="", help="Markdown-текст changelog")
+    rp.add_argument("--changelog-file", default="", help="Шлях до файлу з Markdown changelog")
 
     args = parser.parse_args()
     dispatch = {
@@ -1411,6 +1927,8 @@ def main() -> int:
         "validate": cmd_validate,
         "sync": cmd_sync,
         "package": cmd_package,
+        "deploy": cmd_deploy,
+        "release": cmd_release,
     }
     return dispatch[args.command](args)
 

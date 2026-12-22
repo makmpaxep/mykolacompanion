@@ -10,9 +10,12 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mykola_cli as cli
+
 TOOLS_DIR = Path(__file__).resolve().parent
 ADDON_DIR = TOOLS_DIR.parent
-MEALBOOK_PATH = ADDON_DIR.parent / "Mealbook" / "Recipes_Forever.lua"
+MEALBOOK_PATH = cli.ADDONS_ROOT / "Mealbook" / "Recipes_Forever.lua"
 
 
 # Unobtainable Season of Discovery (P6 AQ / P8 New Avalon) & unimplemented Mealbook entries

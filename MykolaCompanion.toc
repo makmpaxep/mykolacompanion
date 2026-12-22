@@ -2,13 +2,14 @@
 ## Title: |cff00ccffMykola Companion|r
 ## Notes: Forever Classic+ QoL Suite: Reagent Sorter, Forever Encyclopedia, Quest Tails, Route Planner, Bar Rank Guard, Talent Builds, Pre-Raid & P1 BiS, Profs Calc & AI Bridge
 ## Author: Mykola
-## Version: 5.1.0
+## Version: 5.1.1
 ## IconTexture: Interface\AddOns\MykolaCompanion\Media\Textures\MykolaIcon
 ## OptionalDeps: Auctionator, Mealbook, OpenXP
 ## SavedVariables: MykolaDebugData, MykolaAccountData
 ## SavedVariablesPerCharacter: MykolaCharacterData
 ## X-License: All Rights Reserved
 ## X-Category: Inventory
+## X-Curse-Project-ID: 1893799
 
 Init.lua
 Locale\enUS.lua

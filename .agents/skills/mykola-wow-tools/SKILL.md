@@ -10,7 +10,9 @@ description: >-
 # 🛠️ Інструменти та бази даних WoW Forever для Колі
 
 ## 1. Основні CLI-команди (`tools/`)
-Усі скрипти живуть у `MykolaCompanion\tools\` (вирізаються при релізі через `.pkgmeta`):
+Скрипт `tools/mykola_cli.py` працює в обох режимах:
+* **У `Interface\AddOns\MykolaCompanion-CLI\` (пакет для гравців поруч із CurseForge-аддоном):** доступні `status`, `audit`, `lookup`, `validate` (читає бази з `..\MykolaCompanion\Data\` і сейви з `..\..\..\WTF\`, **0 `.toc`/`.lua` файлів** всередині — безпечно для автооновлень CurseForge App).
+* **У `Interface\AddOns\MykolaCompanion\` (повний GitHub-репозиторій розробника):** додатково містить `sync`, `package` і генератори `tools/build_*_db.py` (вирізаються з CurseForge ZIP через `.pkgmeta`).
 
 * **Свіжий статус активного персонажа** (автоматично шукає найсвіжіший `WTF\Account\...\MykolaCompanion.lua`, виводить рівень, XP, професії, таланти `v2`, білд-план, шмот, застарілі скіли на барах і квести з лімітом **40**):
   ```powershell
@@ -20,15 +22,15 @@ description: >-
   ```powershell
   python tools/mykola_cli.py audit
   ```
-* **Наскрізний пошук по базах WoW Forever** (`CookingDB`, `ProfessionsDB`, `RecipesDB`, `TalentBuildsDB`, `Mealbook`, **російські таблиці `SpokenQuestsAudioShared_ruRU`**, `DonData` [включно зі `Spawns.lua`], усі `Camelot/*.lua` і `ForeverDungeonJournal`):
+* **Наскрізний пошук по базах WoW Forever** (`..\MykolaCompanion\Data\` — `CookingDB`, `ProfessionsDB`, `RecipesDB`, `TalentBuildsDB`, `PreBisDB`, `ProfLevelingDB`, `ForeverItemsDB`, `QuestItemsDB`, `QuestRouteDB`, `WaylaidCratesDB`; плюс опційні сусідні аддони `Mealbook`, **російські таблиці `SpokenQuestsAudioShared_ruRU`**, `DonData` [включно зі `Spawns.lua`], `Camelot/*.lua` і `ForeverDungeonJournal`):
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`973`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`973`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
-* **Збірка релізного архіву CurseForge** (проганяє `validate` і пакує чистий ZIP у `dist/`):
+* **Збірка релізних архівів (maintainer-only, у dev-репо):** проганяє `validate` і пакує чистий CurseForge ZIP `dist/MykolaCompanion-<ver>.zip` та пакет `dist/MykolaCompanion-CLI-<ver>.zip`:
   ```powershell
   python tools/mykola_cli.py package
   ```
@@ -77,7 +79,7 @@ description: >-
 * **`..\Questdon\` та `..\DonMap\` / `..\OpenMap\`**:
   * Логіка пінів, квест-лінії та карти підземель/печер Forever (`..\OpenMap\Data\Forever\{CaveMinimap.lua, Places.lua, FlightData.lua}` і `..\DonData\Data\Services.lua`).
   * **Нові маршрути й данжі WoW Forever (завжди перевіряй у `Places.lua` / `FlightData.lua`, не вигадуй ванільну логістику!):**
-    * **Кораблі:** `Powderfuse Port (Лесоречье) ↔ Steamwheedle Port (Танаріс)` (прямий рейс!), `Stormwind ↔ Auberdine`, трикутник `Menethil → Southshore → Auberdine`, а також `Menethil ↔ Theramore`, `Booty Bay ↔ Ratchet`, `Feathermoon ↔ Feralas`.
+    * **Кораблі:** `Powderfuse Port (Лесоречье) ↔ Steamwheedle Port (Танаріс)` (прямий рейс!), `Stormwind ↔ Auberdine`, трикутник `Menethil → Southshore → Auberdine`, а також `Menethil ↔ Theramore`, `Booty Bay ↔ Ratchet`, `Feathermoon ↔ Forgotten Coast`.
     * **Повітряні кораблі (`airship`):** `Alterac ↔ Zephras Isle`, `Mulgore ↔ Zephras Isle` (+ дирижаблі Орди `Grom'gol / Orgrimmar / Undercity`).
     * **Нові польоти:** `Farholde Keep` (A) / `Rog'mar` (H) у Лесоріччі та `Tainted Foothills` / `Summit of Eternity` у Гіжалі.
     * **Кастомні данжі Forever:** *The Hall of Thanes* (13–20), *Ruins of Lordaeron* (15–22), *Excavation Site: Wetlands* (26–33), *City of Dalaran* (28–35), *The Drowned City* (35–42), *Krol'dok Stronghold* (40–47), *Alcaz Prison* (48–55), *Blackmaw Hold* (55–60), *Shaper's Terrace* (58–60).
@@ -103,7 +105,7 @@ description: >-
 ---
 
 ## 4. Залізні інваріанти безпеки аддона
-1. **Рейд-їжа Forever 250–300+ (`raidFood = true`):** `12184`, `6362`, `4603`, `12202`, `12203`, `3712`, `3404`, `3730`, `5471`, `12223`, `12207`, `7974`, `12037` — ЗАВЖДИ захищені.
+1. **Рейд-їжа Forever (`raidFood = true`, 20 предметів у `CookingDB.lua`):** `12184`, `12202`, `12203`, `3712`, `3404`, `3730`, `5471`, `12223`, `7974`, `13755`, `13756`, `13759`, `13760`, `13888`, `13889`, `13893`, `18255`, `20424`, `21024`, `249796` — ЗАВЖДИ захищені (плюс класові/feast інгредієнти з `maxGrey >= 250`).
 2. **Інчант / Тканина / Цінні ресурси:** Жодних `ENCHANTING_DB` (окрім `247786` при скілі >= 100), `TAILORING_CLOTH_DB`, `PROTECTED_CRAFT_MATS` або `ALWAYS_AUCTION_DB` не можна класифікувати як `VENDOR`.
 3. **Квестові речі, хвости й `QuestEngine.lua`:** квестові предмети (`classID == 12`) і речі з `sellPrice == 0` ніколи не продаються вендору, навіть через ручний override; ключі (`classID == 13` або `ключ`/`key`), багаторазові T0.5/призовні інструменти (`REUSABLE_QUEST_TOOLS`: `22115`, `21986`, `22056`), повторювані квести (`qm.rep`), активні квести в журналі, реагенти проф і їжа ніколи не потрапляють у `TAILS`.
 4. **Buyback-ліміт:** максимум `12` позицій за клік (`Actions.lua`), односторонні перекладання (без свопів) і розділені `Bag 5` (`ReagentBag`) та Банк (`Init.lua`).

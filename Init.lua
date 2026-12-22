@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION    = "5.1.0"
+ns.VERSION    = "5.1.1"
 
 ns.SKILL = {
     COOKING        = 185,
