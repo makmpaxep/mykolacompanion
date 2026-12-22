@@ -2,7 +2,7 @@
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `968` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `973` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 

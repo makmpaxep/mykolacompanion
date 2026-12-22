@@ -366,7 +366,7 @@ function ns.GetRouteZoneDisplayName(mapID)
             return info.name
         end
     end
-    return zr and (zr.ru or zr.en) or ("Zone #" .. tostring(mapID))
+    return zr and ((lang == "en" and (zr.en or zr.ru)) or zr.uk or zr.ru or zr.en) or ("Zone #" .. tostring(mapID))
 end
 
 local function GetNpcDisplayName(npcID)

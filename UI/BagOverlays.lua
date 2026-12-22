@@ -1298,14 +1298,20 @@ local function AppendForeverTooltip(tooltip, itemID)
             end
             if fi.req and fi.req > 0 then
                 local reqQty = tonumber(fi.qty) or 1
-                local reqName = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(fi.req))
-                    or (GetItemInfo and GetItemInfo(fi.req))
+                local clientLoc = GetLocale and GetLocale() or "enUS"
+                local enFallback = (fi.en or ""):gsub("^Craftsman's Writ:%s*", ""):gsub("%s*%[.-%]%s*$", "")
+                local reqName
+                if lang == "en" and clientLoc ~= "enUS" and clientLoc ~= "enGB" and enFallback ~= "" then
+                    reqName = enFallback
+                else
+                    reqName = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(fi.req))
+                        or (GetItemInfo and GetItemInfo(fi.req))
+                end
                 if not reqName or reqName == "" then
                     if C_Item and C_Item.RequestLoadItemDataByID then
                         pcall(C_Item.RequestLoadItemDataByID, fi.req)
                     end
-                    local fallback = (fi.en or ""):gsub("^Craftsman's Writ:%s*", ""):gsub("%s*%[.-%]%s*$", "")
-                    reqName = (fallback ~= "") and fallback or ("#" .. tostring(fi.req))
+                    reqName = (enFallback ~= "") and enFallback or ("#" .. tostring(fi.req))
                 end
                 local unitAH = ns.GetLiveAHPrice and ns.GetLiveAHPrice(fi.req) or nil
                 local haveQty = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(fi.req, true))

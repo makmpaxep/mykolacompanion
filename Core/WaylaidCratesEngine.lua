@@ -315,22 +315,22 @@ function ns.BuildWaylaidCrateShoppingText(report)
     if not sel then return "" end
     local best = sel.bestOpt
     local lines = {}
-    table.insert(lines, string.format("### %s (+%d) x%d = +%d Favor", sel.name, sel.favor, sel.cratesNeeded, sel.planFavor))
+    table.insert(lines, ns.L("CRATES_TXT_HDR", sel.name, sel.favor, sel.cratesNeeded, sel.planFavor))
     if sel.hasFullPrice then
-        table.insert(lines, string.format("Cost/Favor: %s | Total: %s",
+        table.insert(lines, ns.L("CRATES_TXT_COST",
             ns.FormatMoneyPlain(sel.perFavor), ns.FormatMoneyPlain(sel.planCopper)))
     end
-    table.insert(lines, string.format("- Crate: %s (#%d) — need %d, have %d, buy %d (%s)",
+    table.insert(lines, ns.L("CRATES_TXT_CRATE",
         sel.name, sel.id, sel.cratesNeeded, sel.crateOwned or 0, sel.buyCrates,
         sel.hasCratePrice and ns.FormatMoneyPlain(sel.buyCrates * sel.cratePrice) or "?"))
     if best then
-        table.insert(lines, string.format("- Best mat: %s (#%d) — need %d, have %d, buy %d (%s)",
+        table.insert(lines, ns.L("CRATES_TXT_MAT",
             best.name, best.id, sel.needMats, best.haveQty or 0, sel.buyMats,
             best.hasPrice and ns.FormatMoneyPlain(sel.buyMats * best.unitCopper) or "?"))
     end
-    if report.turnIn then
-        local ti = report.turnIn
-        table.insert(lines, string.format("Turn-in: %s, %s [%.1f, %.1f]", ti.npc, ti.zone, ti.x, ti.y))
+    local ti = (ns.GetWaylaidTurnInInfo and ns.GetWaylaidTurnInInfo()) or report.turnIn
+    if ti then
+        table.insert(lines, ns.L("CRATES_TXT_TURNIN", ti.npc, ti.zone, ti.x, ti.y))
     end
     return table.concat(lines, "\n")
 end

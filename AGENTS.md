@@ -104,6 +104,6 @@ python tools/build_prof_calc_db.py
    * Merchant selling in `Core/Actions.lua` is hard-capped at **`12` slots per click** (`ns.BUYBACK_LIMIT = 12`).
    * Bank transfers are strictly one-way into verified empty slots (never swap).
 4. **Locale & Build Parity:**
-   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`968`** keys).
+   * Keep `Locale/enUS.lua`, `Locale/ukUA.lua`, and `Locale/ruRU.lua` 100% key-synchronized (**`973`** keys).
    * Every preset in `Data/TalentBuildsDB.lua` must use valid `FOREVER_CLASS_NODES` IDs, stay within `maxByNode`, sum to `51` points matching `split`, and sync `order` steps.
 5. **Clean Client Root:** All addon files, docs, and CLI tools live strictly inside `Interface\AddOns\MykolaCompanion\`. Never modify files outside `MykolaCompanion\` unless explicitly instructed.

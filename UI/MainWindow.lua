@@ -1335,9 +1335,11 @@ local function ApplyLocaleAndHeader()
             ns.SetButtonVariant(f.btnProfSubCrates, isCrates and "ACTIVE" or "DEFAULT")
         end
         if f.profsSubHint then
-            if isCrates and cratesReport and cratesReport.turnIn then
-                local ti = cratesReport.turnIn
-                f.profsSubHint:SetText("|cff9ec4de" .. ns.L("CRATES_SUB_HINT", ti.npc, ti.zone, ti.x, ti.y) .. "|r")
+            if isCrates then
+                local ti = (ns.GetWaylaidTurnInInfo and ns.GetWaylaidTurnInInfo()) or (cratesReport and cratesReport.turnIn)
+                if ti then
+                    f.profsSubHint:SetText("|cff9ec4de" .. ns.L("CRATES_SUB_HINT", ti.npc, ti.zone, ti.x, ti.y) .. "|r")
+                end
             else
                 local aucOk = ns.IsAuctionatorReady and ns.IsAuctionatorReady()
                 f.profsSubHint:SetText(aucOk and ("|cff44ee66" .. ns.L("PROFS_AUC_OK_SHORT") .. "|r") or ("|cffffaa33" .. ns.L("PROFS_AUC_OFF_SHORT") .. "|r"))
