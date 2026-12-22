@@ -24,7 +24,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор аддона** (`.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`963`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор аддона** (`.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборона квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`968`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
@@ -37,7 +37,7 @@ description: >-
   python tools/mykola_cli.py sync
   python tools/mykola_cli.py sync --apply --web
   ```
-* **Перегенерація `Data/RecipesDB.lua` (`478` `REAGENT_SKILLS` + `48` філерів + `174` `FOOD_EFFECTS` + `FOOD_SKILL`)** із `AtlasLootClassic`, `Mealbook` і `ForeverFishing`:
+* **Перегенерація `Data/RecipesDB.lua` (`475` `REAGENT_SKILLS` + `48` філерів + `166` `FOOD_EFFECTS` + `FOOD_SKILL`)** із `AtlasLootClassic`, `Mealbook` (`123` живих рецепти, 9 SoD виключено) і `ForeverFishing`:
   ```powershell
   python tools/build_recipes_db.py
   ```
@@ -83,7 +83,7 @@ description: >-
     * **Кастомні данжі Forever:** *The Hall of Thanes* (13–20), *Ruins of Lordaeron* (15–22), *Excavation Site: Wetlands* (26–33), *City of Dalaran* (28–35), *The Drowned City* (35–42), *Krol'dok Stronghold* (40–47), *Alcaz Prison* (48–55), *Blackmaw Hold* (55–60), *Shaper's Terrace* (58–60).
   * Пам'ятай: `Questdon` показує `[X, Y]` у площині без висоти — підземні НПС (підвали/печери) та мобільні ескорт-НПС (примітка `Доступно: только по данным, не подтверждено`) часто фізично знаходяться під поверхнею або тимчасово на маршруті ескорту.
 * **`..\OpenXP\`** — гайди 1–60 (автор уже переклав їх російською; `MykolaCompanion` використовує лише `OpenXPCharDB` для імпорту відкритих польотів у `RouteEngine.lua` та `OpenXP_ruRU\Names.lua` під час збірки `build_route_db.py`).
-* **`..\Mealbook\Recipes_Forever.lua`** — еталон усіх **132 рецептів** кулінарії WoW Forever (learn/yellow/grey + 113 інгредієнтів).
+* **`..\Mealbook\Recipes_Forever.lua`** — база кулінарії WoW Forever (**`123` живих рецепти**, 9 неіснуючих SoD-записів відфільтровано в `build_recipes_db.py`).
 * **`..\WhatsTraining\Crafting\Recipes\Camelot\`** — кастомні рецепти Forever для Enchanting, Tailoring, Alchemy, Blacksmithing, Engineering, Mining, Leatherworking, FirstAid (а також класові скіли/ранги у `..\WhatsTraining\`).
 * **`..\Leveldon\` та `..\Leveldon_*\`** — маршрути 1–60 по локаціях і підказки проходів у печери.
 * **`..\ForeverDungeonJournal\`** — данжеві квести, пререквізити, лут босів, входи.

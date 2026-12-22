@@ -397,10 +397,14 @@ local function GetHearthstoneBindPos()
     local getCD = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
     if getCD then
         local ok, startT, dur = pcall(getCD, HEARTH_ITEM_ID)
-        if ok and type(startT) == "number" and type(dur) == "number" and startT > 0 and dur > 1.5 then
-            local left = (startT + dur) - (GetTime and GetTime() or 0)
-            if left > 30 then
-                ready = false
+        if ok and not (ns.IsSecretValue and (ns.IsSecretValue(startT) or ns.IsSecretValue(dur)))
+            and type(startT) == "number" and type(dur) == "number" and startT > 0 and dur > 1.5 then
+            local nowGt = GetTime and GetTime() or 0
+            if not (ns.IsSecretValue and ns.IsSecretValue(nowGt)) then
+                local left = (startT + dur) - nowGt
+                if left > 30 then
+                    ready = false
+                end
             end
         end
     end

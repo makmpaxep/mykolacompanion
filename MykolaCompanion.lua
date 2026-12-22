@@ -352,21 +352,25 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     end
 
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
-        if arg1 == "player" and (not (InCombatLockdown and InCombatLockdown())) then
-            if ns.IsTrackedCraftCdSpell and ns.IsTrackedCraftCdSpell(arg3) then
-                ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+        if not (ns.IsSecretValue and (ns.IsSecretValue(arg1) or ns.IsSecretValue(arg3))) then
+            if arg1 == "player" and (not (InCombatLockdown and InCombatLockdown())) then
+                if ns.IsTrackedCraftCdSpell and ns.IsTrackedCraftCdSpell(arg3) then
+                    ns.ScheduleLockoutScan(0.60, "SPELLCAST")
+                end
             end
         end
         return
     end
 
     if event == "CHAT_MSG_LOOT" or event == "CHAT_MSG_CURRENCY" then
-        if type(arg1) == "string" and (arg1:find("item:226404", 1, true) or arg1:find("currency:3469", 1, true)) then
-            if ns.RecordUndermineReal then
-                ns.RecordUndermineReal(arg1)
-            end
-            if ns.IsMainWindowShown and ns.IsMainWindowShown() then
-                ns.RefreshUI()
+        if not (ns.IsSecretValue and ns.IsSecretValue(arg1)) then
+            if type(arg1) == "string" and (arg1:find("item:226404", 1, true) or arg1:find("currency:3469", 1, true)) then
+                if ns.RecordUndermineReal then
+                    ns.RecordUndermineReal(arg1)
+                end
+                if ns.IsMainWindowShown and ns.IsMainWindowShown() then
+                    ns.RefreshUI()
+                end
             end
         end
         return
@@ -418,7 +422,8 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
             ns.InvalidateQuestCache()
         end
         if ns.ScanCharacterLockouts then
-            ns.ScanCharacterLockouts(event, (event == "QUEST_TURNED_IN") and tonumber(arg1) or nil)
+            local qTurned = (event == "QUEST_TURNED_IN") and (ns.SafeNumber and ns.SafeNumber(arg1, 0) or tonumber(arg1) or 0) or 0
+            ns.ScanCharacterLockouts(event, (qTurned > 0) and qTurned or nil)
         end
         ns.ScheduleOverlayRefresh(0.15)
         ns.ScheduleRefresh(0.30, event)

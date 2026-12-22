@@ -363,6 +363,27 @@ function ns.FormatMoneyPlain(copper)
     return table.concat(parts, " ")
 end
 
+function ns.IsSecretValue(v)
+    if type(issecretvalue) == "function" then
+        return issecretvalue(v) == true
+    end
+    return false
+end
+
+function ns.SafeString(v, fallback)
+    if ns.IsSecretValue(v) or type(v) ~= "string" then
+        return fallback or ""
+    end
+    return v
+end
+
+function ns.SafeNumber(v, fallback)
+    if ns.IsSecretValue(v) then
+        return fallback or 0
+    end
+    return tonumber(v) or (fallback or 0)
+end
+
 local CYR_UPPER_MAP = {
     ["А"]="а", ["Б"]="б", ["В"]="в", ["Г"]="г", ["Д"]="д", ["Е"]="е", ["Ё"]="ё", ["Ж"]="ж",
     ["З"]="з", ["И"]="и", ["Й"]="й", ["К"]="к", ["Л"]="л", ["М"]="м", ["Н"]="н", ["О"]="о",
@@ -372,13 +393,13 @@ local CYR_UPPER_MAP = {
 }
 
 function ns.Utf8Lower(s)
-    if type(s) ~= "string" or s == "" then return "" end
+    if ns.IsSecretValue(s) or type(s) ~= "string" or s == "" then return "" end
     local low = string.lower(s)
     return (low:gsub("[\208-\210][\128-\191]", CYR_UPPER_MAP))
 end
 
 function ns.Utf8Sub(s, maxChars)
-    if type(s) ~= "string" or s == "" or not maxChars or maxChars <= 0 then return "" end
+    if ns.IsSecretValue(s) or type(s) ~= "string" or s == "" or not maxChars or maxChars <= 0 then return "" end
     local out = {}
     local n = 0
     for ch in s:gmatch("[\0-\127\194-\244][\128-\191]*") do

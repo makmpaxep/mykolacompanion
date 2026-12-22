@@ -253,10 +253,14 @@ function ns.IsTrackedCraftCdSpell(spellID)
 end
 
 local function ComputeClockRemaining(startTime, duration)
+    if ns.IsSecretValue and (ns.IsSecretValue(startTime) or ns.IsSecretValue(duration)) then
+        return nil
+    end
     startTime = tonumber(startTime) or 0
     duration  = tonumber(duration) or 0
     if startTime <= 0 or duration < 3600 then return 0 end
     local nowGt = GetTime and GetTime() or 0
+    if ns.IsSecretValue and ns.IsSecretValue(nowGt) then return nil end
     if nowGt <= 0 then return 0 end
     local rem = (startTime + duration) - nowGt
     if rem > duration + 5 then return 0 end
@@ -525,12 +529,16 @@ local function IdentifyCurrentRealDungeon(bossHint)
     local instName, instanceID
     if GetInstanceInfo then
         local nm, _, _, _, _, _, _, iid = GetInstanceInfo()
-        instName, instanceID = nm, iid
+        instName = ns.SafeString and ns.SafeString(nm, "") or (nm or "")
+        if not (ns.IsSecretValue and ns.IsSecretValue(iid)) then
+            instanceID = iid
+        end
     end
-    local subZone = GetSubZoneText and GetSubZoneText() or ""
-    local target  = (UnitName and UnitName("target")) or ""
-    local hay = ns.Utf8Lower and ns.Utf8Lower(string.format("%s %s %s %s", instName or "", subZone or "", target or "", bossHint or ""))
-        or string.lower(string.format("%s %s %s %s", instName or "", subZone or "", target or "", bossHint or ""))
+    local subZone = ns.SafeString and ns.SafeString(GetSubZoneText and GetSubZoneText(), "") or (GetSubZoneText and GetSubZoneText() or "")
+    local target  = ns.SafeString and ns.SafeString(UnitName and UnitName("target"), "") or ((UnitName and UnitName("target")) or "")
+    local safeHint = ns.SafeString and ns.SafeString(bossHint, "") or (bossHint or "")
+    local rawHay = string.format("%s %s %s %s", instName or "", subZone or "", target or "", safeHint or "")
+    local hay = ns.Utf8Lower and ns.Utf8Lower(rawHay) or string.lower(rawHay)
 
     -- Prefer exact mapID + wing/boss disambiguation
     local candidates = {}
@@ -557,7 +565,7 @@ local function IdentifyCurrentRealDungeon(bossHint)
 end
 
 local function IsMyLootLine(chatText)
-    if type(chatText) ~= "string" or chatText == "" then return false end
+    if (ns.IsSecretValue and ns.IsSecretValue(chatText)) or type(chatText) ~= "string" or chatText == "" then return false end
     local low = ns.Utf8Lower and ns.Utf8Lower(chatText) or string.lower(chatText)
     -- Reject teammate loot lines ("<Player> receives loot", "<Игрок> получает добычу")
     local selfMarkers = {
@@ -571,6 +579,9 @@ local function IsMyLootLine(chatText)
 end
 
 function ns.RecordUndermineReal(chatText)
+    if ns.IsSecretValue and ns.IsSecretValue(chatText) then
+        return
+    end
     if type(chatText) == "string" and not IsMyLootLine(chatText) then
         return
     end
@@ -595,7 +606,9 @@ function ns.RecordUndermineReal(chatText)
     local dayStart = ns.GetDailyResetStart()
     SyncUndermineRealsForChar(rec, dayStart)
 
-    local dung = IdentifyCurrentRealDungeon(UnitName and UnitName("target") or "")
+    local rawTarget = UnitName and UnitName("target") or ""
+    local safeTarget = ns.SafeString and ns.SafeString(rawTarget, "") or rawTarget
+    local dung = IdentifyCurrentRealDungeon(safeTarget)
     if dung then
         local cur = type(rec.reals.dungeons[dung.key]) == "table" and rec.reals.dungeons[dung.key] or { count = 0, max = dung.maxReals }
         cur.max = cur.max or dung.maxReals
@@ -712,16 +725,25 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
         end
 
         local rem = 0
+        local hadSecret = false
         if def.spells then
             for _, sid in ipairs(def.spells) do
                 local r = GetSpellRemaining(sid)
-                if r > rem then rem = r end
+                if r == nil then
+                    hadSecret = true
+                elseif r > rem then
+                    rem = r
+                end
             end
         end
         if def.items then
             for _, iid in ipairs(def.items) do
                 local r = GetItemRemaining(iid)
-                if r > rem then rem = r end
+                if r == nil then
+                    hadSecret = true
+                elseif r > rem then
+                    rem = r
+                end
             end
         end
 
@@ -734,8 +756,8 @@ function ns.ScanCharacterLockouts(reason, turnedInQuestID)
             expire = now + rem
             isScanned = true
         elseif prevExp > now then
-            -- Never wipe active trade-skill CDs when TradeSkillUI is closed
-            if def.usesTradeSkillCD then
+            -- Never wipe active trade-skill or secret-masked combat CDs
+            if def.usesTradeSkillCD or hadSecret then
                 expire = prevExp
             else
                 local spellKnown = false
