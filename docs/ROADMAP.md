@@ -53,6 +53,12 @@
   * Додано нову підкоманду `python tools/mykola_cli.py find "<ID_або_назва>"` (доступна і в `MykolaCompanion-CLI`, і в `MykolaCompanion-Dev`) для миттєвого пошуку по свіжому `SavedVariables\MykolaCompanion.lua`: сумки та банк (`[СУМКА]`/`[БАНК]` із сумарною кількістю й числом стаків), надітий шмот, активні квести (зі статусом готовності), відкриті перельоти (зіставлення `knownFlightIDs` і legacy `knownFlights` із `QuestRouteDB.lua`) та репутації.
   * Додано прапорець `python tools/mykola_cli.py find --flights` для виводу повного списку відкритих перельотів персонажа по континентах.
   * Оновлено `MykolaCompanion-CLI-5.1.2.zip`, `AGENTS.md`, `README.md`, `cli/*`, `.agents/skills/mykola-wow-tools/SKILL.md`, `docs/USER_GUIDE.md` і `docs/ARCHITECTURE.md` (`docs/CURSEFORGE.md` лишається без номера версії).
+* [x] **v5.1.3 (WoW Forever DB Sync & Undermine Reals Fallback Counts):**
+  * **`Data/ProfLevelingDB.lua`:** оновлено маршрути прокачки 1–300 з `foreverchanges.pro` та `AtlasLootClassic` (**`117 -> 134` реагентів**, **`152 -> 149` кроків**; Alchemy `15->18`, BS `27->25`, Eng `22->24`, FA `14->16`, LW `25->20`, Tailoring `23->20`).
+  * **`Data/PreBisDB.lua`:** синхронізовано з `foreverchanges.pro` та `ForeverDungeonJournal` (`22` спеки P0+P1, **`1,228 -> 1,227`** унікальних предметів: `+9` додано / `-10` прибрано).
+  * **`Data/QuestItemsDB.lua` & `Data/ForeverItemsDB.lua`:** доперекладено російські назви зі свіжого `SpokenQuestsAudioShared_ruRU` (`+22` квести та `+9` *Craftsman's Writ* стартерів, без жодного дропу записів: `3,095`/`2,864` та `602`).
+  * **`Core/LockoutEngine.lua`:** синхронізовано 9 автономних фолбек-лічильників `maxReals` під актуальні боси `ForeverDungeonJournal` (`ST 3->6`, `BRD 9->11`, `UBRS 7->6`, `SCHO 12->13`, `STR_L 5->8`, `STR_U 6->7`, `DM_N 2->1`, `BMH 6->7`, `SHAP 5->10`).
+  * **`Data/CookingDB.lua`, `RecipesDB.lua`, `QuestRouteDB.lua`:** підтверджено 100% актуальність (`raidFood=20`, 123 живих рецепти `Mealbook`). Додано правило циклу синхронізації БД у `AGENTS.md`, оновлено лічильники в доках та зібрано `MykolaCompanion-CLI-5.1.3.zip`.
 
 ---
 

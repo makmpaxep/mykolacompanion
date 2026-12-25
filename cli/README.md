@@ -1,4 +1,4 @@
-# MykolaCompanion-CLI (`v5.1.2`) — AI Companion Sidecar
+# MykolaCompanion-CLI (`v5.1.3`) — AI Companion Sidecar
 
 > **CurseForge-safe AI CLI companion** for **Mykola Companion** (World of Warcraft: Forever, `Interface 16001`).
 > Zero `.toc` files. Zero `.lua` files. Completely invisible to WoW and **CurseForge App** so addon auto-updates **never** wipe your CLI tools or personal `GEMINI.md`.

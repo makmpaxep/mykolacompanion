@@ -1,4 +1,4 @@
-# AGENTS.md — AI Companion Contract (`MykolaCompanion-CLI` v5.1.2)
+# AGENTS.md — AI Companion Contract (`MykolaCompanion-CLI` v5.1.3)
 
 > Universal instructions for **any** AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working inside `Interface\AddOns\MykolaCompanion-CLI\`.
 > Note: Antigravity also loads an optional local `GEMINI.md` persona file (`< 24 KB`) if you create one in this folder.
@@ -6,7 +6,7 @@
 ---
 
 ## 1. Two-Folder Architecture (CurseForge-Safe)
-* **This folder (`Interface\AddOns\MykolaCompanion-CLI\`)** is the **standalone AI CLI sidecar** for **Mykola Companion** (`v5.1.2`, World of Warcraft: Forever `Interface 16001`).
+* **This folder (`Interface\AddOns\MykolaCompanion-CLI\`)** is the **standalone AI CLI sidecar** for **Mykola Companion** (`v5.1.3`, World of Warcraft: Forever `Interface 16001`).
 * **Sibling folder (`..\MykolaCompanion\`)** contains the actual WoW addon installed & auto-updated via **CurseForge App** (`https://www.curseforge.com/wow/addons/mykola-companion`).
 * **SavedVariables** live at `..\..\..\WTF\Account\<ACCOUNT>\...\SavedVariables\MykolaCompanion.lua` — discovered automatically by `tools/mykola_cli.py`.
 * **Hard Safety Rules:**

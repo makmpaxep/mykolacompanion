@@ -31,7 +31,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`973`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,228` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **41** модулем, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`973`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,227` / `ProfLevelingDB` `134`/`149` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
@@ -69,7 +69,7 @@ description: >-
   ```powershell
   python tools/build_forever_items_db.py
   ```
-* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,228` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `117` рес., `152` кроки):**
+* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,227` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `134` рес., `149` кроків):**
   ```powershell
   python tools/build_bis_db.py
   python tools/build_prof_calc_db.py

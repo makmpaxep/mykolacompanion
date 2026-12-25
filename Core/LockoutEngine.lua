@@ -84,13 +84,13 @@ ns.LOCKOUT_RAIDS = {
 ns.LOCKOUT_REAL_DUNGEONS = {
     -- Eastern Kingdoms (7)
     {
-        key = "ST", continent = "EK", mapID = 109, maxReals = 3, fdj = "Sunken Temple",
+        key = "ST", continent = "EK", mapID = 109, maxReals = 6, fdj = "Sunken Temple",
         short = { en = "ST", ru = "ЗХ", uk = "ЗХ" },
         name  = { en = "Sunken Temple", ru = "Затонувший храм", uk = "Затонулий храм" },
         pats  = { "sunken temple", "atal'hakkar", "затонувший", "затонулий", "атал'хаккар" },
     },
     {
-        key = "BRD", continent = "EK", mapID = 230, maxReals = 9, fdj = "Blackrock Depths",
+        key = "BRD", continent = "EK", mapID = 230, maxReals = 11, fdj = "Blackrock Depths",
         short = { en = "BRD", ru = "БРД", uk = "БРД" },
         name  = { en = "Blackrock Depths", ru = "Глубины Чёрной горы", uk = "Глибини Чорної гори" },
         pats  = { "blackrock depths", "глубины черной", "глубины чёрной", "глибини чорної" },
@@ -102,25 +102,25 @@ ns.LOCKOUT_REAL_DUNGEONS = {
         pats  = { "lower blackrock", "нижн", "lbrs" },
     },
     {
-        key = "UBRS", continent = "EK", mapID = 229, maxReals = 7, fdj = "Upper Blackrock Spire",
+        key = "UBRS", continent = "EK", mapID = 229, maxReals = 6, fdj = "Upper Blackrock Spire",
         short = { en = "UBRS", ru = "УБРС", uk = "УБРС" },
         name  = { en = "Upper Blackrock Spire", ru = "Верхняя часть пика Чёрной горы", uk = "Верхня частина піку Чорної гори" },
         pats  = { "upper blackrock", "верхн", "drakkisath", "драккисат", "драккісат", "ubrs", "rend", "ренд" },
     },
     {
-        key = "SCHO", continent = "EK", mapID = 289, maxReals = 12, fdj = "Scholomance",
+        key = "SCHO", continent = "EK", mapID = 289, maxReals = 13, fdj = "Scholomance",
         short = { en = "SCHO", ru = "ШОЛО", uk = "ШОЛО" },
         name  = { en = "Scholomance", ru = "Некроситет", uk = "Некроситет" },
         pats  = { "scholomance", "некроситет" },
     },
     {
-        key = "STR_L", continent = "EK", mapID = 329, maxReals = 5, fdj = "Stratholme: Living",
+        key = "STR_L", continent = "EK", mapID = 329, maxReals = 8, fdj = "Stratholme: Living",
         short = { en = "STR:L", ru = "СТР:Ж", uk = "СТР:Ж" },
         name  = { en = "Stratholme: Living", ru = "Стратхольм (Живая)", uk = "Стратгольм (Жива)" },
         pats  = { "scarlet bastion", "алый бастион", "червоний бастіон", "balnazzar", "бальназзар", "canon master", "dathrohan" },
     },
     {
-        key = "STR_U", continent = "EK", mapID = 329, maxReals = 6, fdj = "Stratholme: Undead",
+        key = "STR_U", continent = "EK", mapID = 329, maxReals = 7, fdj = "Stratholme: Undead",
         short = { en = "STR:U", ru = "СТР:Н", uk = "СТР:Н" },
         name  = { en = "Stratholme: Undead", ru = "Стратхольм (Нежить)", uk = "Стратгольм (Немертві)" },
         pats  = { "slaughter house", "gauntlet", "rivendare", "ривендер", "рамштайн", "ramstein", "baroness", "maleki", "nerub'enkan" },
@@ -139,19 +139,19 @@ ns.LOCKOUT_REAL_DUNGEONS = {
         pats  = { "capital gardens", "immo", "immol'thar", "бессмер", "tortheldrin", "тортхельдрин", "tendris", "illyanna", "kalendris" },
     },
     {
-        key = "DM_N", continent = "KAL", mapID = 429, maxReals = 2, fdj = "Dire Maul: North",
+        key = "DM_N", continent = "KAL", mapID = 429, maxReals = 1, fdj = "Dire Maul: North",
         short = { en = "DM:N", ru = "ЗГ:С", uk = "ЗМ:П" },
         name  = { en = "Dire Maul: North", ru = "Забытый Город (Север)", uk = "Забуте Місто (Північ)" },
         pats  = { "gordok", "гордок", "tribute", "дань" },
     },
     {
-        key = "BMH", continent = "KAL", mapID = 2974, maxReals = 6, fdj = "Blackmaw Hold",
+        key = "BMH", continent = "KAL", mapID = 2974, maxReals = 7, fdj = "Blackmaw Hold",
         short = { en = "BMH", ru = "ЧЕРН", uk = "ЧОРН" },
         name  = { en = "Blackmaw Hold", ru = "Крепость Чёрной Пасти", uk = "Фортеця Чорної Пащі" },
         pats  = { "blackmaw", "черночрев", "черной пасти", "чорночерев", "чорної пащі" },
     },
     {
-        key = "SHAP", continent = "KAL", mapID = 3001, maxReals = 5, fdj = "Shaper's Terrace",
+        key = "SHAP", continent = "KAL", mapID = 3001, maxReals = 10, fdj = "Shaper's Terrace",
         short = { en = "SHAP", ru = "ТЕРР", uk = "ТЕРР" },
         name  = { en = "Shaper's Terrace", ru = "Терраса Творцов", uk = "Тераса Творця" },
         pats  = { "shaper", "терраса творц", "тераса творц" },
