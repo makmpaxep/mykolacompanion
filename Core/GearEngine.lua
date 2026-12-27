@@ -1006,6 +1006,9 @@ local function SolveBestForSpec(specKey, pool, classFile, playerLevel, allowFutu
 
     local function OffHandScore(cand)
         if not cand then return 0 end
+        if cand.inst and cand.inst.scoresEngine and cand.inst.scoresEngine[specKey] == "FLB" then
+            return (cand.inst.ohScores and cand.inst.ohScores[specKey]) or cand.score or 0
+        end
         if DUAL_WIELD_SPECS[specKey] and cand.inst and cand.inst.item and cand.inst.item.classID == 2 then
             return ScoreItemForSpec(cand.inst.item, specKey, true)
         end
@@ -1082,34 +1085,37 @@ local function CollectPool(activeSpec, offSpec, classFile, playerLevel)
         local item = InspectItemLink(id, link)
         if not item then return end
 
-        local scores, futBySpec = {}, {}
+        local builtinScores, scores, ohScores, scoresEngine, futBySpec = {}, {}, {}, {}, {}
         local okA, futA = IsEligibleForSpec(item, classFile, activeSpec, playerLevel)
         if okA then
-            scores[activeSpec] = ScoreItemForSpec(item, activeSpec)
+            builtinScores[activeSpec] = ScoreItemForSpec(item, activeSpec)
             futBySpec[activeSpec] = futA
         end
         if offSpec then
             local okO, futO = IsEligibleForSpec(item, classFile, offSpec, playerLevel)
             if okO then
-                scores[offSpec] = ScoreItemForSpec(item, offSpec)
+                builtinScores[offSpec] = ScoreItemForSpec(item, offSpec)
                 futBySpec[offSpec] = futO
             end
         end
-        if not scores[activeSpec] and not (offSpec and scores[offSpec]) then
+        if not builtinScores[activeSpec] and not (offSpec and builtinScores[offSpec]) then
             return
         end
 
         local inst = {
-            locKey     = locKey,
-            bag        = bag,
-            slot       = slot,
-            equipSlot  = eqSlot,
-            prio       = prio,
-            isEquipped = isEquipped,
-            isBank     = isBank,
-            item       = item,
-            scores     = scores,
-            futBySpec  = futBySpec,
+            locKey        = locKey,
+            bag           = bag,
+            slot          = slot,
+            equipSlot     = eqSlot,
+            prio          = prio,
+            isEquipped    = isEquipped,
+            isBank        = isBank,
+            item          = item,
+            builtinScores = builtinScores,
+            scores        = scores,
+            ohScores      = ohScores,
+            scoresEngine  = scoresEngine,
+            futBySpec     = futBySpec,
         }
         table.insert(pool, inst)
         byLoc[locKey] = inst
@@ -1240,12 +1246,95 @@ local function ApplyFutureAndBankPass(specKey, pool, marks, cutoffs, allowBank, 
     return bestBySlot, dualBySlot, MarkWin
 end
 
+local function ApplySpecScoring(specKey, pool, flbLine)
+    local function FallbackBuiltin()
+        for _, inst in ipairs(pool) do
+            local bs = inst.builtinScores and inst.builtinScores[specKey]
+            if bs ~= nil then
+                inst.scores[specKey] = bs
+                inst.ohScores[specKey] = nil
+                inst.scoresEngine[specKey] = "BUILTIN"
+            end
+        end
+        return { engine = "BUILTIN" }
+    end
+
+    if not (flbLine and ns.ScoreItemWithFLB) then
+        return FallbackBuiltin()
+    end
+
+    local flbMain = {}
+    local flbOH   = {}
+    local flbOk   = true
+    local anyPos  = false
+    local needOH  = (DUAL_WIELD_SPECS[specKey] == true)
+
+    for _, inst in ipairs(pool) do
+        if inst.builtinScores and inst.builtinScores[specKey] ~= nil then
+            local link = inst.item and inst.item.link
+            if not link then
+                flbOk = false
+                break
+            end
+            local sc, loading = ns.ScoreItemWithFLB(link, false, flbLine)
+            if loading then
+                pendingRetry = true
+                flbOk = false
+                break
+            end
+            if type(sc) ~= "number" or sc < 0 then
+                flbOk = false
+                break
+            end
+            flbMain[inst.locKey] = sc
+            if sc > 0 then anyPos = true end
+
+            if needOH and inst.item.classID == 2 and (inst.item.slotKey == "ONEHAND" or inst.item.slotKey == "OFFHAND") then
+                local ohSc, ohLoading = ns.ScoreItemWithFLB(link, true, flbLine)
+                if ohLoading then
+                    pendingRetry = true
+                    flbOk = false
+                    break
+                end
+                if type(ohSc) == "number" and ohSc >= 0 then
+                    flbOH[inst.locKey] = ohSc
+                end
+            end
+        end
+    end
+
+    if flbOk and anyPos then
+        for _, inst in ipairs(pool) do
+            if inst.builtinScores and inst.builtinScores[specKey] ~= nil then
+                inst.scores[specKey] = flbMain[inst.locKey]
+                inst.ohScores[specKey] = flbOH[inst.locKey]
+                inst.scoresEngine[specKey] = "FLB"
+            end
+        end
+        return { engine = "FLB", line = flbLine }
+    end
+
+    return FallbackBuiltin()
+end
+
 function ns.RefreshGearEval()
     pendingRetry = false
     local activeSpec, offSpec, classFile = ns.GetGearActiveAndOffSpecs()
     local playerLevel = (UnitLevel and UnitLevel("player")) or 60
     local pool, byLoc = CollectPool(activeSpec, offSpec, classFile, playerLevel)
     local marks = {}
+
+    local s = ns.EnsureSettings and ns.EnsureSettings() or {}
+    local wantFLB = (s.useFLBScoring ~= false) and ns.IsFLBAvailable and ns.IsFLBAvailable(2)
+    local flbLineA = wantFLB and 1 or nil
+    local flbLineO = (wantFLB and offSpec and ns.IsFLBAvailable(4) and ns.FindFLBLineForSpec)
+        and ns.FindFLBLineForSpec(offSpec, classFile, false)
+        or nil
+    local specMode = {}
+    specMode[activeSpec] = ApplySpecScoring(activeSpec, pool, flbLineA)
+    if offSpec then
+        specMode[offSpec] = ApplySpecScoring(offSpec, pool, flbLineO)
+    end
 
     if pendingRetry and retryCount < 4 and C_Timer and C_Timer.NewTimer then
         if retryTimer and retryTimer.Cancel then retryTimer:Cancel() end
@@ -1304,6 +1393,7 @@ function ns.RefreshGearEval()
         classFile  = classFile,
         marks      = marks,
         byLoc      = byLoc,
+        specMode   = specMode,
         cutA       = cutA,
         cutO       = cutO,
         eqA        = eqA,
@@ -1351,7 +1441,22 @@ local function BuildSpecEvalDetail(snap, item, inst, specKey, eqMap, cutMap, mar
     local playerLevel = (UnitLevel and UnitLevel("player")) or 60
     local ok, isFut = IsEligibleForSpec(item, snap.classFile, specKey, playerLevel)
     if not ok then return nil end
-    local sc = (inst and inst.scores and inst.scores[specKey]) or ScoreItemForSpec(item, specKey)
+    local sc = inst and inst.scores and inst.scores[specKey]
+    local mode = snap.specMode and snap.specMode[specKey]
+    local flbUnready = false
+    if sc == nil then
+        if mode and mode.engine == "FLB" and ns.ScoreItemWithFLB then
+            local fsc, loading = ns.ScoreItemWithFLB(item.link, false, mode.line)
+            if (not loading) and type(fsc) == "number" then
+                sc = fsc
+            else
+                sc = 0
+                flbUnready = true
+            end
+        else
+            sc = ScoreItemForSpec(item, specKey)
+        end
+    end
     local sk = item.slotKey
     local vs2HMode = nil
     local base = 0
@@ -1393,10 +1498,12 @@ local function BuildSpecEvalDetail(snap, item, inst, specKey, eqMap, cutMap, mar
     end
 
     local pct = nil
-    if base > 0 then
-        pct = math.floor(((cmpScore - base) / base) * 100 + 0.5)
-    elseif cmpScore > 0 then
-        pct = 100
+    if not flbUnready then
+        if base > 0 then
+            pct = math.floor(((cmpScore - base) / base) * 100 + 0.5)
+        elseif cmpScore > 0 then
+            pct = 100
+        end
     end
     local locMark = inst and snap.marks[inst.locKey]
     return {
@@ -1450,8 +1557,12 @@ function ns.DebugGearEval()
         bySlot[sk] = bySlot[sk] or {}
         table.insert(bySlot[sk], inst)
     end
-    print(string.format("|cff00ccff[Mykola GearDebug]|r active=%s off=%s pool(eq=%d bag=%d bank=%d)",
-        tostring(snap.activeSpec), tostring(snap.offSpec), eqCnt, bagCnt, bankCnt))
+    local mA = snap.specMode and snap.specMode[snap.activeSpec]
+    local mO = snap.offSpec and snap.specMode and snap.specMode[snap.offSpec]
+    local eA = (mA and mA.engine == "FLB") and ("FLB:L" .. tostring(mA.line)) or "BUILTIN"
+    local eO = snap.offSpec and ((mO and mO.engine == "FLB") and ("FLB:L" .. tostring(mO.line)) or "BUILTIN") or "-"
+    print(string.format("|cff00ccff[Mykola GearDebug]|r active=%s(%s) off=%s(%s) pool(eq=%d bag=%d bank=%d)",
+        tostring(snap.activeSpec), eA, tostring(snap.offSpec), eO, eqCnt, bagCnt, bankCnt))
     for sk, list in pairs(bySlot) do
         if #list > 1 or sk == "TWOHAND" or sk == "MAINHAND" or sk == "OFFHAND" or sk == "ONEHAND" then
             print("  -- " .. sk .. " --")

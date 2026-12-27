@@ -59,6 +59,11 @@
   * **`Data/QuestItemsDB.lua` & `Data/ForeverItemsDB.lua`:** доперекладено російські назви зі свіжого `SpokenQuestsAudioShared_ruRU` (`+22` квести та `+9` *Craftsman's Writ* стартерів, без жодного дропу записів: `3,095`/`2,864` та `602`).
   * **`Core/LockoutEngine.lua`:** синхронізовано 9 автономних фолбек-лічильників `maxReals` під актуальні боси `ForeverDungeonJournal` (`ST 3->6`, `BRD 9->11`, `UBRS 7->6`, `SCHO 12->13`, `STR_L 5->8`, `STR_U 6->7`, `DM_N 2->1`, `BMH 6->7`, `SHAP 5->10`).
   * **`Data/CookingDB.lua`, `RecipesDB.lua`, `QuestRouteDB.lua`:** підтверджено 100% актуальність (`raidFood=20`, 123 живих рецепти `Mealbook`). Додано правило циклу синхронізації БД у `AGENTS.md`, оновлено лічильники в доках та зібрано `MykolaCompanion-CLI-5.1.3.zip`.
+* [x] **v5.2.0 (Optional `ForeverLevelingBiS` Public Runtime API Integration — 42 модулі / 980 ключів):**
+  * **Адаптер `Core/FLBBridge.lua` (`OptionalDeps: ForeverLevelingBiS`):** read-only обгортки навколо публічного `_G.ForeverLevelingBiS_API` (`v2–v9`, із `pcall` та `ns.IsSecretValue`, без копіювання/читання `ForeverLevelingBiS\Data\*.lua`): `IsFLBAvailable`, `GetFLBWishEntry` (із урахуванням `itemString` суфіксів та `by`-альтів), `GetFLBSpecLines`, `ScoreItemWithFLB`, `GetFLBGain` (із `{ later = true }` до 60 рів.), дебаунс-підписки `OnChanged` / `OnWishListChanged` із захистом `InCombatLockdown()`.
+  * **Захист Wish List від вендора (`Core/Classifier.lua`):** будь-який предмет із Wish List FLB автоматично отримує статус `KEEP` (`Wish List (FLB)` або `Wish List (FLB: <ім'я>)`).
+  * **Опційний скоринг дуал-спеку (`Core/GearEngine.lua` + `UI/SettingsPanel.lua`):** перемикач `useFLBScoring` (за замовч. `true`, працює лише за наявності FLB) — без змішування шкал (відкат на `GEAR_WEIGHTS`, якщо спека ще `loading` чи немає лінії у FLB).
+  * **Живі бейджі `+gain FLB` у вкладці `BiS` (`Core/BisEngine.lua` + `UI/MainWindow.lua`):** компактні зелені бейджі апгрейдів (`gain >= UPGRADE_GAIN`) на ненадітих/відсутніх у сумках предметах + деталі в тултипі. Без встановленого FLB аддон лишається на 100% автономним і без змін.
 
 ---
 

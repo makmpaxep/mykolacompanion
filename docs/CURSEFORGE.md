@@ -2,7 +2,7 @@
 
 > **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`973` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`980` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -14,6 +14,7 @@
 |---|---|---|
 | *(None)* | **100% Standalone** | Full reagent sorting, Forever secret/camp/starter tooltips, dual-spec best-owned gear markers, quest tails, profession step plans, account-wide lockouts & Reals, Pre-Raid & Phase 1 BiS tracker, route planner, action bar rank guard, 32 talent builds, visual FAQ, settings & AI export work with zero external addons (and zero Python required!). |
 | **`Auctionator`** | **Optional (Recommended)** | Enables live Auction House net-profit calculations (`-5%` AH cut + deposit risk), **Disenchant vs Auction vs Vendor** gear verdicts, live prices in the 1–300 Profession Calculator, and **1-click Shopping List creation** (`CreateShoppingList`). |
+| **`Forever Leveling BiS`** | **Optional (Public API)** | Read-only runtime integration via `_G.ForeverLevelingBiS_API` — protects your FLB **Wish List** items from vendoring, enables optional FLB Dual-Spec gear scoring (toggleable in `SETTINGS`), and shows live **`+gain FLB`** upgrade badges in the `BiS` tab. *Special thanks to **Thunder** for the clean public API!* |
 | **`Mealbook` / `OpenMap` / `OpenXP`** | **Optional (Silent Fallback)** | Automatically bootstraps already-discovered flight paths (`OpenMapCharDB` / `OpenXPCharDB`) and fallback cooking rank (`MealbookChar`) if installed. |
 
 Compatible with **Blizzard default bags/bars**, **Bagnon / Combuctor (`BagBrother`)**, **Baganator** (official API), **ElvUI Bags**, **Bartender4**, **Dominos**, and WoW Forever's unified `16001` Bank & **5th Reagent Bag** (isolated adapters — offline/cached alt banks stay clean). If using **TipTac / ElvUI Tooltip**, leave **Cursor Tooltip** off in Settings; Pawn & talent overlays can be toggled individually.

@@ -6,6 +6,7 @@ local overlayTimer
 local barRefreshTimer
 local talentRefreshTimer
 local lockoutScanTimer
+local flbRetryTimer
 local pendingAfterCombat = false
 local pendingCombatReason = nil
 local lastNotifiedForgot = 0
@@ -217,6 +218,7 @@ local EVENTS = {
     "QUEST_LOG_UPDATE",
     "QUEST_ACCEPTED",
     "QUEST_TURNED_IN",
+    "GET_ITEM_INFO_RECEIVED",
     "TAXIMAP_OPENED",
     "FLIGHTPATH_DISCOVERED",
     "UPDATE_INSTANCE_INFO",
@@ -234,6 +236,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
             ns.EnsureSettings()
+            if ns.InitFLBBridge then ns.InitFLBBridge() end
             ns.CreateMinimapButton()
             if ns.InitBagOverlays then ns.InitBagOverlays() end
             if ns.InitProfessionBadges then ns.InitProfessionBadges() end
@@ -256,6 +259,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" then
         loginFinishedAt = GetTime and GetTime() or 0
         ns.EnsureSettings()
+        if ns.InitFLBBridge then ns.InitFLBBridge() end
         ns.CreateMinimapButton()
         if ns.UpdateMinimapButtonPosition then ns.UpdateMinimapButtonPosition() end
         if ns.InitBagOverlays then ns.InitBagOverlays() end
@@ -282,6 +286,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
 
     if event == "PLAYER_REGEN_ENABLED" then
         if ns.FlushPendingCombatLogCvar then ns.FlushPendingCombatLogCvar() end
+        if ns.FlushPendingFLBUpdates then ns.FlushPendingFLBUpdates() end
         if pendingAfterCombat then
             local r = pendingCombatReason
             pendingAfterCombat  = false
@@ -297,6 +302,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         if event == "LEARNED_SPELL_IN_SKILL_LINE" then
             ns.ScheduleOverlayRefresh(0.15)
         elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
+            if ns.InvalidateFLBCaches then ns.InvalidateFLBCaches(false) end
             if ns.InvalidateFoodProfileCache then ns.InvalidateFoodProfileCache() end
             if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
             if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
@@ -309,6 +315,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_TALENT_UPDATE" or event == "TRAIT_CONFIG_UPDATED"
         or event == "TRAIT_NODE_CHANGED" or event == "CHARACTER_POINTS_CHANGED"
         or event == "PLAYER_LEVEL_UP" then
+        if ns.InvalidateFLBCaches then ns.InvalidateFLBCaches(false) end
         if ns.InvalidateFoodProfileCache then ns.InvalidateFoodProfileCache() end
         if ns.InvalidateRecipeCache then ns.InvalidateRecipeCache() end
         if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
@@ -446,7 +453,36 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         return
     end
 
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        if ns.HasPendingFLBLoading and ns.HasPendingFLBLoading() then
+            if flbRetryTimer and flbRetryTimer.Cancel then
+                flbRetryTimer:Cancel()
+                flbRetryTimer = nil
+            end
+            if C_Timer and C_Timer.NewTimer then
+                flbRetryTimer = C_Timer.NewTimer(0.30, function()
+                    flbRetryTimer = nil
+                    if InCombatLockdown and InCombatLockdown() then
+                        pendingAfterCombat = true
+                        pendingCombatReason = "FLB_LOAD"
+                        return
+                    end
+                    if ns.InvalidateFLBCaches then ns.InvalidateFLBCaches(false) end
+                    if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
+                    if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+                    if ns.IsMainWindowShown and ns.IsMainWindowShown() and ns.RefreshUI then
+                        ns.RefreshUI()
+                    end
+                end)
+            end
+        end
+        return
+    end
+
     if event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+        if event == "PLAYER_EQUIPMENT_CHANGED" and ns.InvalidateFLBCaches then
+            ns.InvalidateFLBCaches(false)
+        end
         if ns.InvalidateGearEvalCache then
             ns.InvalidateGearEvalCache()
         end

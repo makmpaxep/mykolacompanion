@@ -461,6 +461,8 @@ function ns.BuildBisRows(opts)
     opts = opts or {}
     local s = ns.EnsureSettings()
     local cls, specKey, specInfo = ns.GetSavedBisClassAndSpec()
+    local playerCls = ns.GetPlayerClassFile and ns.GetPlayerClassFile() or cls
+    local isPlayerClass = (cls == playerCls)
     local phase = opts.phase or ns.GetSavedBisPhase()
     local hideUnconf = (s.bisHideUnconfirmed ~= false)
     local respectFaction = (s.bisFilterFaction ~= false)
@@ -551,6 +553,7 @@ function ns.BuildBisRows(opts)
                             specKey   = specKey,
                             phase     = phase,
                             isRaid    = rec.entry.p1 and true or false,
+                            isPlayerClass = isPlayerClass,
                         })
                     end
                 end

@@ -1,10 +1,10 @@
-# Mykola Companion (`v5.1.3`)
+# Mykola Companion (`v5.2.0`)
 
 [![Download on CurseForge](https://img.shields.io/badge/CurseForge-Download%20Addon-orange?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/mykola-companion) [![Download AI CLI (.zip)](https://img.shields.io/badge/Download-AI%20CLI%20(.zip)-brightgreen?logo=github&logoColor=white)](https://github.com/makmpaxep/mykolacompanion/releases/latest) ![WoW Forever](https://img.shields.io/badge/WoW%20Forever-16001-blue) ![Languages](https://img.shields.io/badge/UI-EN%20%7C%20UK%20%7C%20RU-green)
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `973` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `980` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -98,7 +98,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 
 ## 📦 Installation & Packaging
 1. **Recommended (CurseForge App):** Install [**Mykola Companion on CurseForge**](https://www.curseforge.com/wow/addons/mykola-companion) *(Project ID: `1893799`)* into `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\` for automatic 1-click updates.
-2. **Optional companions:** **`Auctionator`** (live market & disenchant pricing — recommended), **`Mealbook`** / **`OpenMap`** / **`OpenXP`** (optional flight & cooking skill bootstrap). All Forever item/quest/route/build databases are **bundled standalone inside `MykolaCompanion`**.
+2. **Optional companions:** **`Auctionator`** (live market & disenchant pricing — recommended), **`Forever Leveling BiS`** (optional read-only runtime integration via public `_G.ForeverLevelingBiS_API` for Wish List vendor protection, dual-spec gear scoring & `+gain` badges in the BiS tab — big thanks to **Thunder** for the public API!), **`Mealbook`** / **`OpenMap`** / **`OpenXP`** (optional flight & cooking skill bootstrap). All Forever item/quest/route/build databases are **bundled standalone inside `MykolaCompanion`**.
 3. **Bag & UI Addon Compatibility:** Isolated adapters support **Bagnon / Combuctor (`BagBrother`)**, **Baganator** (official corner-widget API), and **ElvUI Bags** without affecting Blizzard default bags/bank (offline/cached alt banks stay clean). If using **TipTac / ElvUI Tooltip**, leave **Cursor Tooltip** disabled in Settings; Pawn / custom talent overlays can be toggled individually.
 4. CurseForge `.pkgmeta` automatically strips local dev tools (`cli/`, `docs/`, `tools/`, `.agents/`, `AGENTS.md`, `GEMINI.md`, `README.md`, `.gitignore`) when building release ZIPs, while `python tools/mykola_cli.py package` builds **both** `dist/MykolaCompanion-<version>.zip` and `dist/MykolaCompanion-CLI-<version>.zip`.
 
@@ -120,7 +120,7 @@ CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every
 
 ### Players (Recommended — Two-Folder CurseForge-Safe Setup)
 1. Install **Mykola Companion** via **CurseForge App** → `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download **`MykolaCompanion-CLI-5.1.3.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
+2. Download **`MykolaCompanion-CLI-5.2.0.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor**.
 4. In WoW Forever, click **Save + Reload** (or run `/mykolasync`), then ask your AI anything or run the CLI helpers:
    ```powershell
@@ -141,7 +141,7 @@ Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykola
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.1.3`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.2.0`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 

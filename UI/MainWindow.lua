@@ -1007,6 +1007,10 @@ local function GetOrCreateRow(parent, idx)
                 local oKey = (d.owned == "EQUIPPED" and "BIS_OWN_EQUIPPED") or (d.owned == "BAG" and "BIS_OWN_BAG") or "BIS_OWN_BANK"
                 GameTooltip:AddLine(ns.L("BIS_STATUS_FMT", ns.L(oKey)), 0.35, 0.95, 0.55, true)
             end
+            if type(d.flbGain) == "number" then
+                local gKey = d.flbGainLater and "BIS_FLB_GAIN_LATER_TIP" or "BIS_FLB_GAIN_TIP"
+                GameTooltip:AddLine(ns.L(gKey, string.format("%.1f", d.flbGain)), 0.27, 0.93, 0.40, true)
+            end
             GameTooltip:AddLine(ns.L("BIS_SHIFT_LINK_TIP"), 0.70, 0.70, 0.70, true)
             GameTooltip:Show()
             return
@@ -1871,11 +1875,27 @@ function ns.RefreshUI()
                 else
                     row.iconBorder:SetColorTexture(0.45, 0.36, 0.22, 0.85)
                 end
+                item.flbGain = nil
+                item.flbGainLater = nil
+                local flbBadge = nil
+                if item.isPlayerClass and item.owned ~= "EQUIPPED" and item.owned ~= "BAG"
+                    and ns.IsFLBAvailable and ns.IsFLBAvailable(4) and ns.GetFLBGain then
+                    local gain, _, isLater = ns.GetFLBGain(item.link or item.id, 1, true)
+                    local minGain = (ns.GetFLBUpgradeThreshold and ns.GetFLBUpgradeThreshold()) or 0.05
+                    if type(gain) == "number" and gain >= minGain then
+                        item.flbGain = gain
+                        item.flbGainLater = isLater and true or false
+                        flbBadge = string.format("+%.1f FLB", gain)
+                    end
+                end
                 local indent = item.isBis and "" or "  "
                 local tags = ""
                 if item.easy then tags = tags .. " |cff44ee66" .. ns.L("BIS_TAG_EASY") .. "|r" end
                 if item.rare then tags = tags .. " |cffff8844" .. ns.L("BIS_TAG_RARE") .. "|r" end
                 if item.unconf then tags = tags .. " |cff999999" .. ns.L("BIS_TAG_UNCONF") .. "|r" end
+                if item.owned == "BANK" and flbBadge then
+                    tags = tags .. " |cff44ee66(" .. flbBadge .. ")|r"
+                end
                 row.title:SetText(string.format("%s|cff%s%s|r%s", indent, item.hex or "ffffff", item.name or "?", tags))
                 if item.owned == "EQUIPPED" then
                     row.price:SetText("|cff44ee66" .. ns.L("BIS_OWN_EQUIPPED") .. "|r")
@@ -1883,6 +1903,8 @@ function ns.RefreshUI()
                     row.price:SetText("|cff55ccff" .. ns.L("BIS_OWN_BAG") .. "|r")
                 elseif item.owned == "BANK" then
                     row.price:SetText("|cffffcc44" .. ns.L("BIS_OWN_BANK") .. "|r")
+                elseif flbBadge then
+                    row.price:SetText("|cff44ee66" .. flbBadge .. "|r")
                 else
                     row.price:SetText("")
                 end

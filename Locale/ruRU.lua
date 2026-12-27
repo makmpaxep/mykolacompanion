@@ -1046,4 +1046,13 @@ ns.Locales.ru = {
     MSG_COMBATLOG_STATUS     = "CombatLog: %s | Advanced: %s | Авто-рейд: %s | Авто-данж: %s",
     SET_CB_HIDE_BAGNON_ARROWS = "Скрыть стрелки Pawn в Bagnon",
     SET_TIP_HIDE_BAGNON_ARROWS = "Прячет зелёные стрелки улучшений Pawn в сумках и банке Bagnon/Combuctor. Подсказки Pawn в тултипах, сравнение и советы на квестах/луте работают как раньше.",
+
+    -- Optional Forever Leveling BiS (public runtime API)
+    REASON_FLB_WISH            = "Wish List (FLB)",
+    REASON_FLB_WISH_ALT        = "Wish List (FLB: %s)",
+    SET_CB_FLB_SCORING         = "Скоринг FLB для дуал-спека",
+    SET_CB_FLB_SCORING_MISSING = "Скоринг FLB (аддон не найден)",
+    SET_TIP_FLB_SCORING        = "Если установлен Forever Leveling BiS, оценивает свой шмот (Персонаж/Сумки/Банк) через его публичный API (без смешивания шкал; откат на встроенные веса при загрузке или отсутствии линии). Также защищает Wish List FLB от вендора и добавляет бейджи +gain во вкладке BiS.",
+    BIS_FLB_GAIN_TIP           = "Forever Leveling BiS: +%s апгрейд для мейн-спека",
+    BIS_FLB_GAIN_LATER_TIP     = "Forever Leveling BiS: +%s апгрейд на более высоком уровне",
 }

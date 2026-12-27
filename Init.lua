@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION    = "5.1.3"
+ns.VERSION    = "5.2.0"
 
 ns.SKILL = {
     COOKING        = 185,
@@ -185,6 +185,7 @@ ns.DEFAULT_SETTINGS = {
     rememberLastTab     = true,
     lastTab             = "VENDOR",
     showGearSpecMarkers = true,
+    useFLBScoring       = true,
     markerCorner        = "TOPRIGHT",
     hideBagnonUpgradeArrows = false,
     gearOffSpec         = "AUTO", -- "AUTO" | "OFF" | specKey

@@ -1,6 +1,6 @@
-# 🏗️ Архітектура системи `MykolaCompanion` v5.1.3
+# 🏗️ Архітектура системи `MykolaCompanion` v5.2.0
 
-> Технічний устрій модульного WoW-аддона (**41** Lua-модуль + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
+> Технічний устрій модульного WoW-аддона (**42** Lua-модулі + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
 
 ---
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["41 Lua-модуль MykolaCompanion v5.1.3"]
+    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["42 Lua-модулі MykolaCompanion v5.2.0"]
     Core -->|"/reload, логаут, /mykolasync"| SV["WTF/.../SavedVariables/MykolaCompanion.lua + MykolaAccountData"]
     Core -->|"У грі: Оверлеї (Сумки / Уніфікований Банк / Персонаж / Торговець / Профи / Бари / Таланти N)"| PlayerUI["Підсвітка слотів, кутові мітки Шмоту/Їжі/Рецептів/Квестів, тултіпи ForeverItemsDB, MykolaTalentSidePanel"]
     Core -->|"Події TAXIMAP_OPENED + позиція гравця"| RouteEng["Core/RouteEngine.lua + Data/QuestRouteDB.lua"]
@@ -24,16 +24,16 @@ flowchart TD
 
 ---
 
-## 2. Структура файлів (`41` модуль у `.toc` + `Media/` + `tools/` + `docs/`)
+## 2. Структура файлів (`42` модулі у `.toc` + `Media/` + `tools/` + `docs/`)
 
 Усі Lua-модулі завантажуються у строгому порядку з [MykolaCompanion.toc](../MykolaCompanion.toc) через спільний неймспейс `local _, ns = ...` (це утримує кількість top-level `local` у межах `< 150`, глибоко нижче ліміту Lua 5.1 у `200`).
 
 ### Ядро, медіа і локалізація
 | Файл | Призначення |
 |---|---|
-| `Init.lua` | Версія `5.1.3`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
+| `Init.lua` | Версія `5.2.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `useFLBScoring`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
-| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**973 ключі**) |
+| `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, опційної інтеграції FLB, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**980 ключів**) |
 | `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `ZONE_CHANGED_NEW_AREA`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 15 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolacrates`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |
 
 ### Бази даних (`Data/`)
@@ -58,6 +58,7 @@ flowchart TD
 | `Core/ProfCalcEngine.lua` | Динамічний калькулятор прокачки 1–300 (`cur -> 300` або `1 -> 300`), вирахування проміжних заготовок і залишків у сумках+банку, `+20%` буфер, ціни `Auctionator` vs NPC, UA/RU/EN текстовий звіт (без кирилиці в EN) і 1-клік експорт в **`Auctionator.API.v1.CreateShoppingList`** |
 | `Core/WaylaidCratesEngine.lua` | Рейтинг **30** *Waylaid Crates* за ціною за 1 `Merchant's Favor` через живі ціни `Auctionator`, облік сумок+банку, текстовий план і експорт списку покупок в `Auctionator` |
 | `Core/CombatLogger.lua` | Безпечний авто-логер боїв (`LoggingCombat` + `advancedCombatLogging=1` із відкладенням під час бою) для `classic.warcraftlogs.com` і `foreverlogs.gg` |
+| `Core/FLBBridge.lua` | Ізольований read-only адаптер до публічного runtime API `_G.ForeverLevelingBiS_API` (`v2–v9`, без копіювання чи читання файлів `ForeverLevelingBiS\Data\*.lua`): кешований індекс `GetFLBWishEntry` (захист Wish List від вендора, `itemString` суфікси й `by`-альти), `GetFLBSpecLines`, `ScoreItemWithFLB`, `GetFLBGain` (з `{ later = true }` до 60 рів.), дебаунс-підписки `OnChanged` / `OnWishListChanged` із захистом `InCombatLockdown()` |
 | `Core/BisEngine.lua` | Трекер Пре-Рейд (`P0`) та Фаза 1: Рейди + Т1 (`P1`) BiS (22 спеки з поділом Arms/Fury, автовизначення активного спеку + збереження вибору, перевірка надітого/сумок/банку з точним суфіксним зіставленням `DoesItemMatchBisUid` / `ownedByName`, локалізація UA/RU/EN) |
 | `Core/GearEngine.lua` | Оцінювач найкращої власної екіпіровки під Дуал-спек (`Active Spec` vs `Off-Spec`): сканує `CharacterFrame` (17 слотів), Сумки й Банк (варіант A: надіте+сумки конкурують напряму, банк підсвічується лише якщо кращий), розбирає Forever `ruRU`/`enUS` тултипи, враховує суфіксні BiS-бонуси, речі «на виріст» та дає `%` до надітого (`/mykola geardebug`) |
 | `Core/LockoutEngine.lua` | Акаунт-трекер КД (`MykolaAccountData`): рейдові КД (`P1/P2/P3/All`), `12` данжів Реалу Нижньої шахти (Східні королівства та Калімдор), КД крафтів Forever (Місячна тканина 95г, Трансмут 23–47г + кеш `TradeSkillUI`, Сільничка 71г, Снігороб 9000 23г) і тижневі квести |

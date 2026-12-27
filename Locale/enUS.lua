@@ -1046,4 +1046,13 @@ ns.Locales.en = {
     MSG_COMBATLOG_STATUS     = "CombatLog: %s | Advanced: %s | Auto Raid: %s | Auto Dungeon: %s",
     SET_CB_HIDE_BAGNON_ARROWS = "Hide Pawn green arrows in Bagnon",
     SET_TIP_HIDE_BAGNON_ARROWS = "Hides the green upgrade arrows drawn by Bagnon/Combuctor via Pawn on bag & bank slots. Pawn's tooltips, comparison window, and quest/loot advisors keep working normally.",
+
+    -- Optional Forever Leveling BiS (public runtime API)
+    REASON_FLB_WISH            = "Wish List (FLB)",
+    REASON_FLB_WISH_ALT        = "Wish List (FLB: %s)",
+    SET_CB_FLB_SCORING         = "Use FLB scoring for Dual-Spec",
+    SET_CB_FLB_SCORING_MISSING = "Use FLB scoring (addon not found)",
+    SET_TIP_FLB_SCORING        = "When Forever Leveling BiS is installed, scores owned gear (Character/Bags/Bank) using its public runtime API (never mixes scales; falls back to built-in weights when loading or unconfigured). Also protects FLB Wish List items from vendoring and adds +gain badges in the BiS tab.",
+    BIS_FLB_GAIN_TIP           = "Forever Leveling BiS: +%s upgrade for main spec",
+    BIS_FLB_GAIN_LATER_TIP     = "Forever Leveling BiS: +%s upgrade at a higher level",
 }

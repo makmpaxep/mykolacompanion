@@ -161,6 +161,15 @@ function ns.ClassifyItem(entry, stackCountOverride, profRanks)
         return "KEEP", ResolveDBText(qProt, "rKey", "rArg"), false, ahPrice, false, skillDiff, ahEval
     end
 
+    -- 2b. Forever Leveling BiS Wish List protection (optional runtime API; never auto-vendor)
+    local flbWish = ns.GetFLBWishEntry and ns.GetFLBWishEntry(id, entry.link)
+    if flbWish then
+        local wishReason = (flbWish.by and flbWish.by ~= "")
+            and ns.L("REASON_FLB_WISH_ALT", flbWish.by)
+            or ns.L("REASON_FLB_WISH")
+        return "KEEP", wishReason, false, ahPrice, false, skillDiff, ahEval
+    end
+
     -- 3. Active or Upcoming Leveling Reagent for ANY of the player's OWN professions (< 300)
     if profEval and profEval.diff > DIFF.NONE and ns.IsCraftReagentItem(id, entry.classID) then
         -- Special case: Enchanting starter mote 247786 becomes vendor trash after Enchanting 100

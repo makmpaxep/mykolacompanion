@@ -226,7 +226,15 @@ function ns.CreateSettingsPane(f, inset, SetBtnTooltip)
                 ns.EnsureSettings().hideBagnonUpgradeArrows = on
                 if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
             end, SetBtnTooltip, "SET_TIP_HIDE_BAGNON_ARROWS"),
+        MakeToggle(pane, 322, -339, "SET_CB_FLB_SCORING",
+            function() return ns.EnsureSettings().useFLBScoring ~= false end,
+            function(on)
+                ns.EnsureSettings().useFLBScoring = on
+                if ns.InvalidateGearEvalCache then ns.InvalidateGearEvalCache() end
+                if ns.RefreshBagOverlays then ns.RefreshBagOverlays() end
+            end, SetBtnTooltip, "SET_TIP_FLB_SCORING"),
     }
+    pane.cbFLBScoring = pane.toggles[#pane.toggles]
 
     local lblCorner = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     lblCorner:SetPoint("TOPLEFT", pane, "TOPLEFT", 322, -235)
@@ -437,8 +445,18 @@ function ns.RefreshSettingsPane(f, ovrCount)
     end
 
     p.secUI:SetText(ns.L("SET_SEC_UI"))
+    local flbReady = ns.IsFLBAvailable and ns.IsFLBAvailable(2)
     for _, cb in ipairs(p.toggles or {}) do
-        cb.text:SetText(ns.L(cb.lKey))
+        if cb == p.cbFLBScoring then
+            cb.text:SetText(ns.L(flbReady and "SET_CB_FLB_SCORING" or "SET_CB_FLB_SCORING_MISSING"))
+            if flbReady then
+                cb.text:SetTextColor(1.0, 1.0, 1.0)
+            else
+                cb.text:SetTextColor(0.58, 0.58, 0.58)
+            end
+        else
+            cb.text:SetText(ns.L(cb.lKey))
+        end
         cb:SetChecked(cb.getter() and true or false)
         FitCheckHitRect(cb)
     end
