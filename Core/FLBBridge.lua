@@ -182,7 +182,7 @@ function ns.GetFLBSpecLines()
     return nil
 end
 
-function ns.FindFLBLineForSpec(specKey, classFile, allowLine1)
+function ns.FindFLBLineForSpec(specKey, classFile, allowLine1, excludeLine)
     if not specKey then return nil end
     local lines = ns.GetFLBSpecLines()
     if type(lines) ~= "table" or #lines == 0 then return nil end
@@ -191,14 +191,16 @@ function ns.FindFLBLineForSpec(specKey, classFile, allowLine1)
     local maxIdx = math.min(#lines, 4)
     local pvpFallback = nil
     for i = startIdx, maxIdx do
-        local ln = lines[i]
-        if type(ln) == "table" and type(ln.spec) == "string" then
-            local mapped = ns.MapFLBSpecToMykola(cf, ln.spec)
-            if mapped == specKey then
-                if not ln.spec:find("pvp", 1, true) then
-                    return i
-                elseif not pvpFallback then
-                    pvpFallback = i
+        if i ~= excludeLine then
+            local ln = lines[i]
+            if type(ln) == "table" and type(ln.spec) == "string" then
+                local mapped = ns.MapFLBSpecToMykola(cf, ln.spec)
+                if mapped == specKey then
+                    if not ln.spec:find("pvp", 1, true) then
+                        return i
+                    elseif not pvpFallback then
+                        pvpFallback = i
+                    end
                 end
             end
         end

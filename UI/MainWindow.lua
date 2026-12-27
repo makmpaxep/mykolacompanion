@@ -1419,7 +1419,11 @@ function ns.RefreshUI()
     local vendStr = (MerchantFrame and MerchantFrame:IsShown()) and ns.L("VENDOR_OPEN") or ns.L("VENDOR_CLOSED")
     local aucStr  = ns.IsAuctionatorReady() and ns.L("AUC_OK") or ns.L("AUC_NONE")
     local extras  = ns.GetCharacterExtras()
-    mainFrame.stateText:SetText("|cffcfc3ad" .. ns.L("STATE_LINE", bankStr, vendStr, aucStr) .. "|r")
+    local stateStr = ns.L("STATE_LINE", bankStr, vendStr, aucStr)
+    if ns.IsFLBAvailable and ns.IsFLBAvailable(2) and ns.GetFLBVersion then
+        stateStr = stateStr .. "  •  FLB: |cff44ee66v" .. tostring(ns.GetFLBVersion()) .. "|r"
+    end
+    mainFrame.stateText:SetText("|cffcfc3ad" .. stateStr .. "|r")
     if mainFrame.goldText then
         mainFrame.goldText:SetText(ns.FormatMoney(extras.gold or 0))
     end
@@ -1879,13 +1883,16 @@ function ns.RefreshUI()
                 item.flbGainLater = nil
                 local flbBadge = nil
                 if item.isPlayerClass and item.owned ~= "EQUIPPED" and item.owned ~= "BAG"
-                    and ns.IsFLBAvailable and ns.IsFLBAvailable(4) and ns.GetFLBGain then
-                    local gain, _, isLater = ns.GetFLBGain(item.link or item.id, 1, true)
-                    local minGain = (ns.GetFLBUpgradeThreshold and ns.GetFLBUpgradeThreshold()) or 0.05
-                    if type(gain) == "number" and gain >= minGain then
-                        item.flbGain = gain
-                        item.flbGainLater = isLater and true or false
-                        flbBadge = string.format("+%.1f FLB", gain)
+                    and ns.IsFLBAvailable and ns.IsFLBAvailable(4) and ns.GetFLBGain and ns.FindFLBLineForSpec then
+                    local flbLine = ns.FindFLBLineForSpec(item.specKey, item.classFile, true)
+                    if flbLine then
+                        local gain, _, isLater = ns.GetFLBGain(item.link or item.id, flbLine, true)
+                        local minGain = (ns.GetFLBUpgradeThreshold and ns.GetFLBUpgradeThreshold()) or 0.05
+                        if type(gain) == "number" and gain >= minGain then
+                            item.flbGain = gain
+                            item.flbGainLater = isLater and true or false
+                            flbBadge = string.format("+%.1f FLB", gain)
+                        end
                     end
                 end
                 local indent = item.isBis and "" or "  "

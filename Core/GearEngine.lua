@@ -1326,9 +1326,11 @@ function ns.RefreshGearEval()
 
     local s = ns.EnsureSettings and ns.EnsureSettings() or {}
     local wantFLB = (s.useFLBScoring ~= false) and ns.IsFLBAvailable and ns.IsFLBAvailable(2)
-    local flbLineA = wantFLB and 1 or nil
-    local flbLineO = (wantFLB and offSpec and ns.IsFLBAvailable(4) and ns.FindFLBLineForSpec)
-        and ns.FindFLBLineForSpec(offSpec, classFile, false)
+    local flbLineA = (wantFLB and ns.FindFLBLineForSpec)
+        and ns.FindFLBLineForSpec(activeSpec, classFile, true)
+        or nil
+    local flbLineO = (wantFLB and offSpec and ns.FindFLBLineForSpec)
+        and ns.FindFLBLineForSpec(offSpec, classFile, true, flbLineA)
         or nil
     local specMode = {}
     specMode[activeSpec] = ApplySpecScoring(activeSpec, pool, flbLineA)

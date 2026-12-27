@@ -1,4 +1,4 @@
-# Mykola Companion (`v5.2.0`)
+# Mykola Companion (`v5.2.1`)
 
 [![Download on CurseForge](https://img.shields.io/badge/CurseForge-Download%20Addon-orange?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/mykola-companion) [![Download AI CLI (.zip)](https://img.shields.io/badge/Download-AI%20CLI%20(.zip)-brightgreen?logo=github&logoColor=white)](https://github.com/makmpaxep/mykolacompanion/releases/latest) ![WoW Forever](https://img.shields.io/badge/WoW%20Forever-16001-blue) ![Languages](https://img.shields.io/badge/UI-EN%20%7C%20UK%20%7C%20RU-green)
 
@@ -120,7 +120,7 @@ CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every
 
 ### Players (Recommended — Two-Folder CurseForge-Safe Setup)
 1. Install **Mykola Companion** via **CurseForge App** → `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download **`MykolaCompanion-CLI-5.2.0.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
+2. Download **`MykolaCompanion-CLI-5.2.1.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor**.
 4. In WoW Forever, click **Save + Reload** (or run `/mykolasync`), then ask your AI anything or run the CLI helpers:
    ```powershell
@@ -141,7 +141,7 @@ Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykola
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.2.0`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.2.1`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 

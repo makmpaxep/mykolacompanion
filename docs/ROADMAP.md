@@ -64,6 +64,9 @@
   * **Захист Wish List від вендора (`Core/Classifier.lua`):** будь-який предмет із Wish List FLB автоматично отримує статус `KEEP` (`Wish List (FLB)` або `Wish List (FLB: <ім'я>)`).
   * **Опційний скоринг дуал-спеку (`Core/GearEngine.lua` + `UI/SettingsPanel.lua`):** перемикач `useFLBScoring` (за замовч. `true`, працює лише за наявності FLB) — без змішування шкал (відкат на `GEAR_WEIGHTS`, якщо спека ще `loading` чи немає лінії у FLB).
   * **Живі бейджі `+gain FLB` у вкладці `BiS` (`Core/BisEngine.lua` + `UI/MainWindow.lua`):** компактні зелені бейджі апгрейдів (`gain >= UPGRADE_GAIN`) на ненадітих/відсутніх у сумках предметах + деталі в тултипі. Без встановленого FLB аддон лишається на 100% автономним і без змін.
+* [x] **v5.2.1 (FLB Spec-Line Matching Fix & Header API Indicator):**
+  * **Фікс змішування спеків у `GearEngine` та вкладці `BiS` (`Core/FLBBridge.lua`, `Core/GearEngine.lua`, `Core/BisEngine.lua`, `UI/MainWindow.lua`):** прибрано хардкод лінії `1` у `FLB` — тепер і активний спек, і офф-спек, і бейджі `+X.X FLB` у вкладці `BiS` строго шукають свою відповідну лінію `1..4` через `FindFLBLineForSpec(specKey, classFile, true, excludeLine)` (якщо у FLB немає такої лінії — чистий відкат на вбудовані `GEAR_WEIGHTS`, ніяких чужих ваг на хіла чи ШП!).
+  * **Індикатор у шапці вікна (`UI/MainWindow.lua`):** коли `ForeverLevelingBiS` підключений, у рядку стану поруч із `Auctionator` показується **`• FLB: vX`**.
 
 ---
 

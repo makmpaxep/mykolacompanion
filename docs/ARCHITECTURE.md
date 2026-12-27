@@ -1,4 +1,4 @@
-# 🏗️ Архітектура системи `MykolaCompanion` v5.2.0
+# 🏗️ Архітектура системи `MykolaCompanion` v5.2.1
 
 > Технічний устрій модульного WoW-аддона (**42** Lua-модулі + фірмова текстура `MykolaIcon.tga` + `8` ілюстрованих банерів вкладок, **100% standalone**) та містка «WoW Forever `16001` ↔ ШІ-штурман Коля» для публічного релізу на CurseForge.
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["42 Lua-модулі MykolaCompanion v5.2.0"]
+    Game["Клієнт WoW Forever (Interface 16001)"] --> Core["42 Lua-модулі MykolaCompanion v5.2.1"]
     Core -->|"/reload, логаут, /mykolasync"| SV["WTF/.../SavedVariables/MykolaCompanion.lua + MykolaAccountData"]
     Core -->|"У грі: Оверлеї (Сумки / Уніфікований Банк / Персонаж / Торговець / Профи / Бари / Таланти N)"| PlayerUI["Підсвітка слотів, кутові мітки Шмоту/Їжі/Рецептів/Квестів, тултіпи ForeverItemsDB, MykolaTalentSidePanel"]
     Core -->|"Події TAXIMAP_OPENED + позиція гравця"| RouteEng["Core/RouteEngine.lua + Data/QuestRouteDB.lua"]
@@ -31,7 +31,7 @@ flowchart TD
 ### Ядро, медіа і локалізація
 | Файл | Призначення |
 |---|---|
-| `Init.lua` | Версія `5.2.0`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `useFLBScoring`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
+| `Init.lua` | Версія `5.2.1`, іконка `Media\Textures\MykolaIcon`, типографіка `NotoSans-Regular.ttf` ("L") + `ApplyFont`, **`IsSecretValue` / `SafeString` / `SafeNumber`** (`16001` combat safety), `Utf8Lower` / `Utf8Sub`, константи `SKILL`, `DIFF`, `FOOD_TIER`, `GEAR_SPEC_COLORS`, `QUEST_TAIL_TIER`, `REAGENT_BAG = 5`, `BUYBACK_LIMIT = 12`, `DEFAULT_SETTINGS` (вкл. `bisPhase = "P0"`, `routeShowIncomplete = true`, `rememberLastTab = true`, `showGearSpecMarkers`, `useFLBScoring`, `gearOffSpec = "AUTO"`, `showSpecBagTint`, `hideBagnonUpgradeArrows`, `showRecipeMarkers`, `recipeOnlyOwnProfs`), `GetLang()` / `SetLang()` |
 | `Media\Textures\MykolaIcon.tga`, `Media\Textures\Tabs\Tab*.tga`, `Media\Fonts\NotoSans-Regular.ttf` | Фірмова сапфірово-золота емблема `MC` (`256x256` RGBA `.tga`), `8` ілюстрованих банерів вкладок (`256x128` 32-bit RGBA) та кириличний шрифт `Noto Sans` |
 | `Locale/enUS.lua`, `ukUA.lua`, `ruRU.lua` | Синхронізована локалізація UI, підказок, баз предметів, квест-хвостів, бази Forever, маркерів шмоту/рецептів, КД, Waylaid Crates, авто-логера, опційної інтеграції FLB, FAQ, маршрутів, білдів, BiS (`P0` + `P1`) і калькулятора проф (**980 ключів**) |
 | `MykolaCompanion.lua` | Дебаунсена та бойова (`InCombatLockdown()`) оркестрація подій (вкл. `MERCHANT_SHOW`/`MERCHANT_UPDATE`, `PLAYER_EQUIPMENT_CHANGED`, `UPDATE_INSTANCE_INFO`, `ZONE_CHANGED_NEW_AREA`, `TRADE_SKILL_LIST_UPDATE`, `QUEST_TURNED_IN`) і реєстрація 15 груп слеш-команд (`/mykola`, `/mykolaprofs`, `/mykolacrates`, `/mykolabis`, `/mykolacd`, `/mykolafaq`, `/mykolasettings`, `/mykolaroute`, `/mykolabars`, `/mykolabuilds`, `/mykolaexport`, `/mykolasync`, `/mykolapull`, `/mykolasell`, `/mykolaah`) |

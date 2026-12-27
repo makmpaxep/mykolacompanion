@@ -1,4 +1,4 @@
-# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.2.0)
+# AGENTS.md — Technical Contract for AI Assistants (`MykolaCompanion` v5.2.1)
 
 > Universal repository instructions for **any** coding/gaming AI assistant (Antigravity, Codex, Claude Code, Cursor, GitHub Copilot) working in the external dev repo (`MykolaCompanion-Dev\`).
 > Note: Antigravity also loads `GEMINI.md` locally if present (optional gitignored persona file; `AGENTS.md` is the committed repository contract). Both are excluded from CurseForge release ZIPs via `.pkgmeta`.
@@ -12,7 +12,7 @@
    * **`_forever_\Interface\AddOns\MykolaCompanion\`** — clean CurseForge-managed addon folder (auto-updated by CurseForge App). For fast local testing during development, run `python tools/mykola_cli.py deploy` (then `/reload` in WoW).
    * **`_forever_\Interface\AddOns\MykolaCompanion-CLI\`** — player AI chat sidecar (`0 .toc / 0 .lua`), untouched by CurseForge App auto-updates.
 2. **Mandatory Version Bump Rule (ALWAYS Before Release):**
-   * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.2.0 -> 5.2.1`, `minor`: `5.3.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
+   * Whenever ANY `.lua`, `.toc`, `Data/*.lua`, or user-facing feature/fix changes in the addon, **ALWAYS bump the version** (`patch`: `5.2.1 -> 5.2.2`, `minor`: `5.3.0`, etc.) in **both** `MykolaCompanion.toc` (`## Version:`) AND `Init.lua` (`ns.VERSION = "..."`, enforced by `validate`).
    * Sync the version number in `README.md`, `cli/AGENTS.md`, `cli/README.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, and add a changelog entry in `docs/ROADMAP.md` (`docs/CURSEFORGE.md` stays intentionally version-free so the CurseForge page description stays evergreen across patches).
    * Run `python tools/mykola_cli.py validate`, `python tools/mykola_cli.py package`, commit & push to GitHub (plus tag `vX.Y.Z`), and publish the new ZIP to CurseForge via `python tools/mykola_cli.py release` (always preview with `--dry-run` first).
    * **DB Sync & Release Cycle Rule:** Before cutting a DB-sync patch, inspect `git diff --stat Data/` (never ship an empty or timestamp-only release), cross-check manually maintained tables (`Data/CookingDB.lua` via `sync_forever_db.py` & `Core/LockoutEngine.lua` Undermine Reals vs `ForeverDungeonJournal`), update any changed DB counts across all docs, and **NEVER** run `deploy` during release (let CurseForge App update `AddOns\MykolaCompanion\`).
@@ -22,7 +22,7 @@
 ---
 
 ## 1. Project Identity & Goals
-* **Name:** `MykolaCompanion` (`Version: 5.2.0`, `Interface: 16001`, CurseForge ID: `1893799`, All Rights Reserved)
+* **Name:** `MykolaCompanion` (`Version: 5.2.1`, `Interface: 16001`, CurseForge ID: `1893799`, All Rights Reserved)
 * **Target Client / Mode:** **World of Warcraft: Forever** (official Blizzard Classic+ mode on **`Interface 16001`** client engine).
 * **Dual Mission:**
   1. In-game smart companion (`Reagent Sorter`, `Forever Secrets & Camp Encyclopedia Tooltips`, `Quest Tails`, `Profs 1-300 + Auctionator Shopping List`, `Settings & Language Switcher`, `Logistics Quest Route Planner`, `Action Bar Rank Guard`, `Talent Builds Advisor`, `Pre-Raid & Phase 1 BiS`) & zero-dependency AI telemetry bridge (`ExportModal`) + dual-mode CLI (`tools/mykola_cli.py`, packaged separately as CurseForge-safe `MykolaCompanion-CLI-<version>.zip` from `cli/`).

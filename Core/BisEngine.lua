@@ -551,6 +551,7 @@ function ns.BuildBisRows(opts)
                             owned     = GetOwnedState(rec),
                             entry     = rec.entry,
                             specKey   = specKey,
+                            classFile = cls,
                             phase     = phase,
                             isRaid    = rec.entry.p1 and true or false,
                             isPlayerClass = isPlayerClass,
