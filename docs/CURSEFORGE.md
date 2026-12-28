@@ -148,6 +148,8 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 4. In WoW Forever, click **Save + Reload** (or type `/mykolasync`), then ask your AI anything or run commands directly:
    ```powershell
    python tools/mykola_cli.py status
+   python tools/mykola_cli.py find "<item, quest, flight, rep, or ID>"
+   python tools/mykola_cli.py find --flights
    python tools/mykola_cli.py audit
    python tools/mykola_cli.py lookup "<item, quest, or ID>"
    python tools/mykola_cli.py validate
