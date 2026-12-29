@@ -1,10 +1,10 @@
-# Mykola Companion (`v5.2.1`)
+# Mykola Companion (`v5.2.2`)
 
 [![Download on CurseForge](https://img.shields.io/badge/CurseForge-Download%20Addon-orange?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/mykola-companion) [![Download AI CLI (.zip)](https://img.shields.io/badge/Download-AI%20CLI%20(.zip)-brightgreen?logo=github&logoColor=white)](https://github.com/makmpaxep/mykolacompanion/releases/latest) ![WoW Forever](https://img.shields.io/badge/WoW%20Forever-16001-blue) ![Languages](https://img.shields.io/badge/UI-EN%20%7C%20UK%20%7C%20RU-green)
 
 > **100% Standalone QoL Suite for World of Warcraft: Forever (`Interface 16001` — Blizzard Classic+)** — smart reagent sorter, Forever secrets & camp encyclopedia tooltips, spec-aware vendor/bag recipe & dual-spec best-owned gear markers, quest leftover guard, 1–300 profession leveling & Auctionator shopping list calculator, account-wide lockouts & Undermine Reals tracker, logistics route planner, action bar rank guard, 32 audited Forever talent builds, 22-spec Pre-Raid & Phase 1 Raids BiS tracker, visual color-legend FAQ & zero-dependency AI telemetry bridge.
 
-Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `980` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
+Languages built into the live **Settings** tab switcher (`Українська / Русский / English`, `991` synchronized keys, instant switching without `/reload`): **Ukrainian**, **Russian**, **English**.
 
 ---
 
@@ -78,7 +78,7 @@ Languages built into the live **Settings** tab switcher (`Українська /
 
 | Command | Action |
 |---|---|
-| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
+| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `tracker`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
 | `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & Waylaid Crates (`PROFS`) |
 | `/mykolacrates`, `/ящики`, `/скрині` | Open Waylaid Crates (Merchant's Favor) AH calculator (`PROFS`) |
 | `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid & Phase 1 BiS Gear Tracker |
@@ -120,7 +120,7 @@ CurseForge App deletes and replaces `Interface\AddOns\MykolaCompanion\` on every
 
 ### Players (Recommended — Two-Folder CurseForge-Safe Setup)
 1. Install **Mykola Companion** via **CurseForge App** → `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion\`.
-2. Download **`MykolaCompanion-CLI-5.2.1.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
+2. Download **`MykolaCompanion-CLI-5.2.2.zip`** (`MykolaCompanion-CLI-*.zip`) from the **Assets** section on [GitHub Releases](https://github.com/makmpaxep/mykolacompanion/releases/latest) and extract the `MykolaCompanion-CLI` folder **next to** it: `World of Warcraft\_forever_\Interface\AddOns\MykolaCompanion-CLI\`. *(**Important:** do **NOT** click `<> Code -> Download ZIP` and do **NOT** download `Source code (zip)`!)*
 3. Open `MykolaCompanion-CLI` in **Antigravity**, **VS Code**, or **Cursor**.
 4. In WoW Forever, click **Save + Reload** (or run `/mykolasync`), then ask your AI anything or run the CLI helpers:
    ```powershell
@@ -141,7 +141,7 @@ Clone [github.com/makmpaxep/mykolacompanion](https://github.com/makmpaxep/mykola
 ## 📄 Documentation
 * CurseForge Release Listing (EN): [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 * Player Guide (UA): [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-* Technical Architecture (`v5.2.1`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+* Technical Architecture (`v5.2.2`): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 * Roadmap & Changelog: [docs/ROADMAP.md](docs/ROADMAP.md)
 * AI Contributors Guide: [AGENTS.md](AGENTS.md)
 

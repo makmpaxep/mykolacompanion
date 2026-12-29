@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION    = "5.2.1"
+ns.VERSION    = "5.2.2"
 
 ns.SKILL = {
     COOKING        = 185,
@@ -209,6 +209,7 @@ ns.DEFAULT_SETTINGS = {
     cratesSelectedId    = nil,
     autoCombatLogRaid   = false,
     autoCombatLogDungeons = false,
+    hideQuestTrackerInRaid = "OFF", -- "OFF" | "RAID_BG" | "RAID_ONLY"
     autoAdvancedCombatLog = true,
     lockoutsView        = "RAIDS", -- "RAIDS" | "DUNGEONS" | "PROFS"
     lockoutsPhase       = "P1",    -- "P1" | "P2" | "P3" | "ALL"

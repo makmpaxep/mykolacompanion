@@ -1055,4 +1055,17 @@ ns.Locales.ru = {
     SET_TIP_FLB_SCORING        = "Если установлен Forever Leveling BiS, оценивает свой шмот (Персонаж/Сумки/Банк) через его публичный API (без смешивания шкал; откат на встроенные веса при загрузке или отсутствии линии). Также защищает Wish List FLB от вендора и добавляет бейджи +gain во вкладке BiS.",
     BIS_FLB_GAIN_TIP           = "Forever Leveling BiS: +%s апгрейд для мейн-спека",
     BIS_FLB_GAIN_LATER_TIP     = "Forever Leveling BiS: +%s апгрейд на более высоком уровне",
+
+    -- Raid Quest Tracker Auto-Hide (Core/QuestTrackerGuard.lua)
+    SET_RAID_TRACKER_LBL       = "Список квестов в рейде:",
+    SET_RAID_TRACKER_OFF       = "Не скрывать",
+    SET_RAID_TRACKER_RAID_BG   = "Рейд + БГ",
+    SET_RAID_TRACKER_RAID_ONLY = "Только рейд (без БГ)",
+    SET_TIP_RAID_TRACKER       = "Автоматически скрывает стандартный список квестов Blizzard (и поддерживаемые кастомные трекеры: Questdon, Kaliel's Tracker, Questie, MonkeyQuest) в рейде, чтобы рейд-фреймы вроде VuhDo не перекрывались и не теряли клики. Безопасный метод SetAlpha(0) + SetScale(0.001) вне боя. Команда: /mykola tracker",
+    MSG_TRACKER_MODE_OFF       = "Авто-скрытие списка квестов в рейде: ВЫКЛ.",
+    MSG_TRACKER_MODE_RAID_BG   = "Авто-скрытие списка квестов: Рейд + БГ.",
+    MSG_TRACKER_MODE_RAID_ONLY = "Авто-скрытие списка квестов: Только рейд (на БГ виден).",
+    MSG_TRACKER_PEEK_ON        = "Список квестов временно показан до выхода из рейда или повторного /mykola tracker.",
+    MSG_TRACKER_PEEK_OFF       = "Список квестов снова скрыт.",
+    MSG_TRACKER_DEFERRED       = "Ты в бою — видимость списка квестов обновится после боя.",
 }

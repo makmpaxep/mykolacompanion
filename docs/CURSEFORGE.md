@@ -2,7 +2,7 @@
 
 > **100% Standalone Quality-of-Life Companion for Official World of Warcraft: Forever (`Interface 16001`)** — Smart Reagent Sorter, Forever Secrets & Camp Encyclopedia Tooltips, Spec-Aware Recipe & Dual-Spec Best-Owned Gear Markers, Quest Tail Guard, 1–300 Profession Leveling & Auctionator Shopping List Calculator, Account-Wide Lockouts & Undermine Reals Tracker, Logistics Route Planner, Action Bar Rank Guard, 32 Audited Forever Talent Builds, 22-Spec Pre-Raid & Phase 1 Raids BiS Tracker, Visual Color-Legend FAQ & Zero-Dependency AI Telemetry Bridge.
 
-**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`980` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
+**Built-in Live Language & Typography Switcher (`SETTINGS` tab):** Ukrainian, Russian, and English (`991` synchronized keys + `Noto Sans (L)` / `Arial Narrow` / `WoW Default`, instant 100% switching including header professions and reagent names without `/reload`).
 
 ---
 
@@ -90,7 +90,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
 ### 10. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)
-* **Settings (`/mykolasettings`):** **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, **Open on last used tab** (`rememberLastTab`), **Square Corner switcher** (`Top-Right` default / `Top-Left`, avoids Pawn arrows), **Auto Combat Log toggles** (Raids / 5-man Dungeons), cursor tooltip anchoring, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap toggle, Forever/Disenchant/Overlay toggles, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and a selectable **GitHub** copy-box.
+* **Settings (`/mykolasettings`):** **Language (`Українська / Русский / English`)**, **UI Font (`Noto Sans (L)` / `Arial Narrow` / `WoW Default`)**, **Open on last used tab** (`rememberLastTab`), **Square Corner switcher** (`Top-Right` default / `Top-Left`, avoids Pawn arrows), **Raid Quest List Auto-Hide** (3-mode button: `Keep shown` / `Hide (Raid + BG)` / `Hide (Raid only)` — keeps VuhDo/raid frames click-free, `/mykola tracker`), **Auto Combat Log toggles** (Raids / 5-man Dungeons), cursor tooltip anchoring, Gear Off-Spec selector (`AUTO` / `OFF` / spec), minimap toggle, Forever/Disenchant/Overlay toggles, **Recipe marker & "Only my professions" toggles**, configurable **Auctionator minimum profit & vendor multiplier thresholds**, and a selectable **GitHub** copy-box.
 * **Color Legend & FAQ (`[?]` / `/mykolafaq`):** live rendered slot swatches showing every corner marker, border, rim, and bag tint side-by-side, Q&A nuances, and the full hotkeys & slash-command cheatsheet.
 
 ### 11. 🤖 Zero-Dependency AI Telemetry Bridge (`ExportModal`)
@@ -103,7 +103,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 
 | Command | Action |
 |---|---|
-| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
+| `/mykola`, `/микола`, `/коля` | Toggle main window (args: `route`, `bars`, `builds`, `bis`, `profs`, `crates`, `cd`, `log`, `tracker`, `faq`, `settings`, `font`, `pin`, `forever`, `cursor`, `bankdebug`, `geardebug`) |
 | `/mykolaprofs`, `/профи`, `/профы`, `/прокачка` | Open 1–300 Profession Leveling & Waylaid Crates (`PROFS`) |
 | `/mykolacrates`, `/ящики`, `/скрині` | Open Waylaid Crates (Merchant's Favor) AH calculator (`PROFS`) |
 | `/mykolabis`, `/біс`, `/бис`, `/пребис` | Open Pre-Raid & Phase 1 BiS Gear Tracker (`BIS`) |

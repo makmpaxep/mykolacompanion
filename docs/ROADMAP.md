@@ -67,6 +67,8 @@
 * [x] **v5.2.1 (FLB Spec-Line Matching Fix & Header API Indicator):**
   * **Фікс змішування спеків у `GearEngine` та вкладці `BiS` (`Core/FLBBridge.lua`, `Core/GearEngine.lua`, `Core/BisEngine.lua`, `UI/MainWindow.lua`):** прибрано хардкод лінії `1` у `FLB` — тепер і активний спек, і офф-спек, і бейджі `+X.X FLB` у вкладці `BiS` строго шукають свою відповідну лінію `1..4` через `FindFLBLineForSpec(specKey, classFile, true, excludeLine)` (якщо у FLB немає такої лінії — чистий відкат на вбудовані `GEAR_WEIGHTS`, ніяких чужих ваг на хіла чи ШП!).
   * **Індикатор у шапці вікна (`UI/MainWindow.lua`):** коли `ForeverLevelingBiS` підключений, у рядку стану поруч із `Auctionator` показується **`• FLB: vX`**.
+* [x] **v5.2.2 (Raid Quest Tracker Auto-Hide — 43 модулі / 991 ключ):**
+  * **Модуль `Core/QuestTrackerGuard.lua` + 3-режимний перемикач у `SETTINGS` (`Не ховати` / `Рейд + БГ` / `Тільки рейд (без БГ)`):** автоматично приховує стандартний `ObjectiveTrackerFrame` та кастомні трекери (`Questdon`, `Kaliel's Tracker`, `Questie`, `MonkeyQuest`) у рейді без taint (`SetAlpha(0)` + `SetScale(0.001)` поза боєм), щоб рейд-фрейми на кшталт `VuhDo` не перекривалися й не втрачали кліки. Команда `/mykola tracker` (у рейді тимчасово показує/ховає список, поза рейдом перемикає режим).
 
 ---
 

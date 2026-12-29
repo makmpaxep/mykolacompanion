@@ -31,7 +31,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **42** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`980`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,227` / `ProfLevelingDB` `134`/`149` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **43** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`991`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,227` / `ProfLevelingDB` `134`/`149` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```

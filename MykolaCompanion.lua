@@ -224,6 +224,7 @@ local EVENTS = {
     "UPDATE_INSTANCE_INFO",
     "RAID_INSTANCE_WELCOME",
     "ZONE_CHANGED_NEW_AREA",
+    "GROUP_ROSTER_UPDATE",
     "UNIT_SPELLCAST_SUCCEEDED",
     "CHAT_MSG_LOOT",
     "CHAT_MSG_CURRENCY",
@@ -275,6 +276,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         ns.ScheduleBarRefresh(0.60, event, false)
         ns.ScheduleTalentOverlayRefresh(0.65)
         if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(2.0, event) end
+        if ns.ScheduleQuestTrackerEval then ns.ScheduleQuestTrackerEval(0.8, event) end
         return
     end
 
@@ -286,6 +288,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
 
     if event == "PLAYER_REGEN_ENABLED" then
         if ns.FlushPendingCombatLogCvar then ns.FlushPendingCombatLogCvar() end
+        if ns.FlushPendingQuestTrackerGuard then ns.FlushPendingQuestTrackerGuard() end
         if ns.FlushPendingFLBUpdates then ns.FlushPendingFLBUpdates() end
         if pendingAfterCombat then
             local r = pendingCombatReason
@@ -341,11 +344,18 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         ns.ScheduleRefresh(0.60, event)
         ns.ScheduleBarRefresh(0.75, event, false)
         if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(1.5, event) end
+        if ns.ScheduleQuestTrackerEval then ns.ScheduleQuestTrackerEval(0.8, event) end
         return
     end
 
     if event == "ZONE_CHANGED_NEW_AREA" then
         if ns.ScheduleCombatLogCheck then ns.ScheduleCombatLogCheck(1.5, event) end
+        if ns.ScheduleQuestTrackerEval then ns.ScheduleQuestTrackerEval(0.5, event) end
+        return
+    end
+
+    if event == "GROUP_ROSTER_UPDATE" then
+        if ns.ScheduleQuestTrackerEval then ns.ScheduleQuestTrackerEval(0.25, event) end
         return
     end
 
@@ -553,6 +563,12 @@ SlashCmdList["MYKOLA"] = function(msg)
             or (s.cursorTooltip == "LEFT" and "MSG_CURSOR_LEFT")
             or "MSG_CURSOR_OFF"
         print(ns.L("PREFIX") .. ns.L(key))
+        return
+    elseif cmd == "tracker" or cmd == "трекер" or cmd == "questtracker" or cmd:match("^tracker%s+") or cmd:match("^трекер%s+") then
+        local arg = cmd:match("^%S+%s+(%S+)")
+        if ns.HandleQuestTrackerSlash then
+            ns.HandleQuestTrackerSlash(arg)
+        end
         return
     elseif cmd == "pin" or cmd == "marker" or cmd == "waypoint" or cmd == "мітка" or cmd == "метка" or cmd == "маркер" then
         local s = ns.EnsureSettings()

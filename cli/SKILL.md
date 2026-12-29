@@ -29,7 +29,7 @@ Run from the `MykolaCompanion-CLI\` root directory (Python 3.10+, standard libra
   ```powershell
   python tools/mykola_cli.py lookup "<ID_or_name_EN_or_RU>"
   ```
-* **Hygiene & sibling addon validator** (verifies `MykolaCompanion-CLI\` has **0 `.toc` / 0 `.lua` files**, then runs the full validation suite against `..\MykolaCompanion\`: 42 `.toc` modules, UTF-8, Lua syntax, `<150` top-level locals, no forbidden `FRIZQT__.TTF` glyphs, `980` synced `EN/UK/RU` locale keys, `32` 51-pt talent builds, `PreBisDB`, `ProfLevelingDB`, `WaylaidCratesDB`, `ForeverItemsDB`, icons, and safety invariants):
+* **Hygiene & sibling addon validator** (verifies `MykolaCompanion-CLI\` has **0 `.toc` / 0 `.lua` files**, then runs the full validation suite against `..\MykolaCompanion\`: 43 `.toc` modules, UTF-8, Lua syntax, `<150` top-level locals, no forbidden `FRIZQT__.TTF` glyphs, `991` synced `EN/UK/RU` locale keys, `32` 51-pt talent builds, `PreBisDB`, `ProfLevelingDB`, `WaylaidCratesDB`, `ForeverItemsDB`, icons, and safety invariants):
   ```powershell
   python tools/mykola_cli.py validate
   ```

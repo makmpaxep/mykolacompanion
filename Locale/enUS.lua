@@ -1055,4 +1055,17 @@ ns.Locales.en = {
     SET_TIP_FLB_SCORING        = "When Forever Leveling BiS is installed, scores owned gear (Character/Bags/Bank) using its public runtime API (never mixes scales; falls back to built-in weights when loading or unconfigured). Also protects FLB Wish List items from vendoring and adds +gain badges in the BiS tab.",
     BIS_FLB_GAIN_TIP           = "Forever Leveling BiS: +%s upgrade for main spec",
     BIS_FLB_GAIN_LATER_TIP     = "Forever Leveling BiS: +%s upgrade at a higher level",
+
+    -- Raid Quest Tracker Auto-Hide (Core/QuestTrackerGuard.lua)
+    SET_RAID_TRACKER_LBL       = "Raid quest list:",
+    SET_RAID_TRACKER_OFF       = "Keep shown",
+    SET_RAID_TRACKER_RAID_BG   = "Hide (Raid + BG)",
+    SET_RAID_TRACKER_RAID_ONLY = "Hide (Raid only)",
+    SET_TIP_RAID_TRACKER       = "Automatically hides Blizzard's ObjectiveTrackerFrame (and supported custom trackers: Questdon, Kaliel's Tracker, Questie, MonkeyQuest) while in a raid so raid frames like VuhDo are never covered or lose clicks. Uses taint-free SetAlpha(0) + SetScale(0.001) outside combat. Slash: /mykola tracker",
+    MSG_TRACKER_MODE_OFF       = "Raid quest tracker auto-hide: OFF (always shown).",
+    MSG_TRACKER_MODE_RAID_BG   = "Raid quest tracker auto-hide: Raid + Battlegrounds.",
+    MSG_TRACKER_MODE_RAID_ONLY = "Raid quest tracker auto-hide: Raids only (shown on BG).",
+    MSG_TRACKER_PEEK_ON        = "Quest tracker temporarily shown until you leave raid or run /mykola tracker again.",
+    MSG_TRACKER_PEEK_OFF       = "Quest tracker hidden again.",
+    MSG_TRACKER_DEFERRED       = "You are in combat — quest tracker change will apply after combat ends.",
 }
