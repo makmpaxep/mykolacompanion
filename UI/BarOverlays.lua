@@ -7,6 +7,8 @@ local MAX_EXT_BUTTONS = 180
 local hooksInstalled = false
 local tipHooked      = false
 local activeOverlays = {}
+local barOverlays    = setmetatable({}, { __mode = "k" })
+local barTipAdded    = setmetatable({}, { __mode = "k" })
 
 local BLIZZARD_BAR_PREFIXES = {
     "ActionButton",
@@ -31,8 +33,9 @@ local function MakeEdge(frame, p1, p2, w, h)
 end
 
 local function GetOrCreateBarOverlay(btn)
-    local o = btn._mykolaRankOverlay
+    local o = barOverlays[btn]
     if o then return o end
+    if InCombatLockdown and InCombatLockdown() then return nil end
 
     local anchor = btn.icon or btn
     o = CreateFrame("Frame", nil, btn)
@@ -76,7 +79,7 @@ local function GetOrCreateBarOverlay(btn)
     o.macroTag = macroTag
 
     o:Hide()
-    btn._mykolaRankOverlay = o
+    barOverlays[btn] = o
     return o
 end
 
@@ -112,7 +115,7 @@ end
 
 local function UpdateActionButtonOverlay(btn, enabled)
     if not btn then return end
-    local existing = btn._mykolaRankOverlay
+    local existing = barOverlays[btn]
     if not enabled or (btn.IsShown and not btn:IsShown()) then
         if existing then existing:Hide() end
         return
@@ -126,6 +129,7 @@ local function UpdateActionButtonOverlay(btn, enabled)
     end
 
     local o = GetOrCreateBarOverlay(btn)
+    if not o then return end
     StyleBarOverlay(o, issue)
     o:Show()
     activeOverlays[o] = true
@@ -183,7 +187,7 @@ function ns.RefreshBarOverlays()
 end
 
 local function AppendActionSlotTooltip(tooltip, forcedSlot)
-    if not tooltip or tooltip._mykolaBarRankTipAdded then return end
+    if not tooltip or barTipAdded[tooltip] then return end
     local slot = forcedSlot
     if not slot and tooltip.GetOwner then
         local owner = tooltip:GetOwner()
@@ -194,7 +198,7 @@ local function AppendActionSlotTooltip(tooltip, forcedSlot)
     local issue = ns.GetActionSlotRankIssue(slot)
     if not issue then return end
 
-    tooltip._mykolaBarRankTipAdded = true
+    barTipAdded[tooltip] = true
     if issue.status == "FORGOT" then
         tooltip:AddLine(ns.L("PREFIX") .. "|cffff6633" .. ns.L("TIP_BAR_FORGOT", issue.currentRank, issue.maxRank) .. "|r", 1, 0.55, 0.35, true)
     elseif issue.status == "MACRO" then
@@ -212,7 +216,7 @@ local function InitBarTooltipHook()
 
     if GameTooltip and GameTooltip.HookScript then
         GameTooltip:HookScript("OnTooltipCleared", function(self)
-            self._mykolaBarRankTipAdded = nil
+            barTipAdded[self] = nil
         end)
     end
 
@@ -250,6 +254,7 @@ function ns.InitBarOverlays()
 
     if type(rawget(_G, "ActionButton_Update")) == "function" then
         hooksecurefunc("ActionButton_Update", function(btn)
+            if InCombatLockdown and InCombatLockdown() then return end
             local settings = ns.EnsureSettings()
             UpdateActionButtonOverlay(btn, settings.showBarOverlays ~= false)
         end)

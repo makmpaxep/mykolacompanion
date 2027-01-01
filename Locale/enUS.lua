@@ -392,7 +392,7 @@ ns.Locales.en = {
     CLASS_WARLOCK          = "Warlock",
     CLASS_DRUID            = "Druid",
 
-    -- 30 Curated Forever Meta Builds
+    -- 32 Curated Forever Meta Builds
     BUILD_PRIEST_SHADOW_LVL_TITLE  = "Shadow: Leveling & Solo (14/3/34)",
     BUILD_PRIEST_SHADOW_LVL_DESC   = "Spirit Tap -> rush Shadowform at 40 -> 3/3 Twilight Focus -> Twin Disc + Meditation.",
     BUILD_PRIEST_SHADOW_RAID_TITLE = "Shadow: Raid DPS (15/3/33)",
@@ -772,7 +772,7 @@ ns.Locales.en = {
     SET_CB_FOREVER_TIPS      = "Forever Secrets & Camp Tooltips",
     SET_CB_GEAR_TIPS         = "Gear Disenchant vs AH Verdict",
     SET_CB_BAG_OV            = "Skill-Up Borders (Bags & Bank)",
-    SET_CB_FOOD_CORNERS      = "Spec Food Markers (Top-Left)",
+    SET_CB_FOOD_CORNERS      = "Spec Food Markers",
     SET_CB_QUEST_CORNERS     = "Quest Tail Markers (Bottom-Left)",
     SET_CB_BAR_OV            = "Outdated Spell Rank Borders",
     SET_CB_TRAIN_ALERT       = "Trainer New Rank Chat Alert",
@@ -788,7 +788,7 @@ ns.Locales.en = {
     SET_TIP_AH_RATIO         = "Unit AH price must beat NPC vendor price by at least this multiplier to avoid penny listings.",
     SET_CHEATSHEET_HDR       = "Quick Controls & Slash Commands:",
     SET_CHEATSHEET_LEFT      = "• Ctrl-Click icon: Dressing Room preview\n• Shift-Click row: Link item or recipe\n• Right-Click row: Override [*] or Ignore rank\n• Shift+Right-Click minimap: AI Prompt",
-    SET_CHEATSHEET_RIGHT     = "/mykola  (/mykolaprofs, /mykolacd, /mykolabis, /mykolaroute, /mykolafaq)\n/mykolaexport  — AI telemetry prompt\n/mykolasell  — Sell up to 12 vendor stacks\n/mykolasync  — Save snapshot & /reload",
+    SET_CHEATSHEET_RIGHT     = "/mykola  (/mykolaprofs, /mykolacrates, /mykolacd, /mykolabis, /mykolaroute, /mykolafaq)\n/mykola tracker | /mykola log  — Raid tracker & WCL logger\n/mykolaexport | /mykolasell | /mykolasync  — AI, Sell 12, Reload",
     SET_BTN_RESET            = "Reset Settings",
     SET_TIP_RESET            = "Restores all addon settings (except language) to defaults.",
     SET_BTN_CLR_OVR          = "Clear Overrides (%d)",
@@ -936,7 +936,7 @@ ns.Locales.en = {
     -- Visual Color Legend & FAQ Panel ([?] button)
     TIP_FAQ_BTN              = "Open Visual Color Legend, Nuances FAQ & Quick Commands Cheatsheet (/mykolafaq).",
     FOOTER_FAQ               = "Color Legend & FAQ  |  Mykola Companion v%s",
-    FAQ_SEC_SPEC_COLORS      = "1. Unified Spec Color Standard (Top-Left Corner & Recipe Lists)",
+    FAQ_SEC_SPEC_COLORS      = "1. Unified Spec Color Standard (Top-Right by Default, Configurable & Recipe Lists)",
     FAQ_SEC_OTHER_MARKS      = "2. Quest Tails, Icon Borders & Specialty Containers",
     FAQ_SEC_NUANCES          = "3. Key Nuances & Short FAQ",
     FAQ_SW_ACTIVE_TITLE      = "Cyan — Active Spec Top Pick",
@@ -966,11 +966,11 @@ ns.Locales.en = {
     FAQ_Q2                   = "Q: Why do Food & Recipes show Violet even without Dual Spec?",
     FAQ_A2                   = "Recipes and food always preview other trees of your class in Violet so you never miss good vendor recipes or raid consumables ahead of time.",
     FAQ_Q3                   = "Q: Are my Enchanting, Cloth, Raid Food & Quest items safe from auto-vendoring?",
-    FAQ_A3                   = "Yes. Protected craft mats, 250-300+ raid food, library books, keys, repeatable quest items, Quest Tails, and marked spec gear are never sent to VENDOR. Selling is also hard-capped at 12 slots per click (Buyback limit).",
+    FAQ_A3                   = "Yes. Protected craft mats, 250-300+ raid food, library books, keys, Waylaid Crates, FLB Wish List items, repeatable quest items, Quest Tails, and marked spec gear are never sent to VENDOR. Selling is also hard-capped at 12 slots per click (Buyback limit).",
     FAQ_Q4                   = "Q: How does 'AI Prompt' work, and what is on GitHub?",
     FAQ_A4                   = "'AI Prompt' copies a self-contained snapshot of your character, gear, professions, quests, and lockouts for any AI chat. GitHub hosts bug reports, updates, and the full Python CLI companion for local assistants.",
-    FAQ_Q5                   = "Q: Compatibility with Bagnon, Baganator, ElvUI, TipTac, Pawn?",
-    FAQ_A5                   = "Isolated adapters support Bagnon / Combuctor (BagBrother), Baganator (official corner-widget API), and ElvUI Bags — cached alt/offline banks stay clean. If you use TipTac or ElvUI Tooltip, turn off Cursor Tooltip in Settings. If Pawn or a talent addon overlaps a corner/bar, toggle that overlay off individually.",
+    FAQ_Q5                   = "Q: Compatibility with Bagnon, Baganator, ElvUI, VuhDo, Pawn, FLB?",
+    FAQ_A5                   = "Isolated adapters support Bagnon / Combuctor (incl. hiding Pawn arrows), Baganator (official API), ElvUI Bags, and optional Forever Leveling BiS (FLB) API (Wish List protection, Dual-Spec scoring & BiS +gain). In Settings you can also auto-hide the Quest Tracker in Raids/BGs (VuhDo-safe), toggle WCL Combat Logging, or disable Cursor Tooltip for TipTac/ElvUI.",
 
     -- Waylaid Crates (Merchant's Favor) Calculator & Sub-Tab
     PROFS_SUB_LEVEL          = "Leveling 1-300",

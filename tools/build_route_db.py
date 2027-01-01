@@ -144,6 +144,15 @@ ZONE_CONT = {
     1433: 0, 1434: 0, 1435: 0, 1436: 0, 1437: 0, 1453: 0, 1455: 0, 1458: 0, 2548: 0,
 }
 
+DUNGEON_EN = {
+    742: "Blackwing Lair",
+    743: "Ruins of Ahn'Qiraj",
+    744: "Temple of Ahn'Qiraj",
+    754: "Naxxramas",
+    2981: "Hyjal Summit",
+    3052: "The Barrow Deeps",
+}
+
 DUNGEON_RU = {
     63: "Мертвые копи",
     64: "Крепость Темного Клыка",
@@ -164,15 +173,21 @@ DUNGEON_RU = {
     241: "Зул'Фаррак",
     246: "Некроситет",
     316: "Монастырь Алого ордена",
+    742: "Логово Крыла Тьмы",
+    743: "Руины Ан'Киража",
+    744: "Храм Ан'Киража",
+    754: "Наксрамас",
     760: "Логово Ониксии",
     2959: "Даларан",
     2970: "Затопленный город",
     2974: "Цитадель Черночрева",
+    2981: "Вершина Хиджала",
     2994: "Тюрьма Алькац",
     2998: "Раскопки в Болотине",
     2999: "Руины Лордерона",
     3001: "Терраса Творца",
     3039: "Крепость Крол'док",
+    3052: "Курганные недра",
     3065: "Чертог Танов",
 }
 
@@ -196,15 +211,21 @@ DUNGEON_UK = {
     241: "Зул'Фаррак",
     246: "Некроситет",
     316: "Монастир Багряного ордену",
+    742: "Лігво Крила Темряви",
+    743: "Руїни Ан'Кіражу",
+    744: "Храм Ан'Кіражу",
+    754: "Наксрамас",
     760: "Лігво Оніксії",
     2959: "Даларан",
     2970: "Затоплене місто",
     2974: "Цитадель Чорночерева",
+    2981: "Вершина Гіджалу",
     2994: "В'язниця Алькац",
     2998: "Розкопки в Болотині",
     2999: "Руїни Лордерона",
     3001: "Тераса Творця",
     3039: "Фортеця Крол'док",
+    3052: "Курганні нетрі",
     3065: "Чертог Танів",
 }
 
@@ -284,6 +305,27 @@ def parse_spoken_zones(path: Path) -> dict[int, str]:
     for m in re.finditer(r"^\s*\[(\d+)\]\s*=\s*\{\s*\n\s*name\s*=\s*\"([^\"]+)\"", text, re.M):
         out[int(m.group(1))] = m.group(2)
     return out
+
+
+def load_existing_route_zones(path: Path) -> tuple[dict[int, str], dict[int, str]]:
+    """Preserve existing zone names from Data/QuestRouteDB.lua when Spoken_Places is not installed."""
+    zones_en: dict[int, str] = {}
+    zones_ru: dict[int, str] = {}
+    if not path.exists():
+        return zones_en, zones_ru
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    m_blk = re.search(r"ns\.ROUTE_ZONES\s*=\s*\{(.*?)\n\}", text, re.S)
+    if not m_blk:
+        return zones_en, zones_ru
+    for row in re.finditer(
+        r'^\s*\[(\d+)\]\s*=\s*\{[^\n]*?\ben\s*=\s*"((?:\\.|[^"])*)"[^\n]*?\bru\s*=\s*"((?:\\.|[^"])*)"',
+        m_blk.group(1),
+        re.M,
+    ):
+        zid = int(row.group(1))
+        zones_en[zid] = row.group(2).replace('\\"', '"').replace("\\\\", "\\")
+        zones_ru[zid] = row.group(3).replace('\\"', '"').replace("\\\\", "\\")
+    return zones_en, zones_ru
 
 
 def parse_openxp_ru_names(path: Path) -> tuple[dict[int, str], dict[str, str]]:
@@ -466,7 +508,13 @@ def parse_dungeons(att_text: str, ent_path: Path, places_text: str) -> dict[int,
         for row in re.finditer(r"^\s*\[(\d+)\]\s*=\s*\{\s*\{\s*(\d+),\s*([\d.]+),\s*([\d.]+)\s*\}", ent_txt, re.M):
             did = int(row.group(1))
             emap, ex, ey = int(row.group(2)), float(row.group(3)), float(row.group(4))
-            d = dungeons.setdefault(did, {"en": f"Dungeon #{did}", "ru": DUNGEON_RU.get(did, f"Подземелье #{did}")})
+            d = dungeons.setdefault(
+                did,
+                {
+                    "en": DUNGEON_EN.get(did, f"Dungeon #{did}"),
+                    "ru": DUNGEON_RU.get(did, DUNGEON_EN.get(did, f"Подземелье #{did}")),
+                },
+            )
             d["map"], d["x"], d["y"] = emap, ex, ey
 
     # Forever custom map-pinned entrances from Places.lua ({ nil, u, v, { { mapID, name, ... } }, map = uiMapID })
@@ -516,14 +564,17 @@ def split_top_fields(body: str) -> list[str]:
 
 def main() -> int:
     required = [
-        ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua",
-        ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua",
         ADDONS_ROOT / "OpenMap" / "Data" / "Forever" / "Places.lua",
         ADDONS_ROOT / "OpenMap" / "Data" / "Forever" / "FlightData.lua",
         ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Quest_Texts.lua",
     ]
+    if not OUT_PATH.exists():
+        required.extend([
+            ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua",
+            ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua",
+        ])
     missing = [str(p) for p in required if not p.exists()]
     if missing:
         print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки QuestRouteDB.lua:")
@@ -532,8 +583,9 @@ def main() -> int:
         print("Data/QuestRouteDB.lua НЕ змінено (готова автономна БД вже в репозиторії).")
         return 1
 
-    zones_ru = parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua")
-    zones_en = parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua")
+    zones_en, zones_ru = load_existing_route_zones(OUT_PATH)
+    zones_ru.update(parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "ruRU" / "Zones.lua"))
+    zones_en.update(parse_spoken_zones(ADDONS_ROOT / "Spoken_Places" / "Data" / "enUS" / "Zones.lua"))
     taxi_ru, npc_ru = parse_openxp_ru_names(ADDONS_ROOT / "OpenXP_ruRU" / "Names.lua")
 
     places_path = ADDONS_ROOT / "OpenMap" / "Data" / "Forever" / "Places.lua"

@@ -606,13 +606,17 @@ function ns.EvaluateTalentPlan(classFileOverride, buildIDOverride)
                 break
             end
         end
-        -- Priority 2: any uncompleted step in build.order Blizzard currently allows buying (if player changed order)
+        -- Priority 2: any uncompleted target node Blizzard currently allows buying (if player changed order)
         if not nextNodeID then
-            for idx, st in ipairs(build.order or {}) do
-                local rec = byNode[st.node]
-                if rec and rec.cur < st.target and rec.canBuy then
-                    nextStepIdx = idx
-                    nextNodeID  = st.node
+            for _, rec in pairs(byNode) do
+                if rec and rec.target and rec.cur < rec.target and rec.canBuy then
+                    nextNodeID = rec.nodeID
+                    for idx, st in ipairs(build.order or {}) do
+                        if st.node == nextNodeID and rec.cur < st.target then
+                            nextStepIdx = idx
+                            break
+                        end
+                    end
                     break
                 end
             end

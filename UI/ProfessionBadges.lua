@@ -409,7 +409,8 @@ local function BuildSpecWinnerMap()
         local keep = false
         if eval.isGear then
             local topIlvl = maxIlvlByGroup[gk] or 0
-            local isBiS = eval.outputItemID and ns.PREBIS_ITEMS and ns.PREBIS_ITEMS[eval.outputItemID]
+            local bisMatches = eval.outputItemID and ns.GetItemBisMatches and ns.GetItemBisMatches(eval.outputItemID)
+            local isBiS = (type(bisMatches) == "table" and #bisMatches > 0)
             keep = isBiS or ((eval.ilvl or 0) >= (topIlvl - 3))
         else
             local topScore = maxScoreByGroup[gk] or 0

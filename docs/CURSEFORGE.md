@@ -33,12 +33,12 @@ Compatible with **Blizzard default bags/bars**, **Bagnon / Combuctor (`BagBrothe
 
 ### 2. 🔍 WoW Forever Encyclopedia Tooltips, Food Tiers & Gear Verdicts
 Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant decision support:
-* **WoW Forever Secrets, Camp Utilities, Keys & Starters (`ForeverItemsDB` — `602` entries):**
+* **WoW Forever Secrets, Camp Utilities, Keys & Starters (`ForeverItemsDB` — `601` entries):**
   * **Secrets & Puzzles:** step-by-step guidance for hidden Forever chains such as the 4 regional Echoes → **Scarlet Banner** SM Library puzzle, **Cozy Sleeping Bag** (`+3%` rested XP buff), and **Student Fodder**.
   * **Camping 101 & Campfire Stations (`39` items + `26` Blueprints):** exact buff/utility explanation for every profession's campfire object (*Mana Well*, *Sharpening Wheel*, *Enchanted Lute*, *Camp Tent*, *Reagent Bot*, *Repair Bot*, *Incense Candle*, *Fish Bowl*, *Lodestone*, *Camp Chair*, *Faction Banner*, etc.) and shared `1h` cooldown notes.
   * **Currencies & Custom Dungeon Keys:** *Tarnished Undermine Real* (Booty Bay Pix Xizzix pre-raid BiS vendor), *Blackmaw Pouch*, *Krol'dok Compound/Ogre Keys*, and *Overseer's Keyring*.
   * **Merchant Favor Recipes (`315` items):** displays required skill and **Merchant Favor** standing right on vendor recipes.
-  * **Custom Quest-Starter Drops (`210` items):** displays started quest name, level, live completion check (`[Already Completed]` vs pending), **turn-in NPC, zone & `[X, Y]`**, and a bright red **`[ONLY HORDE/ALLIANCE - wrong faction!]`** alert when hovering an opposite-faction starter on the Auction House or in bags (while keeping neutral *Craftsman's Writ* orders properly unmarked, **plus live Auctionator crafted-item cost & `[have: X/Y]` owned count on all `150/150` Writs**).
+  * **Custom Quest-Starter Drops (`209` items):** displays started quest name, level, live completion check (`[Already Completed]` vs pending), **turn-in NPC, zone & `[X, Y]`**, and a bright red **`[ONLY HORDE/ALLIANCE - wrong faction!]`** alert when hovering an opposite-faction starter on the Auction House or in bags (while keeping neutral *Craftsman's Writ* orders properly unmarked, **plus live Auctionator crafted-item cost & `[have: X/Y]` owned count on all `150/150` Writs**).
   * Protected secrets, camp items, keys, currencies, and uncompleted starters are guarded from accidental `VENDOR` classification (`Toggle: /mykola forever`).
 * **`38` Stormwind Library Books:** gold tooltip reminder pointing to Librarian Garion Wendell `(48.9, 86.5)` + 1-click bank pull button.
 * **Dual-Spec Best-Owned Gear Markers (`Core/GearEngine.lua`):** evaluates every weapon, armor piece, and accessory across your **Character (`17` paperdoll slots), Bags, and Bank**:
@@ -54,7 +54,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 * **Optional Cursor Tooltip Anchor (`/mykola cursor`):** dock world/item tooltips right next to your mouse (`RIGHT`, `LEFT`, or `OFF`).
 
 ### 3. 🧹 Quest Leftovers & Forgotten Quest Guard (`TAILS`)
-* Scans `3,095` quest-item links (`2,864` quests in `QuestItemsDB.lua`) to highlight dead weight in your bags and bank:
+* Scans `3,096` quest-item links (`2,866` quests in `QuestItemsDB.lua`) to highlight dead weight in your bags and bank:
   * **Red Square (Bottom-Left):** item belongs to a quest you have **already completed** — safe to discard.
   * **Yellow Square (Bottom-Left):** non-repeatable quest item **not in your quest log** (abandoned or never accepted).
 * Never flags keys (`classID == 13`), reusable summon/T0.5 quest tools (`22115`, `21986`, `22056`), repeatable quests, active log quests, crafting reagents, food, library books, or gear — and **never** auto-vendors `TAILS`.
@@ -74,7 +74,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
 * Adds an embedded top advisor bar in `PlayerSpellsFrame`, a high-readability right-side drawer (`MykolaTalentSidePanel`) with spell/spec icons and tooltips, `cur/target` + **`NEXT`** overlays directly on talent nodes, and **account-wide custom builds** (**Save My Build** / **Use Current**) with clean **Forever `v2` talent code import & export**.
 
 ### 7. 🧪 1–300 Profession Leveling, Waylaid Crates & Auctionator Shopping List (`PROFS`)
-* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `134` reagents & `149` steps).
+* Built-in Forever `1–300` leveling routes for all **8 crafting professions** (`Enchanting`, `Tailoring`, `Alchemy`, `Blacksmithing`, `Leatherworking`, `Engineering`, `Cooking`, `First Aid` — `117` reagents & `152` steps).
 * Calculates dynamic needs from your current profession skill (`cur -> 300`) or `1 -> 300`, accounts for intermediate crafted materials (`made along the way`), subtracts bags/Reagent Bag/bank stock, toggles `+20%` RNG buffer, and separates NPC vendor costs from live **Auctionator** totals.
 * **Waylaid Crates (Merchant's Favor) Sub-Tab (`/mykolacrates`):** ranks all **30** crates by live Auctionator cost per Favor (with material-first rows, `All / Large 30–40 / In Bags` filters, target Favor goal, bags/bank deduction, live crate tooltips, turn-in NPC coords, and full `VENDOR` protection).
 * **Send to Auctionator (1 Click):** exports missing leveling reagents or the selected crate + best material directly into a dedicated **Auctionator Shopping List** with exact quantities, or copies a clean formatted plan via `ExportModal`.
@@ -86,7 +86,7 @@ Every item tooltip (bags, bank, merchant, loot, AH, chat links) provides instant
   * **Auto Combat Logger (`classic.warcraftlogs.com` / `foreverlogs.gg`):** opt-in toggles in `SETTINGS` for **Raids** and **5-man Dungeons** (never battlegrounds/arenas), auto-enables `advancedCombatLogging=1` outside combat, and adds a live **`REC` manual toggle button** in `LOCKOUTS` (`/mykola log`).
 
 ### 9. 🏆 Pre-Raid & Phase 1 Raids BiS Gear Tracker (`BIS`) & Dressing Room (`Ctrl-Click`)
-* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,227` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
+* Standalone `PreBisDB.lua` for **22 WoW Forever specs across all 9 classes** (`1,241` items across `16` gear slots, splitting Warrior **Arms** & **Fury**) with an in-tab **Phase selector (`Pre-Raid BiS` / `Phase 1: Raids + Tier 1` covering *Onyxia's Lair*, *Barrow Deeps*, *Hyjal Summit* & T1 sets)**, `#1 BiS` + alternatives, bosses/dungeons/quests/Tarnished Undermine Real sources, live `[EQUIPPED]` / `[BAG]` / `[BANK]` badges (with exact random-suffix name matching across all `126` suffixed BiS entries), and `[Pre-BiS]` / `[P1 BiS]` item tooltip tags.
 * **`Ctrl-Click`** any item icon across `BIS`, `PROFS`, `Bags`, or `Tails` to preview it directly in Blizzard's **Dressing Room**.
 
 ### 10. ⚙️ Settings (`SETTINGS`) & Visual Color Legend (`[?]` FAQ)

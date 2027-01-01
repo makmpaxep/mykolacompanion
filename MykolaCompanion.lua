@@ -1,4 +1,4 @@
--- MykolaCompanion.lua: Lightweight Debounced & Combat-Safe Event Orchestrator (v5.1.0)
+-- MykolaCompanion.lua: Lightweight Debounced & Combat-Safe Event Orchestrator (v5.2.3)
 local ADDON_NAME, ns = ...
 
 local refreshTimer
@@ -233,7 +233,7 @@ for _, ev in ipairs(EVENTS) do
     pcall(eventFrame.RegisterEvent, eventFrame, ev)
 end
 
-eventFrame:SetScript("OnEvent", function(_, event, arg1)
+eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON_NAME then
             ns.EnsureSettings()

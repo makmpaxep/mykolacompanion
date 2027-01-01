@@ -1,4 +1,4 @@
--- UI/BagOverlays.lua: Border-Only Skill-Up Highlights + Top-Left Class/Spec Food Marker on Bags, Bank & Tooltips
+-- UI/BagOverlays.lua: Border-Only Skill-Up Highlights + Spec Gear/Food/Recipe Markers on Bags, Bank & Tooltips
 local _, ns = ...
 
 local DIFF = ns.DIFF
@@ -25,6 +25,7 @@ local activeQuestCorners = {}
 local activeGearCorners = {}
 local activeBagTints = {}
 local activeMerchantCorners = {}
+local btnOverlays = setmetatable({}, { __mode = "k" })
 local activeShowQuest = true
 local activeShowRecipes = true
 local activeShowBagTint = true
@@ -296,10 +297,10 @@ end
 
 -- Border-ONLY overlay (NO corner square!)
 local function GetOrCreateOverlay(btn)
-    local o = btn._mykolaSkillBorder
-    if o then return o end
+    local st = btnOverlays[btn]
+    if st and st.skill then return st.skill end
 
-    o = CreateFrame("Frame", nil, btn)
+    local o = CreateFrame("Frame", nil, btn)
     o:SetAllPoints(btn)
     if o.SetFrameLevel and btn.GetFrameLevel then
         o:SetFrameLevel((tonumber(btn:GetFrameLevel()) or 1) + 14)
@@ -315,7 +316,8 @@ local function GetOrCreateOverlay(btn)
         MakeEdge(o, "TOPRIGHT",   "BOTTOMRIGHT", EDGE, nil),
     }
     o:Hide()
-    btn._mykolaSkillBorder = o
+    if not st then st = {}; btnOverlays[btn] = st end
+    st.skill = o
     return o
 end
 
@@ -332,7 +334,8 @@ local function GetMarkerCorner()
 end
 
 local function GetOrCreateCornerMarker(btn, propName, point, offX, offY)
-    local c = btn[propName]
+    local st = btnOverlays[btn]
+    local c = st and st[propName]
     if c then
         if c._pt ~= point then
             c:ClearAllPoints()
@@ -365,7 +368,8 @@ local function GetOrCreateCornerMarker(btn, propName, point, offX, offY)
     c.fill = fill
 
     c:Hide()
-    btn[propName] = c
+    if not st then st = {}; btnOverlays[btn] = st end
+    st[propName] = c
     return c
 end
 
@@ -392,7 +396,8 @@ end
 local function GetOrCreateGearMarker(btn, point)
     local pt = point or GetMarkerCorner()
     local ox = (pt == "TOPRIGHT") and -1 or 1
-    local gc = btn._mykolaGearCorner
+    local st = btnOverlays[btn]
+    local gc = st and st.gear
     if gc then
         if gc._pt ~= pt then
             gc:ClearAllPoints()
@@ -414,7 +419,8 @@ local function GetOrCreateGearMarker(btn, point)
     gc.c1 = CreateGearSquare(gc, 0)
     gc.c2 = CreateGearSquare(gc, 10)
     gc:Hide()
-    btn._mykolaGearCorner = gc
+    if not st then st = {}; btnOverlays[btn] = st end
+    st.gear = gc
     return gc
 end
 
@@ -430,14 +436,15 @@ local function ApplyGearSquare(sq, color, isFuture)
 end
 
 local function GetOrCreateBagTint(btn)
-    local tex = btn._mykolaBagTint
-    if tex then return tex end
+    local st = btnOverlays[btn]
+    if st and st.tint then return st.tint end
 
-    tex = btn:CreateTexture(nil, "BACKGROUND", nil, 7)
+    local tex = btn:CreateTexture(nil, "BACKGROUND", nil, 7)
     tex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
     tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
     tex:Hide()
-    btn._mykolaBagTint = tex
+    if not st then st = {}; btnOverlays[btn] = st end
+    st.tint = tex
     return tex
 end
 
@@ -478,11 +485,12 @@ end
 
 local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equipSlot)
     if not btn then return end
-    local existing = btn._mykolaSkillBorder
-    local existingFood = btn._mykolaFoodCorner
-    local existingQuest = btn._mykolaQuestCorner
-    local existingGear = btn._mykolaGearCorner
-    local existingTint = btn._mykolaBagTint
+    local st = btnOverlays[btn]
+    local existing = st and st.skill
+    local existingFood = st and st.food
+    local existingQuest = st and st.quest
+    local existingGear = st and st.gear
+    local existingTint = st and st.tint
 
     if btn.IsShown and not btn:IsShown() then
         if existing then existing:Hide() end
@@ -577,7 +585,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         local fColor = foodEval and foodEval.tier and foodEval.tier > (F_TIER and F_TIER.NONE or 0)
             and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[foodEval.tier]
         if fColor then
-            local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", mCorner, mOffX, -1)
+            local fc = GetOrCreateCornerMarker(btn, "food", mCorner, mOffX, -1)
             fc.fill:SetColorTexture(fColor[1], fColor[2], fColor[3], fColor[4] or 1.0)
             fc:Show()
             activeFoodCorners[fc] = true
@@ -593,7 +601,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
             local rColor = recEval and recEval.tier and recEval.tier > (F_TIER and F_TIER.NONE or 0)
                 and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[recEval.tier]
             if rColor then
-                local fc = GetOrCreateCornerMarker(btn, "_mykolaFoodCorner", mCorner, mOffX, -1)
+                local fc = GetOrCreateCornerMarker(btn, "food", mCorner, mOffX, -1)
                 fc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
                 fc:Show()
                 activeFoodCorners[fc] = true
@@ -612,7 +620,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         local qColor = qEval and qEval.tier and qEval.tier > (Q_TIER and Q_TIER.NONE or 0)
             and ns.QUEST_TAIL_COLORS and ns.QUEST_TAIL_COLORS[qEval.tier]
         if qColor then
-            local qc = GetOrCreateCornerMarker(btn, "_mykolaQuestCorner", "BOTTOMLEFT", 1, 1)
+            local qc = GetOrCreateCornerMarker(btn, "quest", "BOTTOMLEFT", 1, 1)
             qc.fill:SetColorTexture(qColor[1], qColor[2], qColor[3], qColor[4] or 1.0)
             qc:Show()
             activeQuestCorners[qc] = true
@@ -623,7 +631,7 @@ local function UpdateButton(btn, fallbackBag, profRanks, enabled, showFood, equi
         existingQuest:Hide()
     end
 
-    -- 4. Independent Top-Left Dual-Spec Best-Owned Gear Markers (Cyan = Active, Violet = Off-Spec, Gold rim = Future)
+    -- 4. Independent Corner Dual-Spec Best-Owned Gear Markers (Cyan = Active, Violet = Off-Spec, Gold rim = Future)
     local shownGear = false
     if activeShowGear and not shownFood and ns.GetGearMarkForSlot then
         local gBag, gSlot = nil, nil
@@ -1061,11 +1069,14 @@ function ns.RefreshBagOverlays()
                     isCached = okC and (cVal == true)
                 end
                 if isCached then
-                    if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
-                    if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
-                    if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
-                    if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
-                    if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+                    local st = btnOverlays[btn]
+                    if st then
+                        if st.skill then st.skill:Hide() end
+                        if st.food then st.food:Hide() end
+                        if st.quest then st.quest:Hide() end
+                        if st.gear then st.gear:Hide() end
+                        if st.tint then st.tint:Hide() end
+                    end
                 else
                     if settings.hideBagnonUpgradeArrows == true then
                         if btn.UpgradeIcon then btn.UpgradeIcon:Hide() end
@@ -1078,11 +1089,14 @@ function ns.RefreshBagOverlays()
                     if type(bBag) == "number" and bSlot then
                         UpdateButton(btn, bBag, profRanks, enabled, showFood)
                     else
-                        if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
-                        if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
-                        if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
-                        if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
-                        if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+                        local st = btnOverlays[btn]
+                        if st then
+                            if st.skill then st.skill:Hide() end
+                            if st.food then st.food:Hide() end
+                            if st.quest then st.quest:Hide() end
+                            if st.gear then st.gear:Hide() end
+                            if st.tint then st.tint:Hide() end
+                        end
                     end
                 end
             end
@@ -1753,12 +1767,26 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
                 local ench = ns.ENCHANTING_DB and ns.ENCHANTING_DB[itemID]
                 local cloth = ns.TAILORING_CLOTH_DB and ns.TAILORING_CLOTH_DB[itemID]
                 local isBound = IsTooltipItemBound(tooltip, nil)
+                local cookRank = profRanks[ns.SKILL.COOKING] or 0
+                local enchRank = profRanks[ns.SKILL.ENCHANTING] or 0
+                local tailRank = profRanks[ns.SKILL.TAILORING] or 0
+                local faRank   = profRanks[ns.SKILL.FIRST_AID] or 0
+                local isFLBWishMat = ns.GetFLBWishEntry and (ns.GetFLBWishEntry(itemID, itemLink) ~= nil)
                 local isKeepMat = (ovr == "KEEP")
-                    or (cook and cook.raidFood and (profRanks[ns.SKILL.COOKING] or 0) > 0)
-                    or (ench and ench.alwaysKeep and (profRanks[ns.SKILL.ENCHANTING] or 0) > 0)
-                    or (cloth and cloth.alwaysKeep and ((profRanks[ns.SKILL.TAILORING] or 0) > 0 or (profRanks[ns.SKILL.FIRST_AID] or 0) > 0))
-                    or (ns.EvaluateFoodForPlayer and (function() local fe = ns.EvaluateFoodForPlayer(itemID); return fe and fe.tier and fe.tier >= (F_TIER and F_TIER.SECONDARY or 1) end)())
-                    or ns.IsProtectedTradeGood(itemID, profRanks)
+                    or isFLBWishMat
+                    or (cook and cook.raidFood and cookRank > 0)
+                    or (ench and ench.alwaysKeep and enchRank > 0)
+                    or (cloth and cloth.alwaysKeep and (tailRank > 0 or faRank > 0))
+                    or (ns.PROTECTED_CRAFT_MATS and ns.PROTECTED_CRAFT_MATS[itemID] and (tailRank > 0 or enchRank > 0))
+                local isClassFoodKeep = false
+                if (not isKeepMat) and cook and cookRank > 0 and (cook.maxGrey or 0) >= 250 and ns.EvaluateFoodForPlayer then
+                    local fe = ns.EvaluateFoodForPlayer(itemID)
+                    local feastTier = (F_TIER and F_TIER.FEAST) or 2
+                    isClassFoodKeep = (fe and fe.tier and fe.tier >= feastTier) and true or false
+                end
+                local isProtectedMat = isClassFoodKeep
+                    or (cook and cook.raidFood)
+                    or (ns.IsProtectedTradeGood and ns.IsProtectedTradeGood(itemID, profRanks))
                 local verdict
                 if ovr == "VENDOR" then
                     verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. " [*]|r"
@@ -1784,6 +1812,14 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
                     local ahEv = ns.EvaluateAuctionProfit(itemID, stackCnt, meta.sellPrice or 0, ahUnit)
                     if (not isBound) and ahEv.profitable then
                         verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. " (+" .. ns.FormatMoneyPlain(ahEv.netGain) .. ")|r"
+                    elseif isClassFoodKeep then
+                        verdict = "|cff44ee88" .. ns.L("TAB_KEEP") .. "|r"
+                    elseif isProtectedMat then
+                        if (not isBound) and (not ahEv.hasPrice) then
+                            verdict = "|cff55ccff" .. ns.L("TAB_AUCTION") .. "|r"
+                        else
+                            verdict = "|cff44ee88" .. ns.L("TAB_KEEP") .. "|r"
+                        end
                     else
                         verdict = "|cffff8066" .. ns.L("TAB_VENDOR") .. "|r"
                     end
@@ -1804,10 +1840,20 @@ local function AppendItemTooltip(tooltip, itemID, itemLink)
     local isSpecBestGear, isEqGear = AppendGearSpecTooltip(tooltip, itemID, itemLink)
     local isBisMatch = false
     if itemID and ns.GetItemBisMatches then
-        local bm = ns.GetItemBisMatches(itemID, nil, itemLink)
+        local nameRef = itemLink
+        if (type(nameRef) ~= "string" or not nameRef:find("[", 1, true)) and tooltip and tooltip.GetName then
+            local tName = tooltip:GetName()
+            local fs1 = tName and _G[tName .. "TextLeft1"]
+            local line1 = fs1 and fs1.GetText and fs1:GetText()
+            if type(line1) == "string" and line1 ~= "" then
+                nameRef = line1
+            end
+        end
+        local bm = ns.GetItemBisMatches(itemID, nil, nameRef)
         if bm and #bm > 0 then isBisMatch = true end
     end
-    AppendGearDisenchantTooltip(tooltip, itemID, itemLink, isSpecBestGear or isEqGear or isBisMatch)
+    local isFLBWish = (itemID and ns.GetFLBWishEntry and ns.GetFLBWishEntry(itemID, itemLink) ~= nil) and true or false
+    AppendGearDisenchantTooltip(tooltip, itemID, itemLink, isSpecBestGear or isEqGear or isBisMatch or isFLBWish)
     AppendFoodTooltip(tooltip, itemID)
     AppendRecipeTooltip(tooltip, itemID, itemLink)
     local fi = ns.FOREVER_ITEMS and ns.FOREVER_ITEMS[itemID]
@@ -1851,6 +1897,7 @@ local function InitTooltipHook()
     if type(rawget(_G, "GameTooltip_SetDefaultAnchor")) == "function" then
         hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip, parent)
             if not (tooltip and tooltip.SetOwner and tooltip.SetAnchorType) then return end
+            if tooltip.IsForbidden and tooltip:IsForbidden() then return end
             local mode = ns.EnsureSettings().cursorTooltip
             if mode == "RIGHT" then
                 tooltip:SetOwner(parent or UIParent, "ANCHOR_NONE")
@@ -1964,15 +2011,15 @@ function ns.RefreshMerchantOverlays()
                 if rColor then
                     local mPt = GetMarkerCorner()
                     local mOx = (mPt == "TOPRIGHT") and -1 or 1
-                    local rc = GetOrCreateCornerMarker(btn, "_mykolaRecipeCorner", mPt, mOx, -1)
+                    local rc = GetOrCreateCornerMarker(btn, "recipe", mPt, mOx, -1)
                     rc.fill:SetColorTexture(rColor[1], rColor[2], rColor[3], rColor[4] or 1.0)
                     rc:Show()
                     activeMerchantCorners[rc] = true
-                elseif btn._mykolaRecipeCorner then
-                    btn._mykolaRecipeCorner:Hide()
+                elseif btnOverlays[btn] and btnOverlays[btn].recipe then
+                    btnOverlays[btn].recipe:Hide()
                 end
-            elseif btn._mykolaRecipeCorner then
-                btn._mykolaRecipeCorner:Hide()
+            elseif btnOverlays[btn] and btnOverlays[btn].recipe then
+                btnOverlays[btn].recipe:Hide()
             end
         end
     end
@@ -2014,12 +2061,13 @@ function ns.EnsureMerchantOverlayHooks()
 end
 
 local function HideAllSlotOverlays(btn)
-    if not btn then return end
-    if btn._mykolaSkillBorder then btn._mykolaSkillBorder:Hide() end
-    if btn._mykolaFoodCorner then btn._mykolaFoodCorner:Hide() end
-    if btn._mykolaQuestCorner then btn._mykolaQuestCorner:Hide() end
-    if btn._mykolaGearCorner then btn._mykolaGearCorner:Hide() end
-    if btn._mykolaBagTint then btn._mykolaBagTint:Hide() end
+    local st = btn and btnOverlays[btn]
+    if not st then return end
+    if st.skill then st.skill:Hide() end
+    if st.food then st.food:Hide() end
+    if st.quest then st.quest:Hide() end
+    if st.gear then st.gear:Hide() end
+    if st.tint then st.tint:Hide() end
 end
 
 local function InitBagAddonAdapters()
@@ -2089,9 +2137,9 @@ local function InitBagAddonAdapters()
         end
         local function IsOtherCharOrCached(itemDetails)
             if not itemDetails or not itemDetails.itemID or itemDetails.isCached then return true end
-            if type(itemDetails.character) == "string" and itemDetails.character ~= "" and UnitName and GetRealmName then
+            if type(itemDetails.character) == "string" and itemDetails.character ~= "" and UnitName then
                 local me = UnitName("player")
-                if me and not itemDetails.character:find(me, 1, true) then
+                if me and itemDetails.character ~= me and itemDetails.character:sub(1, #me + 1) ~= (me .. "-") then
                     return true
                 end
             end

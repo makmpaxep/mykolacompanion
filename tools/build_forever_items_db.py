@@ -190,16 +190,39 @@ def parse_openxp_objectives() -> dict[int, list[tuple[int, int]]]:
     return out
 
 
+def load_existing_ru_titles() -> dict[int, str]:
+    """Preserve existing Russian quest titles from QuestItemsDB.lua and ForeverItemsDB.lua when Spoken is absent."""
+    out: dict[int, str] = {}
+    qdb = ADDON_DIR / "Data" / "QuestItemsDB.lua"
+    if qdb.exists():
+        text = qdb.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(r'^\s*\[(\d+)\]\s*=\s*\{[^\n]*?\bru="((?:\\.|[^"])*)"', text, re.M):
+            val = m.group(2).replace('\\"', '"').replace("\\\\", "\\")
+            if val:
+                out[int(m.group(1))] = val
+    if OUT_PATH.exists():
+        text = OUT_PATH.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(
+            r'^\s*\[\d+\]\s*=\s*\{[^\n]*?\bq\s*=\s*(\d+)[^\n]*?\bru\s*=\s*"((?:\\.|[^"])*)"',
+            text,
+            re.M,
+        ):
+            val = m.group(2).replace('\\"', '"').replace("\\\\", "\\")
+            if val:
+                out[int(m.group(1))] = val
+    return out
+
+
 def main() -> int:
     wt_dir = ADDONS_ROOT / "WhatsTraining" / "Crafting" / "Recipes" / "Camelot"
+    spoken_path = ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "title_table.lua"
     required = [
-        ADDONS_ROOT / "SpokenQuestsAudioShared_ruRU" / "generated" / "title_table.lua",
         ADDONS_ROOT / "DonData" / "Data" / "ATT_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Extra_Quests.lua",
         ADDONS_ROOT / "DonData" / "Data" / "Item_Starts.lua",
     ]
     if not OUT_PATH.exists():
-        required.append(wt_dir)
+        required.extend([spoken_path, wt_dir])
     missing = [str(p) for p in required if not p.exists()]
     if missing:
         print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки ForeverItemsDB.lua:")
@@ -209,7 +232,8 @@ def main() -> int:
         return 1
 
     books = load_library_books()
-    ru_titles = parse_spoken_titles()
+    ru_titles = load_existing_ru_titles()
+    ru_titles.update(parse_spoken_titles())
     att_meta = parse_att_meta()
     q_ends = parse_quest_ends()
     oxp_objs = parse_openxp_objectives()

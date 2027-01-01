@@ -219,11 +219,15 @@ function ns.EvaluateProfLevelingPlan(opts)
 
     local lang = ns.GetLang and ns.GetLang() or "uk"
     local playerRank, playerMax = GetPlayerProfRankSafe(meta.line)
-    local fromZero = (s.profCalcFromZero == true) or (playerRank <= 0) or (playerRank >= 300)
+    local fromZeroOpt = s.profCalcFromZero == true
+    if opts.fromZero ~= nil then fromZeroOpt = (opts.fromZero == true) end
+    local fromZero = fromZeroOpt or (playerRank <= 0) or (playerRank >= 300)
     local fromSkill = fromZero and 1 or playerRank
     local toSkill = 300
     local useBuffer = (s.profCalcBuffer ~= false)
+    if opts.useBuffer ~= nil then useBuffer = (opts.useBuffer ~= false) end
     local useOwned = (s.profCalcUseOwned ~= false)
+    if opts.useOwned ~= nil then useOwned = (opts.useOwned ~= false) end
 
     local owned = BuildOwnedCountMap()
     local rawSteps = (ns.PROF_CALC_STEPS and ns.PROF_CALC_STEPS[profKey]) or {}

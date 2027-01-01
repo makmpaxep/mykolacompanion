@@ -31,7 +31,7 @@ description: >-
   ```powershell
   python tools/mykola_cli.py lookup "<ID_або_назва_RU_чи_EN>"
   ```
-* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **43** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`991`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,227` / `ProfLevelingDB` `134`/`149` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `602`, інваріанти безпеки):
+* **Валідатор** (у `MykolaCompanion-CLI\` перевіряє чистоту `0 .toc / 0 .lua` + сусідній CurseForge-аддон; у dev-репо також перевіряє `cli/`, `.toc` з **43** модулями, UTF-8, баланс Lua, `<150` локалів/файл, заборону квадратних гліфів `FRIZQT__.TTF`, ключі `UA/RU/EN` **`991`**, **32** білди талантів на 51 очко, `PreBisDB` `22`/`1,241` / `ProfLevelingDB` `117`/`152` / `WaylaidCratesDB` `30` / `CombatLogger` / `QuestEngine` + `QuestItemsDB` + `ForeverItemsDB` `601`, інваріанти безпеки):
   ```powershell
   python tools/mykola_cli.py validate
   ```
@@ -57,19 +57,19 @@ description: >-
   ```powershell
   python tools/build_recipes_db.py
   ```
-* **Перегенерація `Data/QuestItemsDB.lua` (`3,095` `QUEST_ITEM_LINKS`, `2,864` `QUEST_META`)** із `DonData` (`ATT_Quests` + `Extra_Quests` + `Item_Starts`) та `SpokenQuestsAudioShared_ruRU`:
+* **Перегенерація `Data/QuestItemsDB.lua` (`3,096` `QUEST_ITEM_LINKS`, `2,866` `QUEST_META`)** із `DonData` (`ATT_Quests` + `Extra_Quests` + `Item_Starts`) та `SpokenQuestsAudioShared_ruRU`:
   ```powershell
   python tools/build_quest_db.py
   ```
-* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,661` НПС, `4,804` точок здачі, `5,171` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
+* **Перегенерація `Data/QuestRouteDB.lua` (`55` зон, `35` данжів, `67` перельотів, `23` транспортів, `1,681` НПС, `4,860` точок здачі, `5,193` точок квестів)** із `DonData`, `OpenMap`, `OpenXP_ruRU` і `Spoken ruRU`:
   ```powershell
   python tools/build_route_db.py
   ```
-* **Перегенерація `Data/ForeverItemsDB.lua` (`602` записів: секрети, табір `Camping 101`, креслення, `Merchant Favor`, кастомні стартери)** із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro`:
+* **Перегенерація `Data/ForeverItemsDB.lua` (`601` записів: секрети, табір `Camping 101`, креслення, `Merchant Favor`, кастомні стартери)** із `DonData`, `WhatsTraining/Camelot`, `Spoken ruRU` та `foreverchanges.pro`:
   ```powershell
   python tools/build_forever_items_db.py
   ```
-* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,227` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `134` рес., `149` кроків):**
+* **Перегенерація `Data/PreBisDB.lua` (`22` спеки P0+P1, `1,241` предметів) і `Data/ProfLevelingDB.lua` (`8` проф, `117` рес., `152` кроків):**
   ```powershell
   python tools/build_bis_db.py
   python tools/build_prof_calc_db.py

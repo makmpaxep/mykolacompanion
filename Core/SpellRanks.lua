@@ -475,7 +475,8 @@ function ns.ToggleIgnoreBarSlot(entry)
     end
     ns.ScanActionBars()
     if MykolaCharacterData and ns.BuildOutdatedBarsSnapshot then
-        MykolaCharacterData.outdatedBars = ns.BuildOutdatedBarsSnapshot()
+        MykolaCharacterData.outdatedBarSpells = ns.BuildOutdatedBarsSnapshot()
+        MykolaCharacterData.outdatedBars = nil
     end
     if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
     if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end
@@ -488,7 +489,8 @@ function ns.ResetIgnoredBarSlots()
     print(ns.L("PREFIX") .. ns.L("MSG_BAR_IGNORED_RESET", count))
     ns.ScanActionBars()
     if MykolaCharacterData and ns.BuildOutdatedBarsSnapshot then
-        MykolaCharacterData.outdatedBars = ns.BuildOutdatedBarsSnapshot()
+        MykolaCharacterData.outdatedBarSpells = ns.BuildOutdatedBarsSnapshot()
+        MykolaCharacterData.outdatedBars = nil
     end
     if ns.RefreshBarOverlays then ns.RefreshBarOverlays() end
     if ns.IsMainWindowShown and ns.IsMainWindowShown() then ns.RefreshUI() end

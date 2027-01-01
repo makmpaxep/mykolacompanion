@@ -90,9 +90,9 @@ function ns.GetCombatLogContext()
     if type(GetInstanceInfo) == "function" then
         local ok, n, it, _, _, _, _, _, mid = pcall(GetInstanceInfo)
         if ok then
-            name = n or ""
-            instanceType = it or "none"
-            mapID = tonumber(mid) or 0
+            name = (ns.SafeString and ns.SafeString(n, "")) or (type(n) == "string" and n or "")
+            instanceType = (ns.SafeString and ns.SafeString(it, "none")) or (type(it) == "string" and it or "none")
+            mapID = (ns.SafeNumber and ns.SafeNumber(mid, 0)) or (tonumber(mid) or 0)
         end
     end
     local raidIDs = BuildRaidMapIDSet()

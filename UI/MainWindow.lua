@@ -1211,7 +1211,7 @@ local function ApplyLocaleAndHeader()
     if not mainFrame then return end
     local f = mainFrame
     ApplyWindowFonts(f)
-    local titleStr = ns.L("ADDON_TITLE") .. "  |cff9b8d74v" .. (ns.VERSION or "4.0") .. "|r"
+    local titleStr = ns.L("ADDON_TITLE") .. "  |cff9b8d74v" .. (ns.VERSION or "5.2.3") .. "|r"
     if f.SetTitle then
         f:SetTitle(titleStr)
     elseif f.title then
@@ -2214,6 +2214,12 @@ function ns.RefreshUI()
                 local fCol = foodEval and foodEval.tier and foodEval.tier > (ns.FOOD_TIER and ns.FOOD_TIER.NONE or 0)
                     and ns.FOOD_TIER_COLORS and ns.FOOD_TIER_COLORS[foodEval.tier]
                 if fCol and row.foodCornerBg and row.foodCorner then
+                    local mPt = (settings.markerCorner == "TOPLEFT") and "TOPLEFT" or "TOPRIGHT"
+                    if row.foodCornerBg._pt ~= mPt then
+                        row.foodCornerBg:ClearAllPoints()
+                        row.foodCornerBg:SetPoint(mPt, row.icon, mPt, 0, 0)
+                        row.foodCornerBg._pt = mPt
+                    end
                     row.foodCorner:SetColorTexture(fCol[1], fCol[2], fCol[3], fCol[4] or 1.0)
                     row.foodCornerBg:Show()
                     row.foodCorner:Show()
@@ -2274,7 +2280,7 @@ function ns.RefreshUI()
         if not mainFrame.faqPane then
             mainFrame.summaryText:SetText("|cffffaa33" .. ns.L("EMPTY_BIS_RELAUNCH") .. "|r")
         else
-            mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_FAQ", ns.VERSION or "5.1.0") .. "|r")
+            mainFrame.summaryText:SetText("|cffe0d4bc" .. ns.L("FOOTER_FAQ", ns.VERSION or "5.2.3") .. "|r")
         end
     elseif isLockouts then
         local st = lockoutsStats or {}
@@ -2470,6 +2476,9 @@ local function ShowDropdownItems(anchorBtn, items)
         buildsMenu:SetBackdropColor(0.10, 0.08, 0.06, 0.97)
         buildsMenu:SetBackdropBorderColor(0.62, 0.48, 0.22, 0.95)
         buildsMenu.btns = {}
+        if type(UISpecialFrames) == "table" then
+            table.insert(UISpecialFrames, "MykolaBuildsTabMenu")
+        end
     end
     if buildsMenu:IsShown() and buildsMenu._owner == anchorBtn then
         buildsMenu:Hide()
@@ -3498,12 +3507,16 @@ function ns.CreateMainFrame()
     bOpenTal:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 8, 8)
     bOpenTal:SetScript("OnClick", function()
         HideOverrideMenu()
+        if InCombatLockdown and InCombatLockdown() then
+            print(ns.L("PREFIX_WARN") .. ns.L("ERR_COMBAT"))
+            return
+        end
         if type(ToggleTalentFrame) == "function" then
             pcall(ToggleTalentFrame)
         elseif PlayerSpellsUtil and type(PlayerSpellsUtil.TogglePlayerSpellsFrame) == "function" then
             pcall(PlayerSpellsUtil.TogglePlayerSpellsFrame, 2)
         elseif PlayerSpellsFrame then
-            PlayerSpellsFrame:Show()
+            pcall(PlayerSpellsFrame.Show, PlayerSpellsFrame)
         end
     end)
     SetBtnTooltip(bOpenTal, nil, "TIP_OPEN_TALENTS")

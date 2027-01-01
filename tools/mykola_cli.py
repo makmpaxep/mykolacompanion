@@ -847,12 +847,12 @@ _CLASS_TOP_FOOD_STATS: dict[str, set[str]] = {
     "PRIEST": {"healing", "spell", "feast"},
     "MAGE": {"spell", "feast"},
     "WARLOCK": {"spell", "feast"},
-    "WARRIOR": {"ap", "str", "stamina", "feast"},
-    "ROGUE": {"ap", "agi", "feast"},
-    "HUNTER": {"ap", "agi", "feast"},
-    "DRUID": {"healing", "spell", "ap", "agi", "str", "stamina", "feast"},
-    "PALADIN": {"healing", "spell", "ap", "str", "stamina", "feast"},
-    "SHAMAN": {"healing", "spell", "ap", "str", "agi", "feast"},
+    "WARRIOR": {"attack", "strength", "stamina", "armor", "feast"},
+    "ROGUE": {"attack", "agility", "feast"},
+    "HUNTER": {"attack", "agility", "feast"},
+    "DRUID": {"healing", "spell", "attack", "agility", "strength", "stamina", "armor", "feast"},
+    "PALADIN": {"healing", "spell", "attack", "strength", "stamina", "armor", "feast"},
+    "SHAMAN": {"healing", "spell", "attack", "strength", "agility", "feast"},
 }
 
 

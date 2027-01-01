@@ -17,6 +17,9 @@ function ns.SaveInventoryOnly()
 end
 
 function ns.SaveSnapshot(eventName)
+    if eventName ~= "PLAYER_LOGOUT" and InCombatLockdown and InCombatLockdown() then
+        return
+    end
     local settings = ns.EnsureSettings()
 
     local name = UnitName and UnitName("player") or nil
@@ -321,8 +324,14 @@ local function DescribeSpecialItem(itemID, itemName, playerFacShort)
 
     if ns.EvaluateRecipeForPlayer then
         local ok, rec = pcall(ns.EvaluateRecipeForPlayer, itemID)
-        if ok and type(rec) == "table" and rec.tierName and rec.tierName ~= "NONE" then
-            return string.format("Recipe: %s", StripWoWMarkup(rec.reason or rec.tierName)), 85
+        if ok and type(rec) == "table" and not rec.known and rec.tier and rec.tier > 0 then
+            local tLbl = (rec.tier == 4 and "Main Spec")
+                or (rec.tier == 3 and "Off-Spec")
+                or (rec.tier == 2 and "Raid/Feast")
+                or "Useful"
+            local pLbl = rec.profName and StripWoWMarkup(rec.profName) or "Recipe"
+            local sLbl = rec.matchedStat and (" -> " .. StripWoWMarkup(rec.matchedStat)) or ""
+            return string.format("Recipe (%s%s, %s)", pLbl, sLbl, tLbl), 85
         end
     end
 
@@ -491,10 +500,12 @@ local function BuildQuestRouteLookup()
             for _, r in ipairs(rows) do
                 if r.rowType == "ROUTE_LOC" then
                     if #topStops < 6 then
-                        local mins = r.travelSecs and r.travelSecs < 90000 and string.format("~%dm", math.max(1, math.floor((r.travelSecs + 30) / 60))) or ""
-                        local via = (r.viaText and r.viaText ~= "") and (" " .. StripWoWMarkup(r.viaText)) or ""
+                        local tSecs = r.chainSecs or (r.travel and r.travel.secs)
+                        local mins = tSecs and tSecs < 90000 and string.format("~%dm", math.max(1, math.floor((tSecs + 30) / 60))) or ""
+                        local rawVia = r.chainVia or (r.travel and r.travel.viaText) or ""
+                        local via = (rawVia ~= "") and (" " .. StripWoWMarkup(rawVia)) or ""
                         table.insert(topStops, string.format("%s (%d/%d ready%s%s)",
-                            StripWoWMarkup(r.zoneName or "?"), r.readyCount or 0, r.totalCount or 0,
+                            StripWoWMarkup(r.zoneName or "?"), r.readyCnt or 0, r.questCnt or 0,
                             mins ~= "" and (", " .. mins) or "", via))
                     end
                 elseif r.rowType == "ROUTE_QUEST" and r.id then
@@ -642,8 +653,8 @@ function ns.BuildAIPromptText(detailedMode)
                     locSuffix = string.format(" (%s%s [%.1f, %.1f])", arrowLabel, rInfo.zoneName, rInfo.x, rInfo.y)
                 end
             end
-        elseif q.isComplete and ns.QUEST_ENDS and ns.QUEST_ENDS[q.id] then
-            local qe = ns.QUEST_ENDS[q.id]
+        elseif q.isComplete and ns.ROUTE_ENDS and ns.ROUTE_ENDS[q.id] then
+            local qe = ns.ROUTE_ENDS[q.id]
             local zName, npcName = ResolveZoneAndNpcText(qe[1], qe[4])
             if qe[2] and qe[3] then
                 locSuffix = string.format(" (-> %s%s [%.1f, %.1f])",

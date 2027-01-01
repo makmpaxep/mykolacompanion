@@ -877,8 +877,10 @@ local function ApplyButtonOverlay(btn, eval, showOverlays)
         hex = "ff5533"
     end
     if rec.target and rec.target > 0 then
+        SetCrispFont(o.pill, 11, "OUTLINE")
         o.pill:SetText(string.format("|cff%s%d/%d|r", hex, rec.cur or 0, rec.target))
     else
+        SetCrispFont(o.pill, 11, "OUTLINE")
         o.pill:SetText(string.format("|cff%s+%d|r", hex, rec.cur or 0))
     end
     if o.pillBg and o.pill.GetStringWidth then
@@ -889,6 +891,7 @@ local function ApplyButtonOverlay(btn, eval, showOverlays)
     local isNext = (rec.state == "NEXT")
     if o.nextBg then o.nextBg:SetShown(isNext) end
     if o.nextTag then
+        SetCrispFont(o.nextTag, 10, "OUTLINE")
         o.nextTag:SetText("|cffffd700" .. ns.L("TALENT_BADGE_NEXT") .. "|r")
         o.nextTag:SetShown(isNext)
     end

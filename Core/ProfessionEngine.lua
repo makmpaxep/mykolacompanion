@@ -860,11 +860,20 @@ local function GetPlayerRecipeProfile()
     end
 
     local activeDef = cfg[activeTree] or cfg[1]
+    local prim = activeDef.primary or {}
+    local sec  = activeDef.secondary or {}
+    if classFile == "DRUID" and activeTree == 2 and ns.GetActiveGearSpecKey then
+        local okG, gSpec = pcall(ns.GetActiveGearSpecKey)
+        if okG and gSpec == "DRUID_TANK" then
+            prim = { stamina = true, armor_bonus = true, defense = true, agility = true }
+            sec  = { strength = true, attack = true, phys_crit = true, phys_hit = true }
+        end
+    end
     cachedRecipeProfile = {
         classFile  = classFile,
         activeTree = activeTree,
-        primary    = activeDef.primary or {},
-        secondary  = activeDef.secondary or {},
+        primary    = prim,
+        secondary  = sec,
         altPrimary = altPrimary,
         armor      = armorAllowed,
         weapons    = cfg.weapons or {},

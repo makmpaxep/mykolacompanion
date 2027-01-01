@@ -25,16 +25,47 @@ local ZONE_FALLBACK_WORLD = {
 
 local LEARNED_TAXI_TYPES = { CURRENT = true, REACHABLE = true, UNREACHABLE = true }
 
+-- Instance MapID (GetInstanceInfo 8th return) -> ns.ROUTE_DUNGEONS JournalInstanceID
+-- Classic dungeons use JournalInstanceID keys in DonData/QuestRouteDB (e.g. BRD MapID 230 -> key 228;
+-- key 230 in ROUTE_DUNGEONS is Dire Maul!), while Forever dungeons use their Instance MapID directly.
+local INSTANCE_MAP_TO_ROUTE_DUNGEON = {
+    [36]  = 63,   -- Deadmines
+    [33]  = 64,   -- Shadowfang Keep
+    [389] = 226,  -- Ragefire Chasm
+    [48]  = 227,  -- Blackfathom Deeps
+    [230] = 228,  -- Blackrock Depths
+    [229] = 229,  -- Blackrock Spire
+    [429] = 230,  -- Dire Maul
+    [90]  = 231,  -- Gnomeregan
+    [349] = 232,  -- Maraudon
+    [129] = 233,  -- Razorfen Downs
+    [47]  = 234,  -- Razorfen Kraul
+    [329] = 236,  -- Stratholme
+    [109] = 237,  -- The Temple of Atal'Hakkar
+    [34]  = 238,  -- The Stockade
+    [70]  = 239,  -- Uldaman
+    [43]  = 240,  -- Wailing Caverns
+    [209] = 241,  -- Zul'Farrak
+    [289] = 246,  -- Scholomance
+    [189] = 316,  -- Scarlet Monastery
+    [469] = 742,  -- Blackwing Lair
+    [509] = 743,  -- Ruins of Ahn'Qiraj
+    [531] = 744,  -- Temple of Ahn'Qiraj
+    [533] = 754,  -- Naxxramas
+    [249] = 760,  -- Onyxia's Lair
+}
+
 local cachedTransforms = {}
 local cachedFlightLookup = nil
+local flightsSanitized = false
 
 local function NormalizeName(s)
     if type(s) ~= "string" then return "" end
-    local low = string.lower(s)
+    local low = (ns.Utf8Lower and ns.Utf8Lower(s)) or string.lower(s)
     if low:find("[\208\209]") and not low:find("[b-df-hj-np-tv-z]") then
         low = low:gsub("a", "а"):gsub("e", "е"):gsub("o", "о"):gsub("p", "р"):gsub("c", "с"):gsub("x", "х")
     end
-    low = low:gsub("[`’‘'\"]", "")
+    low = low:gsub("’", ""):gsub("‘", ""):gsub("[`'\"]", "")
     low = low:gsub("%s+", " ")
     low = low:match("^%s*(.-)%s*$") or ""
     return low
@@ -81,6 +112,35 @@ local function EnsureKnownFlightStore()
     end
     if type(MykolaCharacterData.knownFlightIDs) ~= "table" then
         MykolaCharacterData.knownFlightIDs = {}
+    end
+    if not flightsSanitized then
+        flightsSanitized = true
+        local namesTbl = MykolaCharacterData.knownFlights
+        local idsTbl   = MykolaCharacterData.knownFlightIDs
+        local toFix    = {}
+        for k in pairs(namesTbl) do
+            if type(k) == "string" then
+                local hasBrokenLead = k:find("[\208\209]$") or k:find("[\208\209][%z\1-\127\192-\255]")
+                local norm = NormalizeName(k)
+                if hasBrokenLead or norm ~= k then
+                    table.insert(toFix, { old = k, broken = hasBrokenLead and true or false, norm = norm })
+                end
+            end
+        end
+        for _, item in ipairs(toFix) do
+            namesTbl[item.old] = nil
+            if (not item.broken) and item.norm ~= "" then
+                namesTbl[item.norm] = true
+            end
+        end
+        -- Backfill clean normalized names from authoritative knownFlightIDs
+        for nid, flag in pairs(idsTbl) do
+            local node = flag and ns.ROUTE_FLIGHT_NODES and ns.ROUTE_FLIGHT_NODES[nid]
+            if node then
+                local rn = NormalizeName(node.ru or node.en)
+                if rn ~= "" then namesTbl[rn] = true end
+            end
+        end
     end
     return MykolaCharacterData.knownFlights, MykolaCharacterData.knownFlightIDs
 end
@@ -273,8 +333,10 @@ function ns.GetPlayerWorldPosition()
         end
     end
     if inInst and (instType == "party" or instType == "raid") and GetInstanceInfo then
-        local _, _, _, _, _, _, _, instID = GetInstanceInfo()
-        local dung = instID and ns.ROUTE_DUNGEONS and ns.ROUTE_DUNGEONS[instID]
+        local okInst, _, _, _, _, _, _, _, rawInstID = pcall(GetInstanceInfo)
+        local instID = okInst and (ns.SafeNumber and ns.SafeNumber(rawInstID, nil) or tonumber(rawInstID)) or nil
+        local dungKey = instID and (INSTANCE_MAP_TO_ROUTE_DUNGEON[instID] or instID) or nil
+        local dung = dungKey and ns.ROUTE_DUNGEONS and ns.ROUTE_DUNGEONS[dungKey]
         if dung and dung.map and dung.x and dung.y then
             local c, wx, wy = ns.ToWorldPos(dung.map, dung.x, dung.y)
             if c and (c == 0 or c == 1) then
@@ -1040,6 +1102,10 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
                 hearthStr = hearthInfo and (hearthInfo.label .. (hearthInfo.ready and "" or (" (" .. ns.L("ROUTE_HEARTH_CD") .. ")"))) or nil,
             })
         end
+        local readyCnt = 0
+        for _, q in ipairs(grp.quests) do
+            if q.isComplete then readyCnt = readyCnt + 1 end
+        end
         table.insert(rows, {
             rowType   = "ROUTE_LOC",
             rowKey    = "RLOC:" .. tostring(grp.mapID),
@@ -1054,6 +1120,7 @@ function ns.BuildQuestRoutePlan(showIncomplete, chainMode, sameContOnly, catFilt
             chainSecs = grp.chainSecs,
             chainVia  = grp.chainVia,
             questCnt  = #grp.quests,
+            readyCnt  = readyCnt,
             firstQ    = grp.quests[1],
             orderIdx  = idx,
         })

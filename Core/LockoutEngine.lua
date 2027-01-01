@@ -19,7 +19,7 @@ ns.LOCKOUT_RAIDS = {
         mapID = 3052,
         phase = "P1",
         short = { en = "BAR", ru = "БАР", uk = "БАР" },
-        name  = { en = "The Barrow Deeps", ru = "Обитель", uk = "Обитель" },
+        name  = { en = "The Barrow Deeps", ru = "Курганные недра", uk = "Курганні нетрі" },
         pats  = { "barrow", "курган", "обител" },
     },
     {
@@ -587,7 +587,10 @@ function ns.RecordUndermineReal(chatText)
     end
     local qty = 1
     if type(chatText) == "string" then
-        local mult = chatText:match("[xX×хХ](%d+)")
+        local mult = chatText:match("[xX](%d+)")
+            or chatText:match("×(%d+)")
+            or chatText:match("х(%d+)")
+            or chatText:match("Х(%d+)")
             or chatText:match("(%d+)%s*шт")
             or chatText:match("%((%d+)%)")
         if mult and tonumber(mult) and tonumber(mult) > 0 and tonumber(mult) <= 20 then

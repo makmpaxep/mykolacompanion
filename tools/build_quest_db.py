@@ -208,8 +208,25 @@ def parse_spoken_titles(path: Path) -> dict[int, str]:
     return titles
 
 
+def load_existing_ru_titles(path: Path) -> dict[int, str]:
+    """Preserve existing ruRU quest titles from Data/QuestItemsDB.lua when Spoken is not installed."""
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8", errors="ignore")
+    out: dict[int, str] = {}
+    for m in re.finditer(r'^\s*\[(\d+)\]\s*=\s*\{[^\n]*?\bru="((?:\\.|[^"])*)"', text, re.MULTILINE):
+        qid = int(m.group(1))
+        val = m.group(2).replace('\\"', '"').replace("\\\\", "\\")
+        if val:
+            out[qid] = val
+    return out
+
+
 def main() -> int:
-    missing = [str(p) for p in (ATT_PATH, EXTRA_PATH, ITEM_STARTS_PATH, SPOKEN_TITLES_PATH) if not p.exists()]
+    req = [ATT_PATH, EXTRA_PATH, ITEM_STARTS_PATH]
+    if not OUT_PATH.exists():
+        req.append(SPOKEN_TITLES_PATH)
+    missing = [str(p) for p in req if not p.exists()]
     if missing:
         print("[ПОМИЛКА] Відсутні dev-only сусідні аддони для перезбірки QuestItemsDB.lua:")
         for mp in missing:
@@ -235,7 +252,8 @@ def main() -> int:
         elif qid in start_qids and fval == "":
             start_qids.discard(qid)
 
-    ru_titles = parse_spoken_titles(SPOKEN_TITLES_PATH)
+    ru_titles = load_existing_ru_titles(OUT_PATH)
+    ru_titles.update(parse_spoken_titles(SPOKEN_TITLES_PATH))
 
     merged_links: dict[int, list[int]] = {}
     for iid, qids in item_links.items():

@@ -152,9 +152,10 @@ function ns.ScanContainerDetailed(bagID)
                 quality   = quality or meta.quality or 1,
                 link      = link or meta.link,
                 icon      = icon or meta.icon or ns.ICON_FALLBACK,
-                sellPrice = hasNoValue and 0 or (meta.sellPrice or 0),
-                classID   = meta.classID,
-                isLocked  = isLocked and true or false,
+                sellPrice  = hasNoValue and 0 or (meta.sellPrice or 0),
+                hasNoValue = hasNoValue,
+                classID    = meta.classID,
+                isLocked   = isLocked and true or false,
             })
         end
     end

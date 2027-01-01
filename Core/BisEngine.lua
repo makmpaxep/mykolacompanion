@@ -277,10 +277,15 @@ end
 function ns.GetPlayerOwnedGearMap()
     local owned = {}
     local ownedByName = {}
+    local ownedLinks = {}
     local function RecordOwned(iid, nameOrLink, state)
         if not (iid and iid > 0) then return end
         if not owned[iid] then
             owned[iid] = state
+        end
+        if type(nameOrLink) == "string" and nameOrLink:find("item:", 1, true) then
+            ownedLinks[iid] = ownedLinks[iid] or {}
+            table.insert(ownedLinks[iid], { link = nameOrLink, state = state })
         end
         local norm = NormalizeBisItemName(nameOrLink)
         if norm then
@@ -330,7 +335,7 @@ function ns.GetPlayerOwnedGearMap()
             end
         end
     end
-    return owned, ownedByName
+    return owned, ownedByName, ownedLinks
 end
 
 local function FormatLocalizedSource(entry, lang)
@@ -468,12 +473,21 @@ function ns.BuildBisRows(opts)
     local respectFaction = (s.bisFilterFaction ~= false)
     local slotFilter = opts.slotFilter or "ALL"
     local collapsedSlots = opts.collapsedSlots or {}
-    local query = (opts.query or ""):lower()
-    local owned, ownedByName = ns.GetPlayerOwnedGearMap()
+    local lowerFn = ns.Utf8Lower or string.lower
+    local query = lowerFn(opts.query or "")
+    local owned, ownedByName, ownedLinks = ns.GetPlayerOwnedGearMap()
     local function GetOwnedState(rec)
         local iid = rec and rec.entry and rec.entry.id
         if not iid then return nil end
         if rec.uid and rec.uid:find(":", 1, true) then
+            local bonusID = ExtractBisBonusID(rec.uid)
+            if bonusID and ownedLinks and ownedLinks[iid] then
+                for _, oRec in ipairs(ownedLinks[iid]) do
+                    if LinkHasBonusID(oRec.link, bonusID) then
+                        return oRec.state
+                    end
+                end
+            end
             local byN = ownedByName[iid]
             if not byN then return nil end
             local nRu = rec.entry.ru and NormalizeBisItemName(rec.entry.ru)
@@ -516,17 +530,17 @@ function ns.BuildBisRows(opts)
                 local isCollapsed = (slotFilter == "ALL") and (collapsedSlots[slotKey] == true)
 
                 local matchedChildren = {}
-                local slotLabelMatch = (query == "") or slotLabel:lower():find(query, 1, true) ~= nil
+                local slotLabelMatch = (query == "") or lowerFn(slotLabel):find(query, 1, true) ~= nil
                 for idx = 1, maxShow do
                     local rec = filtered[idx]
                     local disp = ns.GetBisItemDisplay(rec.uid, rec.entry)
-                    local hay = (
+                    local hay = lowerFn(
                         (disp.name or "") .. " " ..
                         (rec.entry.en or "") .. " " ..
                         (rec.entry.ru or "") .. " " ..
                         (disp.src or "") .. " " ..
                         (rec.entry.sEn or "")
-                    ):lower()
+                    )
                     if slotLabelMatch or hay:find(query, 1, true) then
                         table.insert(matchedChildren, {
                             rowType   = "BIS_ITEM",

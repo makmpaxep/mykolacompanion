@@ -33,7 +33,7 @@ local function BuildOwnedCountMap()
     return counts
 end
 
-local function GetWaylaidItemInfo(itemID, dbEntry)
+local function GetWaylaidItemInfo(itemID, dbEntry, isCrate)
     dbEntry = dbEntry or {}
     local lang = ns.GetLang and ns.GetLang() or "uk"
     local meta = (ns.GetItemMeta and ns.GetItemMeta(itemID)) or {}
@@ -57,7 +57,7 @@ local function GetWaylaidItemInfo(itemID, dbEntry)
 
     local clientName = (meta.name and meta.name ~= "") and meta.name
         or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID))
-        or (dbEntry.en and dbEntry.en ~= "" and ("Waylaid Crate: " .. dbEntry.en))
+        or (dbEntry.en and dbEntry.en ~= "" and (isCrate and ("Waylaid Crate: " .. dbEntry.en) or dbEntry.en))
         or name
 
     local shortName = name
@@ -108,7 +108,7 @@ function ns.EvaluateWaylaidCrate(crateDef, ownedMap)
     if not crateDef then return nil end
     ownedMap = ownedMap or BuildOwnedCountMap()
     local favor = math.max(1, tonumber(crateDef.favor) or 1)
-    local ci = GetWaylaidItemInfo(crateDef.id, crateDef)
+    local ci = GetWaylaidItemInfo(crateDef.id, crateDef, true)
     local cratePrice = (ns.GetLiveAHPrice and ns.GetLiveAHPrice(crateDef.id, ci.link)) or 0
     local hasCratePrice = cratePrice > 0
     local crateOwned = ownedMap[crateDef.id] or 0
@@ -117,7 +117,7 @@ function ns.EvaluateWaylaidCrate(crateDef, ownedMap)
     local bestOwnedOpt = nil
     for _, o in ipairs(crateDef.opts or {}) do
         local mDb = ns.WAYLAID_MAT_NAMES and ns.WAYLAID_MAT_NAMES[o.id] or {}
-        local mi = GetWaylaidItemInfo(o.id, mDb)
+        local mi = GetWaylaidItemInfo(o.id, mDb, false)
         local qty = math.max(1, tonumber(o.q) or 1)
         local unitCopper = (ns.GetLiveAHPrice and ns.GetLiveAHPrice(o.id, mi.link)) or 0
         local hasPrice = unitCopper > 0
